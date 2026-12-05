@@ -47,5 +47,4 @@
 
 ## 남은 것
 
-1. ⑤-3: 깨어 있을 때 한 번 더 재요 → `keeper-vercel-2.json`
-2. ⑤-4: 15분쯤 쉬었다가 다시 재요 → `keeper-vercel-3.json`
+없어요. ⑤-3·⑤-4는 12/6 08:15에 쟀어요 → `keeper-vercel-2.md`
