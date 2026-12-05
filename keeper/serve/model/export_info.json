@@ -1,0 +1,35 @@
+{
+  "model": "beomi/KcELECTRA-small-v2022",
+  "trained": false,
+  "quantized": true,
+  "max_len": 64,
+  "labels": [
+    "solicit",
+    "rumor",
+    "incite",
+    "abuse"
+  ],
+  "exporter": "torchscript",
+  "opset": 17,
+  "params_m": 16.6,
+  "bytes": 17136728,
+  "fp32_bytes": 66618094,
+  "exported_at": "2026-12-06T07:12:59+09:00",
+  "versions": {
+    "torch": "2.15.0",
+    "transformers": "5.26.0",
+    "tokenizers": "0.23.3",
+    "onnxruntime": "1.32.0"
+  },
+  "check": {
+    "torch_vs_onnx_max_diff": 0.0,
+    "int8_vs_fp32_max_score_diff": 0.0009,
+    "same_tokens": "5/5"
+  },
+  "local_ms": {
+    "fp32_p50": 1.58,
+    "fp32_p95": 2.78,
+    "int8_p50": 1.15,
+    "int8_p95": 2.62
+  }
+}
