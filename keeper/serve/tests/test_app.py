@@ -1,6 +1,6 @@
 """판정 함수의 시험. 장난감 모델과 가짜 토크나이저로 돌려요(진짜 모델이 없어도 됨).
 
-돌리는 법 (moderation/serve 폴더에서. flask, onnxruntime, numpy가 있어야 해요)
+돌리는 법 (keeper/serve 폴더에서. flask, onnxruntime, numpy가 있어야 해요)
     python3 -m unittest discover -s tests
 
 여기서 보는 것: 토큰 확인, 입력 확인, 모델에 값이 제대로 들어가고 점수가 맞게 나오는지,

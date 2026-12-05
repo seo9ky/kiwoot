@@ -6,11 +6,11 @@
     python3 scripts/check_data.py --freeze-eval   평가 문장을 '고정'해요(석이만. 한 번만)
 
 보는 곳
-    moderation/data/train/*.jsonl   학습 문장
-    moderation/data/eval/*.jsonl    평가 문장
-    moderation/data/eval.lock       평가 문장을 고정한 표시
+    keeper/data/train/*.jsonl   학습 문장
+    keeper/data/eval/*.jsonl    평가 문장
+    keeper/data/eval.lock       평가 문장을 고정한 표시
 
-확인하는 약속 (자세한 것은 moderation/LABELING.md)
+확인하는 약속 (자세한 것은 keeper/LABELING.md)
     - 한 줄에 문장 하나(JSON). 칸: id, text, labels, source, author
     - id는 겹치지 않고, 학습은 tr-, 평가는 ev-로 시작
     - 같은 문장이 학습과 평가에 함께 있으면 안 돼요
@@ -34,7 +34,7 @@ from typing import Dict, List, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import ROOT, Problem, print_problems, rel  # noqa: E402
 
-# 모델이 맡는 구분 (가안). 바꾸면 moderation/LABELING.md도 같이 고쳐요.
+# 모델이 맡는 구분 (가안). 바꾸면 keeper/LABELING.md도 같이 고쳐요.
 LABELS = {
     "solicit": "불법 영업·외부 유도",
     "rumor": "풍문·내부 정보 주장",
@@ -56,7 +56,7 @@ ALLOW_SHARED_AUTHORS = False
 
 
 def data_dir(root: Path) -> Path:
-    return root / "moderation" / "data"
+    return root / "keeper" / "data"
 
 
 def _normalize(text: str) -> str:
@@ -201,14 +201,14 @@ def find_problems(root: Path = ROOT) -> Tuple[List[Problem], Dict[str, List[dict
             else:
                 problems.append(Problem("데이터", row["_where"], f"id {row.get('id')}: 평가 안에 같은 문장({earlier.get('id')})이 있어요.", "warn"))
     if repeated_in_train:
-        problems.append(Problem("데이터", "moderation/data/train", f"학습 안에 겹치는 문장이 {repeated_in_train}개 있어요.", "warn"))
+        problems.append(Problem("데이터", "keeper/data/train", f"학습 안에 겹치는 문장이 {repeated_in_train}개 있어요.", "warn"))
 
     # 만든 사람이 겹치는지
     authors = {split: {r.get("author") for r in split_rows if isinstance(r.get("author"), str)} for split, split_rows in rows.items()}
     both = sorted(authors["train"] & authors["eval"])
     if both and not ALLOW_SHARED_AUTHORS:
         problems.append(Problem(
-            "데이터", "moderation/data",
+            "데이터", "keeper/data",
             f"학습과 평가를 같은 사람이 만들었어요: {', '.join(both)}. 평가 문장은 학습 문장을 만들지 않은 사람이 만들어요.",
         ))
 
@@ -222,7 +222,7 @@ def find_problems(root: Path = ROOT) -> Tuple[List[Problem], Dict[str, List[dict
         now, _ = eval_fingerprint(root)
         if saved.get("sha256") != now:
             problems.append(Problem(
-                "데이터", "moderation/data/eval.lock",
+                "데이터", "keeper/data/eval.lock",
                 "평가 문장이 고정한 뒤에 바뀌었어요. 평가 문장은 고치지 않아요. 잘못 바꿨다면 되돌리고, 꼭 바꿔야 하면 석이와 상의해요.",
             ))
     return problems, rows
@@ -231,7 +231,7 @@ def find_problems(root: Path = ROOT) -> Tuple[List[Problem], Dict[str, List[dict
 def print_summary(rows: Dict[str, List[dict]], root: Path = ROOT) -> None:
     total = sum(len(v) for v in rows.values())
     if total == 0:
-        print("  아직 문장이 없어요. moderation/data/train/ 과 eval/ 에 .jsonl 파일을 넣으면 여기에 건수가 보여요.")
+        print("  아직 문장이 없어요. keeper/data/train/ 과 eval/ 에 .jsonl 파일을 넣으면 여기에 건수가 보여요.")
         return
     names = {"train": "학습", "eval": "평가"}
     for split in ("train", "eval"):
@@ -281,7 +281,7 @@ def freeze_eval(root: Path = ROOT, force: bool = False) -> int:
         "rows": len(rows["eval"]),
         "frozen_at": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"평가 문장 {len(rows['eval'])}개(파일 {files}개)를 고정했어요 → moderation/data/eval.lock")
+    print(f"평가 문장 {len(rows['eval'])}개(파일 {files}개)를 고정했어요 → keeper/data/eval.lock")
     return 0
 
 

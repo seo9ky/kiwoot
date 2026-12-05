@@ -1,6 +1,6 @@
 # model/ — Vercel에 올라가는 모델 파일
 
-`moderation/train/export_onnx.py`를 돌리면 여기에 네 파일이 생겨요. 손으로 고치지 않아요.
+`keeper/train/export_onnx.py`를 돌리면 여기에 네 파일이 생겨요. 손으로 고치지 않아요.
 
 | 파일 | 뜻 |
 | - | - |

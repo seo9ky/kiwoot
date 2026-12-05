@@ -1,4 +1,4 @@
-# moderation/data — 둥지 지킴이 문장
+# keeper/data — 둥지 지킴이 문장
 
 - `train/` 학습 문장 (팀원1). 파일 이름 예: `m1-001.jsonl`
 - `eval/` 평가 문장 (팀원2). 파일 이름 예: `m2-001.jsonl`

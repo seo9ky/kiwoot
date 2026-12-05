@@ -24,7 +24,7 @@
 
 실제 구조는 이 목록이 아니라 `migrations/`의 파일이 기준이에요.
 
-12/6에 바뀐 것(15절에는 아직 없어요): 비슷한 발언을 유형 라벨로 찾기로 해서 `statements`에 인물·주제·단계 칸, `statement_sectors`에 방향 칸, 둥지의 섹터마다 몇 번째에서 찾았는지(`match_level`) 칸이 필요해요. 임베딩 칸(`embedding`)과 pgvector는 쓰지 않아요. 15절의 `statements`에 있는 `direction`은 `statement_sectors`로 옮기고, 인물은 이미 있는 `country`·`speaker`와 겹치지 않게 하나로 정해요. 값 목록은 `pipeline/CLAUDE.md`(초안).
+12/6에 바뀐 것(15절에는 아직 없어요): 비슷한 발언을 유형 라벨로 찾기로 해서 `statements`에 인물·주제·단계 칸, `statement_sectors`에 방향 칸, 둥지의 섹터마다 몇 번째에서 찾았는지(`match_level`) 칸이 필요해요. 임베딩 칸(`embedding`)과 pgvector는 쓰지 않아요. 15절의 `statements`에 있는 `direction`은 `statement_sectors`로 옮기고, 인물은 이미 있는 `country`·`speaker`와 겹치지 않게 하나로 정해요. 값 목록은 `report/CLAUDE.md`(초안).
 
 ## 참고
 

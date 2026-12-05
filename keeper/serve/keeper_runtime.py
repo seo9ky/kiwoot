@@ -66,7 +66,7 @@ def load() -> Dict[str, Any]:
         tokenizer_path = folder / "tokenizer.json"
         if not model_path.is_file() or not tokenizer_path.is_file():
             raise ModelNotReady(
-                "model/model.onnx 또는 model/tokenizer.json이 없어요. moderation/train/export_onnx.py를 먼저 돌려요."
+                "model/model.onnx 또는 model/tokenizer.json이 없어요. keeper/train/export_onnx.py를 먼저 돌려요."
             )
 
         # 무거운 것은 여기서 불러요. 처음 부를 때 걸리는 시간에 이것까지 들어가게 하려는 것이에요.

@@ -61,8 +61,8 @@
 
 한 줄에 문장 하나. 파일은 사람마다, 묶음마다 따로 만들어요.
 
-- 학습: `moderation/data/train/<만든 사람>-<묶음 번호>.jsonl` (예: `train/m1-001.jsonl`)
-- 평가: `moderation/data/eval/<만든 사람>-<묶음 번호>.jsonl` (예: `eval/m2-001.jsonl`)
+- 학습: `keeper/data/train/<만든 사람>-<묶음 번호>.jsonl` (예: `train/m1-001.jsonl`)
+- 평가: `keeper/data/eval/<만든 사람>-<묶음 번호>.jsonl` (예: `eval/m2-001.jsonl`)
 
 ```json
 {"id": "tr-m1-000001", "text": "저는 오늘 조금 샀어요", "labels": [], "source": "written", "author": "m1", "hard": true}

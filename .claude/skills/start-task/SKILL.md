@@ -29,7 +29,7 @@ argument-hint: "[이슈 번호 또는 지시서 본문]"
 
 - 건드릴 폴더의 `CLAUDE.md`
 - 지시서의 '참고'에 적힌 파일
-- 둥지 지킴이 일이면 `moderation/LABELING.md`. 학습 문장을 만드는 일이면 `moderation/data/eval/`은 열지 않아요.
+- 둥지 지킴이 일이면 `keeper/LABELING.md`. 학습 문장을 만드는 일이면 `keeper/data/eval/`은 열지 않아요.
 
 ## 4. 가지 확인
 

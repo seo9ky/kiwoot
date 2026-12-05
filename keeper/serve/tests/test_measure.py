@@ -1,7 +1,7 @@
 """measure.py의 시험: 토큰 파일 읽기, 결과 파일 쓰기, 토큰이 화면과 파일에 찍히지 않는지.
 
 장난감 모델과 가짜 토크나이저로 판정 함수를 이 프로세스 안에 띄워서 measure.py를 진짜로 돌려요.
-돌리는 법 (moderation/serve 폴더에서): python3 -m unittest discover -s tests
+돌리는 법 (keeper/serve 폴더에서): python3 -m unittest discover -s tests
 """
 from __future__ import annotations
 

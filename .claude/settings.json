@@ -6,7 +6,7 @@
       "Bash(python3 scripts/check_secrets.py *)",
       "Bash(python3 scripts/check_data.py)",
       "Bash(python3 -m unittest discover *)",
-      "Bash(python3 moderation/serve/run_local_test.py *)",
+      "Bash(python3 keeper/serve/run_local_test.py *)",
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git switch *)"

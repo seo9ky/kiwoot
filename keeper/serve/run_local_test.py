@@ -2,13 +2,13 @@
 """둥지 지킴이 모델 시험의 ①~③(README)을 한 번에 돌려요. 석이 컴퓨터에서 써요.
 
 쓰는 법 (저장소 맨 위 폴더에서. VS Code의 Claude Code에게 시켜도 돼요)
-    python3 moderation/serve/run_local_test.py
+    python3 keeper/serve/run_local_test.py
 
 하는 일
     ① 준비   저장소 맨 위에 .venv(가상 환경)를 만들고 필요한 것을 깔아요. 처음 한 번은 몇 분 걸려요.
-    ② 변환   moderation/train/export_onnx.py → moderation/serve/model/ 에 올릴 파일 4개
-    ③ 시험   moderation/serve 단위 시험 → 판정 함수를 내 컴퓨터에 띄워 measure.py로 재기
-    ④ 기록   moderation/results/keeper-local-<날짜-시각>.md 와 .json
+    ② 변환   keeper/train/export_onnx.py → keeper/serve/model/ 에 올릴 파일 4개
+    ③ 시험   keeper/serve 단위 시험 → 판정 함수를 내 컴퓨터에 띄워 measure.py로 재기
+    ④ 기록   keeper/results/keeper-local-<날짜-시각>.md 와 .json
 
 지킬 것
     - 내 컴퓨터 안에서만 쓰는 임시 토큰을 이 스크립트가 만들어 메모리에만 들고 있어요. 화면·파일에 남기지 않아요.
@@ -17,7 +17,7 @@
 
 옵션
     --skip-install   설치를 건너뛰어요(이미 깔았을 때)
-    --skip-export    변환을 건너뛰고 지금 moderation/serve/model/ 에 있는 파일로 재요
+    --skip-export    변환을 건너뛰고 지금 keeper/serve/model/ 에 있는 파일로 재요
     --model NAME     바탕 모델(기본 beomi/KcELECTRA-small-v2022)이나 학습한 모델 폴더
     --n 100          이어서 보낼 요청 수
     --no-venv        가상 환경을 만들지 않고 지금 파이썬을 그대로 써요
@@ -45,9 +45,9 @@ import venv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVE = ROOT / "moderation" / "serve"
-TRAIN = ROOT / "moderation" / "train"
-RESULTS = ROOT / "moderation" / "results"
+SERVE = ROOT / "keeper" / "serve"
+TRAIN = ROOT / "keeper" / "train"
+RESULTS = ROOT / "keeper" / "results"
 VENV = ROOT / ".venv"
 MIN_PY = (3, 10)
 SERVER_PASS_MS = 150.0   # measure.py와 같은 기준(가안)
@@ -263,7 +263,7 @@ def main() -> int:
 
     # ② 변환
     if args.skip_export:
-        say("② 변환은 건너뛰어요(--skip-export). 지금 있는 moderation/serve/model/ 로 재요")
+        say("② 변환은 건너뛰어요(--skip-export). 지금 있는 keeper/serve/model/ 로 재요")
     elif not record["problems"]:
         say("② 모델 바꾸기(export_onnx.py)")
         code = run([python, TRAIN / "export_onnx.py", "--model", args.model], cwd=ROOT)
@@ -275,7 +275,7 @@ def main() -> int:
 
     # ③ 시험
     if not (SERVE / "model" / "model.onnx").exists():
-        record["problems"].append("moderation/serve/model/model.onnx가 없어서 판정 함수를 띄우지 않았어요")
+        record["problems"].append("keeper/serve/model/model.onnx가 없어서 판정 함수를 띄우지 않았어요")
     else:
         say("③ 판정 함수 단위 시험")
         tests = subprocess.run([python, "-m", "unittest", "discover", "-s", "tests"], cwd=str(SERVE), capture_output=True, text=True)

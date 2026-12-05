@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""화면 문구 검사: web/ 안의 코드에 '쓰지 않기로 한 말'이 있는지 찾아요.
+"""화면 문구 검사: nest/ 안의 코드에 '쓰지 않기로 한 말'이 있는지 찾아요.
 
 쓰는 법
     python3 scripts/check_wording.py
 
 보는 곳
-    web/ 안의 코드 파일(.ts .tsx .js .jsx .json .html .mdx .css 등). 설명 글(.md)은 보지 않아요.
+    nest/ 안의 코드 파일(.ts .tsx .js .jsx .json .html .mdx .css 등). 설명 글(.md)은 보지 않아요.
 
 한 줄만 예외로 두려면
     그 줄에  wording-ok: 이유  를 주석으로 적어요. 예외는 석이에게 먼저 물어요.
@@ -42,7 +42,7 @@ RENAMED = [
 
 RULES = [(label, re.compile(pattern), why) for label, pattern, why in BANNED + RENAMED]
 
-SCAN_DIR = "web"
+SCAN_DIR = "nest"
 SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".html", ".mdx", ".css"}
 SKIP_NAMES = {"package-lock.json", "pnpm-lock.yaml", "yarn.lock"}
 OK_MARK = "wording-ok"

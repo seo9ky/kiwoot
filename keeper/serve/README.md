@@ -1,18 +1,18 @@
-# moderation/serve — 둥지 지킴이 판정 함수와 12/7 시험
+# keeper/serve — 둥지 지킴이 판정 함수와 12/7 시험
 
 둥지 지킴이 모델을 따로 서버 없이 **Vercel 함수 안에서 CPU로** 돌릴 수 있는지 재는 묶음이에요. 맡은 사람은 석이예요.
 
-이 폴더가 작은 Vercel 프로젝트 하나예요(Flask 앱). 웹(`web/`)과는 따로 올려요. 웹 프로젝트에 합칠지는 시험 뒤에 정해요.
+이 폴더가 작은 Vercel 프로젝트 하나예요(Flask 앱). 웹(`nest/`)과는 따로 올려요. 웹 프로젝트에 합칠지는 시험 뒤에 정해요.
 
 ## 가장 쉬운 길: VS Code의 Claude Code에게 맡기기
 
 저장소 폴더를 VS Code로 열고, Claude Code 창에 아래를 그대로 붙여 넣어요.
 
 ```text
-moderation/serve/README.md를 읽고 '①~③ 한 번에'를 해 줘.
-- 저장소 맨 위에서 python3 moderation/serve/run_local_test.py 를 돌려. 처음엔 설치 때문에 오래 걸리니 시간 제한을 10분으로 잡아.
+keeper/serve/README.md를 읽고 '①~③ 한 번에'를 해 줘.
+- 저장소 맨 위에서 python3 keeper/serve/run_local_test.py 를 돌려. 처음엔 설치 때문에 오래 걸리니 시간 제한을 10분으로 잡아.
 - 오류가 나면 원인을 찾아 고치고 다시 돌려. 고친 파일과 이유를 알려 줘.
-- 끝나면 moderation/results/에 생긴 결과(.md)를 요약해 줘.
+- 끝나면 keeper/results/에 생긴 결과(.md)를 요약해 줘.
 - ④ Vercel에 올리기는 내가 '계속'이라고 하기 전에는 하지 마. 토큰 값은 화면에 찍지 마.
 ```
 
@@ -49,16 +49,16 @@ moderation/serve/README.md를 읽고 '①~③ 한 번에'를 해 줘.
 저장소 맨 위 폴더에서:
 
 ```bash
-python3 moderation/serve/run_local_test.py
+python3 keeper/serve/run_local_test.py
 ```
 
 - 저장소 맨 위에 `.venv`(가상 환경)를 만들고 필요한 것을 깔아요. 처음 한 번은 몇 분 걸려요. `.venv`는 저장소에 올라가지 않아요.
 - 학습 전의 작은 모델(`beomi/KcELECTRA-small-v2022`)을 내려받아 ONNX로 바꾸고 8비트로 줄여요. 점수에는 뜻이 없고 크기와 속도만 봐요.
 - 단위 시험을 돌리고, 판정 함수를 내 컴퓨터에 띄워 `measure.py`로 100번 재요. 이때 쓰는 토큰은 스크립트가 만들어 메모리에만 둬요.
-- 결과는 `moderation/results/keeper-local-<날짜-시각>.md`와 `.json`에 써요.
+- 결과는 `keeper/results/keeper-local-<날짜-시각>.md`와 `.json`에 써요.
 - 이미 깔았으면 `--skip-install`, 내보낸 파일로 다시 재기만 하려면 `--skip-export`를 붙여요.
 
-손으로 하나씩 하려면: `python3 -m venv .venv && source .venv/bin/activate` → `pip install -r moderation/train/requirements.txt -r moderation/serve/requirements.txt` → `python3 moderation/train/export_onnx.py` → `cd moderation/serve && python3 -m unittest discover -s tests` → 한 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 -m flask --app app run -p 8787`, 다른 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 measure.py http://127.0.0.1:8787`
+손으로 하나씩 하려면: `python3 -m venv .venv && source .venv/bin/activate` → `pip install -r keeper/train/requirements.txt -r keeper/serve/requirements.txt` → `python3 keeper/train/export_onnx.py` → `cd keeper/serve && python3 -m unittest discover -s tests` → 한 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 -m flask --app app run -p 8787`, 다른 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 measure.py http://127.0.0.1:8787`
 
 ### ④ Vercel에 올리기 (명령줄, 15분)
 
@@ -74,7 +74,7 @@ python3 moderation/serve/run_local_test.py
 2. 이 폴더에서 Vercel에 로그인하고 새 프로젝트로 이어요. 로그인은 브라우저에서 석이가 해요. 프로젝트 이름은 `kiwoot-keeper`처럼 지어요.
 
    ```bash
-   cd moderation/serve
+   cd keeper/serve
    npx vercel@latest login
    npx vercel@latest link
    ```

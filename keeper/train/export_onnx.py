@@ -2,16 +2,16 @@
 """둥지 지킴이 모델을 Vercel에서 돌릴 수 있는 모양(ONNX)으로 내보내요.
 
 쓰는 법 (석이 컴퓨터에서, 저장소 맨 위 폴더에서)
-    python3 moderation/serve/run_local_test.py                        # 설치·내보내기·시험을 한 번에 (권해요)
-    python3 moderation/train/export_onnx.py                           # 내보내기만: 학습 전의 작은 모델로 크기·속도 시험
-    python3 moderation/train/export_onnx.py --model 경로/학습한-모델    # 학습한 모델 내보내기
+    python3 keeper/serve/run_local_test.py                        # 설치·내보내기·시험을 한 번에 (권해요)
+    python3 keeper/train/export_onnx.py                           # 내보내기만: 학습 전의 작은 모델로 크기·속도 시험
+    python3 keeper/train/export_onnx.py --model 경로/학습한-모델    # 학습한 모델 내보내기
 
 하는 일
     1) 모델과 토크나이저를 받아요(처음에는 Hugging Face에서 내려받아요)
-    2) ONNX로 내보내요            → moderation/models/export/model.fp32.onnx
-    3) 가볍게 줄여요(8비트 양자화)  → moderation/models/export/model.int8.onnx
+    2) ONNX로 내보내요            → keeper/models/export/model.fp32.onnx
+    3) 가볍게 줄여요(8비트 양자화)  → keeper/models/export/model.int8.onnx
     4) 원래 모델과 값이 같은지 보고, 한 줄 판정 시간을 재요(CPU 1개 기준)
-    5) Vercel에 올릴 파일을 moderation/serve/model/ 에 써요
+    5) Vercel에 올릴 파일을 keeper/serve/model/ 에 써요
        model.onnx, tokenizer.json, labels.json, export_info.json
     6) 저장한 토크나이저가 원래 토크나이저와 똑같이 나누는지, 판정 코드로 한 번 돌려 봐요
 
@@ -27,7 +27,7 @@
     - 모델 출력이 버전마다 튜플이거나 객체일 수 있어서, logits 하나만 내놓는 껍데기로 감싸 내보내요.
 
 12/6 06:00 기준으로 이 파일은 PyTorch가 있는 곳에서 끝까지 돌려 보지 못했어요(작성한 환경에 PyTorch가 없었어요).
-처음 돌릴 때 오류가 나면 moderation/serve/README.md의 '안 될 때'를 봐요.
+처음 돌릴 때 오류가 나면 keeper/serve/README.md의 '안 될 때'를 봐요.
 """
 from __future__ import annotations
 
@@ -59,8 +59,8 @@ SAMPLES = [
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="둥지 지킴이 모델을 ONNX로 내보내요.")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="Hugging Face 모델 이름이나 학습한 모델 폴더")
-    parser.add_argument("--out", default=str(ROOT / "moderation" / "serve" / "model"), help="Vercel에 올릴 파일을 쓸 폴더")
-    parser.add_argument("--work", default=str(ROOT / "moderation" / "models" / "export"), help="중간 파일을 둘 폴더(저장소에 올라가지 않아요)")
+    parser.add_argument("--out", default=str(ROOT / "keeper" / "serve" / "model"), help="Vercel에 올릴 파일을 쓸 폴더")
+    parser.add_argument("--work", default=str(ROOT / "keeper" / "models" / "export"), help="중간 파일을 둘 폴더(저장소에 올라가지 않아요)")
     parser.add_argument("--labels", default=DEFAULT_LABELS, help="구분 이름(쉼표로)")
     parser.add_argument("--max-len", type=int, default=64, help="채팅 한 줄을 자르는 길이(토큰)")
     parser.add_argument("--opset", type=int, default=17, help="옛 방식(dynamo=False)으로 내보낼 때의 ONNX 판")
@@ -215,7 +215,7 @@ def main() -> int:
         import transformers
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
     except ImportError as error:
-        print(f"필요한 것이 깔려 있지 않아요: {error.name}. 먼저  pip install -r moderation/train/requirements.txt")
+        print(f"필요한 것이 깔려 있지 않아요: {error.name}. 먼저  pip install -r keeper/train/requirements.txt")
         return 2
 
     # 1) 모델과 토크나이저
@@ -347,8 +347,8 @@ def main() -> int:
         print(f"   {name:<18} {mb(out / name):7.2f}MB")
 
     # 6-2) Vercel에서 도는 코드 그대로 한 번 돌려 보기
-    print("⑥ 판정 코드(moderation/serve/keeper_runtime.py)로 돌려 보기")
-    sys.path.insert(0, str(ROOT / "moderation" / "serve"))
+    print("⑥ 판정 코드(keeper/serve/keeper_runtime.py)로 돌려 보기")
+    sys.path.insert(0, str(ROOT / "keeper" / "serve"))
     os.environ["KEEPER_MODEL_DIR"] = str(out)
     try:
         import keeper_runtime
@@ -361,7 +361,7 @@ def main() -> int:
         print(f"   돌려 보지 못했어요: {type(error).__name__}: {str(error)[:200]}")
 
     print()
-    print("다음: moderation/serve/README.md의 ③(내 컴퓨터에서 띄워 보기)부터 이어서 해요.")
+    print("다음: keeper/serve/README.md의 ③(내 컴퓨터에서 띄워 보기)부터 이어서 해요.")
     print("내 컴퓨터에서 잰 시간은 참고용이에요. Vercel의 CPU는 다르니 올린 뒤에 다시 재요.")
     return 0 if same_tokens == len(SAMPLES) and diff_export < 1e-3 else 1
 

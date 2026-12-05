@@ -39,24 +39,24 @@ class WordingTest(unittest.TestCase):
     def test_banned_word_in_web_code_is_found(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "web/app/page.tsx", "const title = '내일 주가 " + "예" + "측';\n")
+            write(root, "nest/app/page.tsx", "const title = '내일 주가 " + "예" + "측';\n")
             found = check_wording.find_problems(root)
             self.assertEqual(len(found), 1)
-            self.assertIn("web/app/page.tsx:1", found[0].where)
+            self.assertIn("nest/app/page.tsx:1", found[0].where)
 
     def test_ok_mark_docs_and_other_folders_are_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             word = "추" + "천"
-            write(root, "web/app/a.tsx", f"// {word} 이라는 말은 쓰지 않는다  wording-ok: 규칙 설명\n")
-            write(root, "web/CLAUDE.md", f"{word} 금지\n")
-            write(root, "pipeline/notes.py", f"# {word}\n")
+            write(root, "nest/app/a.tsx", f"// {word} 이라는 말은 쓰지 않는다  wording-ok: 규칙 설명\n")
+            write(root, "nest/CLAUDE.md", f"{word} 금지\n")
+            write(root, "report/notes.py", f"# {word}\n")
             self.assertEqual(check_wording.find_problems(root), [])
 
     def test_renamed_terms_are_found(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "web/app/chat.tsx", "<p>둥지 " + "내보내기</p>\n<p>등락률" + "순</p>\n")
+            write(root, "nest/app/chat.tsx", "<p>둥지 " + "내보내기</p>\n<p>등락률" + "순</p>\n")
             self.assertEqual(len(check_wording.find_problems(root)), 2)
 
 
@@ -65,7 +65,7 @@ class SecretsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fake = "sk-" + "ant-" + "a1B2" * 8
-            write(root, "pipeline/run.py", f"client = make('{fake}')\n")
+            write(root, "report/run.py", f"client = make('{fake}')\n")
             found = check_secrets.find_problems(root)
             self.assertEqual(len(found), 1)
             self.assertNotIn(fake, found[0].message)
@@ -73,10 +73,10 @@ class SecretsTest(unittest.TestCase):
     def test_env_file_is_found_but_example_is_fine(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "web/.env.local", "A=1\n")
+            write(root, "nest/.env.local", "A=1\n")
             write(root, ".env.example", "ANTHROPIC_API_KEY=\n")
             found = check_secrets.find_problems(root)
-            self.assertEqual([p.where for p in found], ["web/.env.local"])
+            self.assertEqual([p.where for p in found], ["nest/.env.local"])
 
     def test_db_url_with_password_is_found_placeholder_is_not(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +90,7 @@ class SecretsTest(unittest.TestCase):
     def test_plain_code_is_clean(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "pipeline/run.py", "import os\napi_key = os.environ['ANTHROPIC_API_KEY']\n")
+            write(root, "report/run.py", "import os\napi_key = os.environ['ANTHROPIC_API_KEY']\n")
             self.assertEqual(check_secrets.find_problems(root), [])
 
 
@@ -102,9 +102,9 @@ class DataTest(unittest.TestCase):
     def test_good_files_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "moderation/data/train/m1-001.jsonl",
+            write(root, "keeper/data/train/m1-001.jsonl",
                   row("tr-m1-0001", "가나다 라마바") + "\n" + row("tr-m1-0002", "사아자 차카타", ["rumor", "incite"], hard=True) + "\n")
-            write(root, "moderation/data/eval/m2-001.jsonl", row("ev-m2-0001", "파하 거너더", ["abuse"], author="m2") + "\n")
+            write(root, "keeper/data/eval/m2-001.jsonl", row("ev-m2-0001", "파하 거너더", ["abuse"], author="m2") + "\n")
             self.assertEqual(self.errors(root), [])
 
     def test_no_data_is_fine(self):
@@ -114,15 +114,15 @@ class DataTest(unittest.TestCase):
     def test_unknown_label_bad_id_and_broken_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "moderation/data/train/m1-001.jsonl",
+            write(root, "keeper/data/train/m1-001.jsonl",
                   row("tr-m1-0001", "가나다", ["spam"]) + "\n" + row("x1", "라마바") + "\n" + "{not json\n")
             self.assertEqual(len(self.errors(root)), 3)
 
     def test_same_sentence_in_train_and_eval_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "moderation/data/train/m1-001.jsonl", row("tr-m1-0001", "가나다 라마바!") + "\n")
-            write(root, "moderation/data/eval/m2-001.jsonl", row("ev-m2-0001", "가나다라마바", author="m2") + "\n")
+            write(root, "keeper/data/train/m1-001.jsonl", row("tr-m1-0001", "가나다 라마바!") + "\n")
+            write(root, "keeper/data/eval/m2-001.jsonl", row("ev-m2-0001", "가나다라마바", author="m2") + "\n")
             found = self.errors(root)
             self.assertEqual(len(found), 1)
             self.assertNotIn("가나다", found[0].message)
@@ -130,14 +130,14 @@ class DataTest(unittest.TestCase):
     def test_same_author_in_train_and_eval_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "moderation/data/train/m1-001.jsonl", row("tr-m1-0001", "가나다") + "\n")
-            write(root, "moderation/data/eval/m1-001.jsonl", row("ev-m1-0001", "라마바") + "\n")
+            write(root, "keeper/data/train/m1-001.jsonl", row("tr-m1-0001", "가나다") + "\n")
+            write(root, "keeper/data/eval/m1-001.jsonl", row("ev-m1-0001", "라마바") + "\n")
             self.assertEqual(len(self.errors(root)), 1)
 
     def test_frozen_eval_must_not_change(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = write(root, "moderation/data/eval/m2-001.jsonl", row("ev-m2-0001", "가나다", author="m2") + "\n")
+            path = write(root, "keeper/data/eval/m2-001.jsonl", row("ev-m2-0001", "가나다", author="m2") + "\n")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(check_data.freeze_eval(root), 0)
             self.assertEqual(self.errors(root), [])
@@ -147,7 +147,7 @@ class DataTest(unittest.TestCase):
     def test_public_source_needs_origin(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "moderation/data/train/m1-001.jsonl", row("tr-m1-0001", "가나다", source="public") + "\n")
+            write(root, "keeper/data/train/m1-001.jsonl", row("tr-m1-0001", "가나다", source="public") + "\n")
             self.assertEqual(len(self.errors(root)), 1)
 
 
