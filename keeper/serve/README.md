@@ -2,7 +2,7 @@
 
 둥지 지킴이 모델을 따로 서버 없이 **Vercel 함수 안에서 CPU로** 돌릴 수 있는지 재는 묶음이에요. 맡은 사람은 석이예요.
 
-이 폴더가 작은 Vercel 프로젝트 하나예요(Flask 앱). 웹(`nest/`)과는 따로 올려요. 웹 프로젝트에 합칠지는 시험 뒤에 정해요.
+이 폴더가 작은 Vercel 프로젝트 하나예요(Flask 앱). 웹(`nest/`, Vercel `kiwoot-nest`)과는 따로 둔 Vercel 프로젝트 `kiwoot-keeper`예요(12/6 확정).
 
 ## 가장 쉬운 길: VS Code의 Claude Code에게 맡기기
 
@@ -159,7 +159,6 @@ curl -X POST https://<배포 주소>/warm -H "Authorization: Bearer $(cat ../../
 
 ## 시험 뒤에 정할 것
 
-- 이 프로젝트를 따로 둘지, 웹 프로젝트에 합칠지
 - 모델 파일을 저장소에 둘지, 배포할 때 내려받을지
 - 0단계(전처리)와 1단계(규칙)를 `keeper_runtime.judge()` 앞에 붙이기(시제품의 파이썬 코드)
 - 구분마다의 문턱값(`model/thresholds.json`)
