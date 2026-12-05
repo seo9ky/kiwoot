@@ -1,0 +1,5 @@
+# Vercel에 올라가는 것. 가볍게 유지해요. torch와 transformers를 여기에 넣지 않아요.
+flask>=3.0
+onnxruntime>=1.19
+tokenizers>=0.19
+numpy>=1.26

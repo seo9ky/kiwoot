@@ -1,0 +1,8 @@
+# Vercel에 올리지 않는 파일 (12/6 07:3x)
+.env*
+__pycache__/
+tests/
+measure.py
+run_local_test.py
+README.md
+model/README.md
