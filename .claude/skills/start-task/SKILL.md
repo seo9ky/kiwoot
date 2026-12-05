@@ -33,7 +33,7 @@ argument-hint: "[이슈 번호 또는 지시서 본문]"
 
 ## 4. 가지 확인
 
-- `git branch --show-current`가 `main`이면 새 가지를 만들어요: `git switch -c <서비스>/<이슈 번호>-<짧은-영문>`. `<서비스>`는 `nest`·`report`·`keeper` 가운데 그 일이 속한 것이에요. 공통 폴더만 고치는 일이면 앞머리를 석이에게 물어요.
+- `git branch --show-current`가 `main`이면 새 가지를 만들어요: `git switch -c <서비스>/<이슈 번호>-<짧은-영문>`. `<서비스>`는 `nest`·`report`·`keeper` 가운데 그 일이 속한 것이에요. 공통 폴더(`supabase/`, `scripts/`, `docs/` 등)만 고치는 일이면 `nest/`를 써요.
 - 클라우드 세션이 이미 만든 가지가 있으면 그대로 써요.
 
 ## 5. 계획
