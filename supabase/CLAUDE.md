@@ -1,0 +1,31 @@
+# supabase/ — DB 구조 (맡은 사람: 석이)
+
+## 지금 상태 (12/6 02:36 확인)
+
+- 프로젝트 이름 `app`, 서울 리전(ap-northeast-2), Postgres 17, 켜져 있음
+- public 스키마에 테이블이 아직 없어요
+- 무료 요금제: DB 0.5GB, 7일 동안 활동이 적으면 멈춤, 실시간 동시 접속 200·초당 100건
+
+## 약속
+
+- 구조를 바꾸는 방법은 하나예요: `supabase/migrations/`에 SQL 파일을 **새로** 더해요. 파일 이름은 `YYYYMMDDHHMMSS_무엇을_하는지.sql`.
+- 이미 적용된 파일은 고치지 않아요. 고칠 것이 있으면 새 파일로 고쳐요.
+- **적용은 석이만 해요.** Claude는 SQL 파일을 쓰고 PR을 올리는 데까지만 해요. MCP로 DB에 쓰지 않아요.
+- 테이블을 만들면 RLS(줄 단위 권한)를 켜요. 권한 정책이 없는 테이블을 화면에서 읽게 두지 않아요.
+- 채팅(`chat_messages`), 벌점, 조치 테이블은 화면이 직접 읽거나 쓰지 않아요. 서버 함수와 DB 함수만 다뤄요.
+- 구조로 지키는 원칙: 신호는 건수 칸만 둬요(점수·확률 칸 없음). 투표와 신호는 서로 읽지 않아요. 종목마다 1표. 이용자의 성향을 담는 칸을 만들지 않아요.
+- 지우는 SQL(`drop`, `truncate`, 조건 없는 `delete`)은 PR 글 맨 위에 크게 적어요.
+
+## 테이블 계획 (노션 개발 페이지 15절. 가안)
+
+- 1차(15): `sectors`, `stocks`, `markets`, `prices_daily`, `index_daily`, `statements`, `statement_sectors`, `reactions`, `nests`, `nest_sectors`, `nest_similar`, `nest_signals`, `profiles`, `holdings`, `votes`
+- 2차(9): `disclosures`, `chat_messages`, `penalties`, `sanctions`, `nest_freezes`, `replay_queue`, `replay_fallback`, `pipeline_steps`, `app_settings`
+- 여유(5): `scraps`, `nest_reads`, `notices`, `chat_feeds`, `chat_reports`
+
+실제 구조는 이 목록이 아니라 `migrations/`의 파일이 기준이에요.
+
+12/6에 바뀐 것(15절에는 아직 없어요): 비슷한 발언을 유형 라벨로 찾기로 해서 `statements`에 인물·주제·단계 칸, `statement_sectors`에 방향 칸, 둥지의 섹터마다 몇 번째에서 찾았는지(`match_level`) 칸이 필요해요. 임베딩 칸(`embedding`)과 pgvector는 쓰지 않아요. 15절의 `statements`에 있는 `direction`은 `statement_sectors`로 옮기고, 인물은 이미 있는 `country`·`speaker`와 겹치지 않게 하나로 정해요. 값 목록은 `pipeline/CLAUDE.md`(초안).
+
+## 참고
+
+- 대시보드: https://supabase.com/dashboard/project/nrcpneanjwpgpgodbunt

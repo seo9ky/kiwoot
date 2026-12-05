@@ -1,0 +1,64 @@
+{
+  "started_at": "2026-12-06T07:11:53+09:00",
+  "machine": "Darwin · macOS 27.2.1 · arm64 · Apple M4 Pro · CPU 12개 · 파이썬 3.12.7",
+  "problems": [],
+  "export_info": {
+    "model": "beomi/KcELECTRA-small-v2022",
+    "trained": false,
+    "quantized": true,
+    "max_len": 64,
+    "labels": [
+      "solicit",
+      "rumor",
+      "incite",
+      "abuse"
+    ],
+    "exporter": "torchscript",
+    "opset": 17,
+    "params_m": 16.6,
+    "bytes": 17136728,
+    "fp32_bytes": 66618094,
+    "exported_at": "2026-12-06T07:12:59+09:00",
+    "versions": {
+      "torch": "2.15.0",
+      "transformers": "5.26.0",
+      "tokenizers": "0.23.3",
+      "onnxruntime": "1.32.0"
+    },
+    "check": {
+      "torch_vs_onnx_max_diff": 0.0,
+      "int8_vs_fp32_max_score_diff": 0.0009,
+      "same_tokens": "5/5"
+    },
+    "local_ms": {
+      "fp32_p50": 1.58,
+      "fp32_p95": 2.78,
+      "int8_p50": 1.15,
+      "int8_p95": 2.62
+    }
+  },
+  "tests": {
+    "ok": true,
+    "ran": 14,
+    "text": "14개 통과"
+  },
+  "measure": {
+    "first_cold": true,
+    "first_load_ms": 108.61,
+    "first_round_trip_ms": 137.8,
+    "n": 100,
+    "server_total_p50_ms": 1.8,
+    "server_total_p95_ms": 3.4,
+    "server_model_p50_ms": 1.7,
+    "round_trip_p50_ms": 3.1,
+    "round_trip_p95_ms": 4.9,
+    "model": {
+      "name": "beomi/KcELECTRA-small-v2022",
+      "quantized": true,
+      "trained": false
+    },
+    "ok": true
+  },
+  "verdict": "내 컴퓨터에서는 통과(서버 안 95번째 3.4ms ≤ 150ms). 다음은 Vercel(README ④)",
+  "finished_at": "2026-12-06 07:13"
+}

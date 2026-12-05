@@ -1,0 +1,16 @@
+{
+  "first_cold": true,
+  "first_load_ms": 711.52,
+  "first_round_trip_ms": 1270.7,
+  "n": 50,
+  "server_total_p50_ms": 4.6,
+  "server_total_p95_ms": 9.5,
+  "server_model_p50_ms": 4.4,
+  "round_trip_p50_ms": 58.8,
+  "round_trip_p95_ms": 305.6,
+  "model": {
+    "name": "beomi/KcELECTRA-small-v2022",
+    "quantized": true,
+    "trained": false
+  }
+}
