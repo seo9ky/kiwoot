@@ -66,7 +66,7 @@ git push origin main
 
 ### ③ 웹 앱과 Vercel (30분)
 
-- Claude Code에 이렇게 시켜요: `web 폴더에 Next.js(App Router, TypeScript) 앱을 만들어 줘. nest/CLAUDE.md는 그대로 두고, 만든 뒤 그 글의 가정을 실제 명령으로 고쳐 줘.`
+- 앱 뼈대는 12/6에 `nest/`에 만들었어요(Next.js 16.5, App Router, TypeScript). 명령은 `nest/CLAUDE.md`에 있어요.
   - 손으로 할 때 `create-next-app`이 폴더가 비어 있지 않다고 하면 `nest/CLAUDE.md`를 잠깐 옮겼다가 되돌려요.
 - Vercel에서 저장소를 가져오고 **Root Directory를 `nest`**으로 해요.
 - 함수 지역을 **서울(icn1)**로 바꿔요. 기본은 미국(iad1)이고 Hobby는 한 곳만 돼요.

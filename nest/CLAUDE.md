@@ -1,12 +1,27 @@
 # nest/ — 축 1 · 둥지 커뮤니티 (맡은 사람: 석이)
 
-> 아직 앱이 없어요. 석이가 앱을 만든 뒤, 이 글의 '가정'을 실제 명령과 구조로 고쳐요.
+@AGENTS.md
 
-## 가정 (12/6 기준. 석이가 바꿀 수 있음)
+> 위 `AGENTS.md`는 Next.js가 만든 글이에요. 이 버전(16.5)은 예전과 달라진 곳이 많아서, 코드를 쓰기 전에 `node_modules/next/dist/docs/`의 해당 글을 먼저 읽어요.
 
-- Next.js(App Router) + TypeScript. Vercel에 배포하고, Vercel 프로젝트의 Root Directory는 `web`.
-- 로그인·DB·실시간은 Supabase. 실시간 채팅은 Supabase Realtime의 Broadcast.
-- 화면은 휴대폰 폭 하나만 만들어요(피그마 프레임 440×956 기준).
+## 앱 (12/6 뼈대)
+
+- Next.js 16.5(App Router) + TypeScript + Tailwind CSS 4. 패키지 이름 `kiwoot-nest`.
+- Vercel 프로젝트 `kiwoot-nest`, Root Directory는 `nest`, 함수 지역은 서울(`vercel.json`의 `icn1`). 배포는 석이가 해요.
+- 로그인·DB·실시간은 Supabase(가안). 실시간 채팅은 Supabase Realtime의 Broadcast.
+- 화면은 휴대폰 폭 하나만 만들어요(피그마 프레임 440×956 기준). `app/layout.tsx`가 폭을 440px로 묶어요.
+
+## 명령 (이 폴더에서)
+
+| 명령 | 하는 일 |
+| - | - |
+| `npm install` | 처음 한 번 설치 |
+| `npm run dev` | 내 컴퓨터에서 띄우기(http://localhost:3000) |
+| `npm run lint` | 코드 검사(ESLint) |
+| `npm run typecheck` | 타입 검사(경로 타입을 만든 뒤 `tsc`) |
+| `npm run build` | 배포용으로 묶어 보기 |
+
+GitHub 검사는 `npm ci` → `lint` → `typecheck`를 돌려요.
 
 ## 만드는 화면 (시연 동선만)
 
@@ -33,7 +48,7 @@
   2. → 둥지 지킴이 판정(규칙 → 모델) → DB 함수 하나가 글·벌점·조치를 한 번에 저장
   3. → **가린 뒤의 글만** Broadcast로 내보냄. 지난 글도 가린 글을 돌려주는 읽기 함수로만 받아요.
   - 채팅 원문을 외부 API로 보내지 않아요.
-  - 판정은 **Vercel 안의 판정 함수**가 해요(12/6 확정). 따로 빌린 모델 서버를 부르지 않아요. 판정 함수는 `keeper/serve/`의 작은 파이썬 앱이고, 가안으로는 따로 둔 Vercel 프로젝트예요(웹 프로젝트에 합칠지는 12/7 시험 뒤에 정해요).
+  - 판정은 **Vercel 안의 판정 함수**가 해요(12/6 확정). 따로 빌린 모델 서버를 부르지 않아요. 판정 함수는 `keeper/serve/`의 작은 파이썬 앱이고, 따로 둔 Vercel 프로젝트 `kiwoot-keeper`예요(12/6 석이가 두 프로젝트로 가기로 정함).
   - 웹의 서버 함수가 `KEEPER_ENDPOINT_URL`의 `/judge`를 토큰(`KEEPER_ENDPOINT_TOKEN`)과 함께 불러요. 답은 구분마다의 점수와 걸린 시간이에요.
   - 판정이 0.3초(가안) 안에 오면 보내기 전에 조치하고, 늦으면 먼저 보낸 뒤에 가려요.
 - **키**: 브라우저에 나가도 되는 것은 `NEXT_PUBLIC_`으로 시작하는 값뿐이에요. 비밀 키(`SUPABASE_SECRET_KEY` 등)는 서버 함수에서만 써요. 이름은 루트의 `.env.example`에 있어요. 값은 석이만 넣어요.

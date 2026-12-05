@@ -28,7 +28,7 @@
 - Vercel의 한도: 함수 묶음 250MB(파이썬 함수는 500MB), 메모리 2GB. 그래서 **돌릴 때 쓰는 코드는 가볍게** 써요.
   - 돌릴 때: `onnxruntime`, `tokenizers`, `numpy` 정도만. `torch`와 `transformers`는 쓰지 않아요.
   - 학습할 때(`keeper/train/`): `torch`, `transformers`를 써도 돼요. 이 코드는 Vercel에 올라가지 않아요.
-- 판정 함수는 `keeper/serve/`에 있어요(작은 Flask 앱. 석이가 맡아요). 이 폴더가 Vercel 프로젝트 하나의 루트예요. 웹 프로젝트와 따로 올리는 것은 가안이고, 12/7 시험 뒤에 합칠지 정해요.
+- 판정 함수는 `keeper/serve/`에 있어요(작은 Flask 앱. 석이가 맡아요). 이 폴더가 Vercel 프로젝트 하나의 루트예요. 웹 프로젝트(`kiwoot-nest`)와 따로 둔 Vercel 프로젝트 `kiwoot-keeper`예요(12/6 확정).
 - 지금은 2단계(모델)만 들어 있어요. 0단계(전처리)와 1단계(규칙)는 시제품의 파이썬 코드를 `keeper_runtime.judge()` 앞에 붙여요.
 - 모델을 Vercel에 올릴 모양으로 내보내는 코드는 `keeper/train/export_onnx.py`예요. 시험 순서는 `keeper/serve/README.md`에 있어요.
 - 내 컴퓨터에서의 시험(설치·내보내기·단위 시험·재기)은 `python3 keeper/serve/run_local_test.py` 한 줄이에요. 결과는 `keeper/results/`에 쌓여요. 토큰 값은 화면과 파일에 찍지 않아요.
