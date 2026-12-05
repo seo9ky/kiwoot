@@ -1,0 +1,47 @@
+# ── 비밀값: 절대 올리지 않아요 ──
+.env
+.env.*
+!.env.example
+secrets/
+
+# ── Claude Code 개인 설정 ──
+.claude/settings.local.json
+CLAUDE.local.md
+
+# ── 웹(Node, Next.js, Vercel) ──
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# ── 파이썬 ──
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ── 저장소에 올리지 않는 데이터와 모델 ──
+# 키움에서 받은 원본 시세, 중간 계산물
+pipeline/data/raw/
+pipeline/data/cache/
+# 학습한 모델과 학습 기록 (모델은 Hugging Face 비공개 저장소에)
+moderation/models/
+moderation/runs/
+*.safetensors
+*.pt
+*.onnx
+# Vercel에 올리는 모델 하나만 저장소에 올라가게 열어 둬요(작게 줄인 것. 50MB를 넘으면 올리지 않아요)
+!moderation/serve/model/model.onnx
+
+# ── Supabase CLI ──
+supabase/.temp/
+supabase/.branches/
+
+# ── 컴퓨터가 만드는 파일 ──
+.DS_Store
+Thumbs.db
