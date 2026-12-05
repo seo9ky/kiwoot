@@ -4,19 +4,19 @@
 
 ## 0. 한눈에
 
-- 석이가 하는 일은 네 가지예요: **뼈대와 키를 세우기**, **축 1(`web/`) 만들기**, **키가 필요한 실행**, **팀원의 PR을 보고 합치기**.
+- 석이가 하는 일은 네 가지예요: **뼈대와 키를 세우기**, **축 1(`nest/`) 만들기**, **키가 필요한 실행**, **팀원의 PR을 보고 합치기**.
 - 팀원 둘은 브라우저의 Claude Code(claude.ai/code)로 일해요. 컴퓨터에 깔 것이 없어요. 키도 주지 않아요.
 - 새로 드는 돈은 계획대로면 없어요. Vercel과 Supabase는 무료, Claude API는 월 크레딧, RunPod는 예비예요(12/6 04:42).
-- 저장소는 **석이 개인 계정의 비공개 저장소**(`seo9ky/anti-eveningstar`)로 정해졌어요(12/6 03:26). 1절의 '가'예요.
+- 저장소는 **석이 개인 계정의 비공개 저장소**(`seo9ky/kiwoot`)로 정해졌어요(12/6 03:26). 1절의 '가'예요.
 
 ## 1. 저장소 위치 (정해짐: '가')
 
 확인한 사실이에요.
 
 - Vercel 무료(Hobby)는 **개인 계정의 저장소**(공개·비공개)만 배포해요. **GitHub 조직의 비공개 저장소는 배포하지 않아요**(Pro가 필요하다는 안내가 나와요).
-- Hobby에서는 **커밋을 쓴 사람이 Vercel 계정 주인**이어야 배포돼요. 팀원의 커밋은 배포를 만들지 못해요. 화면(`web/`)은 석이만 고치니 문제가 작아요. 석이가 PR을 합친 커밋이 배포되는지는 확인하지 못했어요. 안 되면 석이가 `web/`에 커밋을 하나 더 하면 돼요.
+- Hobby에서는 **커밋을 쓴 사람이 Vercel 계정 주인**이어야 배포돼요. 팀원의 커밋은 배포를 만들지 못해요. 화면(`nest/`)은 석이만 고치니 문제가 작아요. 석이가 PR을 합친 커밋이 배포되는지는 확인하지 못했어요. 안 되면 석이가 `nest/`에 커밋을 하나 더 하면 돼요.
 - GitHub 무료에서는 **비공개 저장소에 가지 보호 규칙을 걸 수 없어요.** `main`에 바로 올리는 것을 GitHub이 막아 주지 못해요. 약속과 Claude 설정으로만 막아요.
-- 12/6 03:30 기준으로 Claude에서는 `seo9ky/anti-eveningstar`가 아직 보이지 않았어요. Claude GitHub 앱을 이 저장소에 설치해야 보여요.
+- 12/6 03:30 기준으로 Claude에서는 `seo9ky/kiwoot`가 아직 보이지 않았어요. Claude GitHub 앱을 이 저장소에 설치해야 보여요.
 
 | 선택 | Vercel 무료 배포 | `main` 보호 | 둥지 지킴이 문장 |
 | - | - | - | - |
@@ -25,7 +25,7 @@
 | 다. 공개 | 됨 (석이 커밋만) | GitHub 규칙으로 막을 수 있음 | **둘 수 없음**(따로 비공개 저장소 필요). 코드가 모두에게 보임 |
 
 - '가'로 가려면: 저장소 Settings 맨 아래의 Transfer로 석이 개인 계정에 옮겨요. 주소가 바뀌어요. 팀원은 Collaborators에 초대해요.
-- `anti-eveningstar`가 이미 석이의 개인 계정이면 그대로 '가'예요.
+- `kiwoot`가 이미 석이의 개인 계정이면 그대로 '가'예요.
 - Vercel Hobby는 개인의 비상업 용도만 허용해요. 이 프로젝트가 거기에 드는지는 확인이 필요해요.
 
 ## 2. 지금 상태
@@ -43,10 +43,10 @@
 ### ① 뼈대 올리기 (10분)
 
 ```bash
-git clone https://github.com/seo9ky/anti-eveningstar.git
-cd anti-eveningstar
+git clone https://github.com/seo9ky/kiwoot.git
+cd kiwoot
 git status                       # 이미 파일이 있으면 겹치는 이름(README.md, .gitignore)을 먼저 확인
-cp -R ~/Downloads/kiwoot-repo-skeleton/. .     # 숨김 파일(.claude, .github 등)까지 복사
+cp -R ~/Downloads/kiwoot/. .     # 숨김 파일(.claude, .github 등)까지 복사
 python3 scripts/check_all.py     # '결과: 모두 통과'가 나와야 해요
 git add -A
 git commit -m "[공통] 저장소 뼈대: 약속, 설정, 작업 지시서 틀, 처음 따라 하기"
@@ -56,21 +56,21 @@ git push origin main
 - 숨김 파일은 Finder에서 `Cmd + Shift + .`으로 보여요.
 - push가 workflow 권한 때문에 거절되면 `gh auth refresh -s workflow` 뒤에 다시 해요.
 - 올린 뒤 GitHub의 Actions 탭에서 `check`가 초록인지 봐요. 이 파일은 실제 GitHub에서 돌려 보지 못했어요.
-- 섹터 DB `kimusae_stocks.csv`를 `pipeline/data/reference/`에 넣어 같이 올려요(저장소가 비공개일 때. 공개로 둘 거면 올리기 전에 준법 검토 필요).
+- 섹터 DB `kimusae_stocks.csv`를 `report/data/reference/`에 넣어 같이 올려요(저장소가 비공개일 때. 공개로 둘 거면 올리기 전에 준법 검토 필요).
 
 ### ② GitHub (10분)
 
 - 팀원 둘을 저장소에 초대해요(쓰기 권한).
-- **Claude GitHub 앱**을 저장소 주인 계정에 설치해요: https://github.com/apps/claude/installations/new → 저장소 `anti-eveningstar`만 고르기. 조직이면 조직 소유자가 승인해야 해요. 이 앱이 없으면 팀원의 claude.ai/code에 비공개 저장소가 보이지 않아요.
+- **Claude GitHub 앱**을 저장소 주인 계정에 설치해요: https://github.com/apps/claude/installations/new → 저장소 `kiwoot`만 고르기. 조직이면 조직 소유자가 승인해야 해요. 이 앱이 없으면 팀원의 claude.ai/code에 비공개 저장소가 보이지 않아요.
 - 이 대화의 Claude에게 저장소를 보여 주려면: Claude 앱 설정의 커넥터에서 GitHub을 연결해요. 그러면 제가 저장소를 읽고 PR을 올릴 수 있어요.
 
 ### ③ 웹 앱과 Vercel (30분)
 
-- Claude Code에 이렇게 시켜요: `web 폴더에 Next.js(App Router, TypeScript) 앱을 만들어 줘. web/CLAUDE.md는 그대로 두고, 만든 뒤 그 글의 가정을 실제 명령으로 고쳐 줘.`
-  - 손으로 할 때 `create-next-app`이 폴더가 비어 있지 않다고 하면 `web/CLAUDE.md`를 잠깐 옮겼다가 되돌려요.
-- Vercel에서 저장소를 가져오고 **Root Directory를 `web`**으로 해요.
+- Claude Code에 이렇게 시켜요: `web 폴더에 Next.js(App Router, TypeScript) 앱을 만들어 줘. nest/CLAUDE.md는 그대로 두고, 만든 뒤 그 글의 가정을 실제 명령으로 고쳐 줘.`
+  - 손으로 할 때 `create-next-app`이 폴더가 비어 있지 않다고 하면 `nest/CLAUDE.md`를 잠깐 옮겼다가 되돌려요.
+- Vercel에서 저장소를 가져오고 **Root Directory를 `nest`**으로 해요.
 - 함수 지역을 **서울(icn1)**로 바꿔요. 기본은 미국(iad1)이고 Hobby는 한 곳만 돼요.
-- 환경 변수는 `.env.example`의 이름대로 Vercel 프로젝트 설정에 넣어요. 같은 값을 내 컴퓨터의 `web/.env.local`에도 넣어요.
+- 환경 변수는 `.env.example`의 이름대로 Vercel 프로젝트 설정에 넣어요. 같은 값을 내 컴퓨터의 `nest/.env.local`에도 넣어요.
 
 ### ④ Supabase (20분)
 
@@ -83,14 +83,14 @@ git push origin main
 
 - Claude 앱 설정의 결제 화면에서 **API credits → Link organization**으로 Console 조직을 한 번 연결해요. 해당 요금제를 쓴 지 7일이 지나야 크레딧이 들어와요.
 - 크레딧은 Claude API(Messages, Batches)에 쓰여요. 대화형 Claude Code에는 쓰이지 않아요. 다음 달로 넘어가지 않고, 다 쓰면 충전하지 않는 한 API가 멈춰요.
-- Console에서 키를 만들고 작업 공간에 지출 한도를 걸어요. 키는 내 컴퓨터의 `pipeline/.env`에만 넣어요.
+- Console에서 키를 만들고 작업 공간에 지출 한도를 걸어요. 키는 내 컴퓨터의 `report/.env`에만 넣어요.
 - 번역·요약·분류는 Batch로 돌리면 절반 값이에요.
 
 ### ⑥ 둥지 지킴이 모델: 학습과 돌리는 곳 (12/6 04:42에 바뀜)
 
 - **RunPod 결제는 미뤄요.** 모델을 Vercel 함수 안에서 CPU로 돌리기로 했어요. 계획대로 되면 새로 드는 돈이 없어요.
 - 학습: 석이 컴퓨터나 무료 GPU 노트북에서 해요. 작은 모델(`beomi/KcELECTRA-small-v2022`, MIT)부터 시작해요.
-- 돌리기: 학습한 모델을 ONNX로 바꿔 Vercel에 작은 파이썬 앱으로 올려요. 코드는 `moderation/serve/`에 있고, **시험 순서는 `moderation/serve/README.md`**예요. 웹과 따로 둔 Vercel 프로젝트로 시작해요(가안). PyTorch는 올리지 않아요.
+- 돌리기: 학습한 모델을 ONNX로 바꿔 Vercel에 작은 파이썬 앱으로 올려요. 코드는 `keeper/serve/`에 있고, **시험 순서는 `keeper/serve/README.md`**예요. 웹과 따로 둔 Vercel 프로젝트로 시작해요(가안). PyTorch는 올리지 않아요.
 - 확인한 한도: 함수 묶음 250MB(파이썬 함수는 500MB), Hobby 메모리 2GB.
 - **12/7까지 먼저 재 볼 것**(학습 전의 모델로 해도 돼요): ① 묶음 크기 ② 쉬다가 처음 부를 때 걸리는 시간 ③ 한 줄 판정 시간(목표 0.3초)
 - 12/7 밤에 결과를 보고 다시 정해요. 안 되면 시연 시간에만 RunPod를 켜거나(몇 달러), 석이 컴퓨터에서 모델 서버를 띄워요.
@@ -101,7 +101,7 @@ git push origin main
 
 ### ⑦ 키움
 
-- IP를 등록한 컴퓨터에서만 불러요. 수집 코드는 `pipeline/kiwoom/`에 두고, 받은 원본은 `pipeline/data/raw/`에 둬요(저장소에 올라가지 않아요).
+- IP를 등록한 컴퓨터에서만 불러요. 수집 코드는 `report/kiwoom/`에 두고, 받은 원본은 `report/data/raw/`에 둬요(저장소에 올라가지 않아요).
 
 ### ⑧ 팀원에게 넘기기
 
@@ -161,7 +161,7 @@ git push origin main
 3. ③ 웹 앱과 Vercel, ④ Supabase 키
 4. 1차 테이블 15개의 migration → 적용 → 섹터 DB 넣기
 5. 가짜 둥지 1개를 넣고 05 화면에 보이기
-6. (12/7까지) 작은 모델을 ONNX로 바꿔 Vercel 함수에 올리고 크기와 속도 재기(`moderation/serve/README.md`. 내 컴퓨터 시험은 VS Code의 Claude Code에 README 맨 위 지시문을 붙여 넣으면 돼요)
+6. (12/7까지) 작은 모델을 ONNX로 바꿔 Vercel 함수에 올리고 크기와 속도 재기(`keeper/serve/README.md`. 내 컴퓨터 시험은 VS Code의 Claude Code에 README 맨 위 지시문을 붙여 넣으면 돼요)
 
 ## 9. 근거 (12/6 확인)
 

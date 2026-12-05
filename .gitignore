@@ -27,16 +27,16 @@ venv/
 
 # ── 저장소에 올리지 않는 데이터와 모델 ──
 # 키움에서 받은 원본 시세, 중간 계산물
-pipeline/data/raw/
-pipeline/data/cache/
+report/data/raw/
+report/data/cache/
 # 학습한 모델과 학습 기록 (모델은 Hugging Face 비공개 저장소에)
-moderation/models/
-moderation/runs/
+keeper/models/
+keeper/runs/
 *.safetensors
 *.pt
 *.onnx
 # Vercel에 올리는 모델 하나만 저장소에 올라가게 열어 둬요(작게 줄인 것. 50MB를 넘으면 올리지 않아요)
-!moderation/serve/model/model.onnx
+!keeper/serve/model/model.onnx
 
 # ── Supabase CLI ──
 supabase/.temp/

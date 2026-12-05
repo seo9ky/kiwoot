@@ -52,23 +52,23 @@ Claude Code에서 `/new-task <시킬 일>`이라고 적으면 초안을 써 줘�
 발언 하나와 종목 하나를 받아 up · down · none · insufficient · excluded 가운데 하나를 돌려주는 함수를 만든다.
 
 ## 끝났다는 기준
-- [ ] `pipeline/reactions/`에 함수가 있다
-- [ ] `pipeline/tests/`의 테스트가 5가지 결과를 모두 다룬다(지어낸 가격 사용)
+- [ ] `report/reactions/`에 함수가 있다
+- [ ] `report/tests/`의 테스트가 5가지 결과를 모두 다룬다(지어낸 가격 사용)
 - [ ] 팀원2가 스프레드시트로 계산한 3건과 결과가 같다
 - [ ] `python3 scripts/check_all.py`가 통과한다
 
 ## 건드릴 곳
-`pipeline/reactions/`, `pipeline/tests/`
+`report/reactions/`, `report/tests/`
 
 ## 하면 안 되는 일
 - 판정 규칙(±2.77σ, 기간)을 바꾸지 않는다
 - 실제 시세를 저장소에 올리지 않는다
 
 ## 참고
-`pipeline/CLAUDE.md`의 '과거 반응 판정 규칙', 노션 개발 페이지 5절
+`report/CLAUDE.md`의 '과거 반응 판정 규칙', 노션 개발 페이지 5절
 
 ## 확인 방법
-`python3 -m pytest pipeline/tests`를 돌리고, 테스트에 쓴 가격 CSV와 손계산 시트를 견준다
+`python3 -m pytest report/tests`를 돌리고, 테스트에 쓴 가격 CSV와 손계산 시트를 견준다
 
 ## 석이가 해 줄 일
 σ의 뜻과 초과수익률의 식을 기획서로 확인해 댓글로 남기기
