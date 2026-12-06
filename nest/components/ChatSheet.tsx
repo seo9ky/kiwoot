@@ -9,14 +9,13 @@ import {
   type ChatLine,
   type SendResult,
 } from "@/lib/chat-types";
+import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 06 실시간 채팅(간단판). 화면은 채팅 테이블을 직접 읽지 않아요:
 // 지난 글은 recent_chat()으로, 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
 
 type Status = "loading" | "ready" | "no_config" | "auth_error";
-
-const NICK_KEY = "kiwoot-nickname";
 
 const FAIL_TEXT: Record<Exclude<SendResult, { ok: true }>["code"], string> = {
   no_config: "채팅 서버 설정 전이에요.",
@@ -32,10 +31,6 @@ const FAIL_TEXT: Record<Exclude<SendResult, { ok: true }>["code"], string> = {
   blocked: "보낼 수 없는 내용이라 전송을 막았어요.",
   error: "보내지 못했어요. 잠시 뒤 다시 보내 주세요.",
 };
-
-function defaultNickname(): string {
-  return `둥지새${Math.floor(1000 + Math.random() * 9000)}`;
-}
 
 function leftText(endsAt: string | null, now: number): string | null {
   if (!endsAt || now === 0) return null;
@@ -117,7 +112,7 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         setStatus("no_config");
         return;
       }
-      const saved = window.localStorage.getItem(NICK_KEY);
+      const saved = savedNickname();
       setNickname(saved ?? defaultNickname());
       setNickLocked(Boolean(saved));
 
@@ -220,7 +215,7 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         setText("");
         setLines((prev) => mergeLine(prev, result.line));
         if (!nickLocked && result.line.nickname) {
-          window.localStorage.setItem(NICK_KEY, result.line.nickname);
+          saveNickname(result.line.nickname);
           setNickname(result.line.nickname);
           setNickLocked(true);
         }
