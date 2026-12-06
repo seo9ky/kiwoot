@@ -226,6 +226,12 @@ uv run python -m report.build --open 1234
 - `--candidates`: 둥지를 열 만한 발언 목록 (DB에 쓰지 않음)
 - `--open <발언 번호>`: 그 발언의 둥지를 24시간 열고 종목별 건수를 채움. 웹에 바로 보입니다
 
+평일 장 마감 뒤(오후 4시 뒤)에는 하루 한 번 업데이트를 돌립니다. 새 일봉을 받고, 반응을 다시 계산하고, 열린 둥지를 다시 채웁니다.
+
+```bash
+uv run python -m report.update
+```
+
 ## 부록 A: `.env` 만들기
 
 키를 가진 관리자만 합니다. 저장소 맨 위에서 [`.env.example`](.env.example)을 복사합니다.
@@ -292,3 +298,4 @@ cp .env.example .env
 7. (관리자) 반응 계산: `uv run python -m report.build --reactions`
 8. (관리자) 후보 보기와 둥지 열기: `uv run python -m report.build --candidates`, `--open <발언 번호>`
 9. https://kiwoot.vercel.app 에서 둥지 확인
+10. (관리자) 평일 장 마감 뒤 하루 한 번: `uv run python -m report.update`
