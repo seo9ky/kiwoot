@@ -8,7 +8,8 @@ let admin: SupabaseClient | null | undefined;
 export function getSupabaseAdmin(): SupabaseClient | null {
   if (admin !== undefined) return admin;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
+  // 붙여 넣을 때 딸려 온 줄바꿈·띄어쓰기는 빼요.
+  const key = process.env.SUPABASE_SECRET_KEY?.trim();
   admin =
     url && key
       ? createClient(url, key, {

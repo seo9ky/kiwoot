@@ -32,8 +32,8 @@ export async function callJudge(
   text: string,
   timeoutMs: number,
 ): Promise<JudgeAnswer | null> {
-  const base = process.env.KEEPER_ENDPOINT_URL;
-  const token = process.env.KEEPER_ENDPOINT_TOKEN;
+  const base = process.env.KEEPER_ENDPOINT_URL?.trim();
+  const token = process.env.KEEPER_ENDPOINT_TOKEN?.trim();
   if (!base || !token) return null;
 
   const started = performance.now();
