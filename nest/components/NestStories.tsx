@@ -13,6 +13,7 @@ import {
   ringArc,
   splitStories,
   storyRing,
+  thumbnailSrc,
   type StoryRing,
 } from "@/lib/stories";
 
@@ -188,6 +189,7 @@ function Story({
       <div className="relative z-[1] flex shrink-0 flex-col items-center gap-[7px]">
         <StoryIcon
           id={nest.id}
+          thumbnailSvg={nest.thumbnailSvg}
           ring={storyRing(open, seen)}
           ratio={open ? remainingRatio(nest, now) : 0}
         />
@@ -224,13 +226,16 @@ function Story({
 // 원 68px: 테두리(굵기 3) · 흰 여백 3 · 그림 56
 function StoryIcon({
   id,
+  thumbnailSvg,
   ring,
   ratio,
 }: {
   id: number;
+  thumbnailSvg: string | null;
   ring: StoryRing;
   ratio: number;
 }) {
+  const thumb = thumbnailSrc(thumbnailSvg);
   const grad = `kw-ring-${id}`;
   const arc = ringArc(ratio);
   const stroke = { fill: "none", strokeWidth: 3 } as const;
@@ -291,7 +296,17 @@ function StoryIcon({
           </>
         )}
       </svg>
-      <div className="absolute left-[6px] top-[6px] size-[56px] overflow-clip rounded-[28px] bg-[#ebedf4]" />
+      {/* 피그마 '썸네일': 56px 원. 그림이 없으면 회색 원이에요. */}
+      <div className="absolute left-[6px] top-[6px] size-[56px] overflow-clip rounded-[28px] bg-[#ebedf4]">
+        {thumb && (
+          <Img
+            src={thumb}
+            width={56}
+            height={56}
+            className="pointer-events-none absolute inset-0 size-full max-w-none rounded-[28px] object-cover"
+          />
+        )}
+      </div>
     </div>
   );
 }

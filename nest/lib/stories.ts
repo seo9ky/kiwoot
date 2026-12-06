@@ -51,11 +51,14 @@ export function remainingRatio(n: StoryTimes, now: Date): number {
   return Math.min(1, Math.max(0, (end - now.getTime()) / (end - start)));
 }
 
-// 말풍선 줄: 피그마처럼 마지막 섹터만 둘째 줄로("반도체 · AI ·" / "소프트웨어").
-// 첫 줄이 말풍선 폭(약 70px)을 넘으면 섹터마다 한 줄씩 놓아요.
-const BUBBLE_TEXT_MAX = 70;
+// 말풍선 줄(피그마 04의 다섯 말풍선에서 읽은 규칙):
+// - 섹터 하나면 한 줄. 둘 이상이면 마지막 섹터만 둘째 줄("반도체 · AI ·" / "소프트웨어").
+// - 줄 끝의 섹터 뒤에는 " ·"를 붙여 다음 줄로 이어져요.
+// - 한 줄은 말풍선 글자 폭(아이템 86px − 좌우 여백 8×2 = 70px)을 넘지 않아요. 첫 줄이 넘치면
+//   첫 섹터만 첫 줄에 두고 나머지를 둘째 줄에, 그래도 넘치면 섹터마다 한 줄씩 놓아요.
+export const BUBBLE_TEXT_MAX = 70;
 
-function textWidth(s: string): number {
+export function textWidth(s: string): number {
   // 11px Noto Sans KR 기준 어림값(한글 10.2 · 그 밖 6.3 · 빈칸 2.5 · 가운뎃점 3)
   let w = 0;
   for (const ch of s) {
@@ -67,11 +70,27 @@ function textWidth(s: string): number {
   return w;
 }
 
+const fits = (line: string) => textWidth(line) <= BUBBLE_TEXT_MAX;
+
 export function bubbleLines(names: string[]): string[] {
   if (names.length <= 1) return [...names];
+  const last = names[names.length - 1];
   const head = names.slice(0, -1).join(" · ") + " ·";
-  if (textWidth(head) <= BUBBLE_TEXT_MAX) return [head, names[names.length - 1]];
+  if (fits(head)) return [head, last];
+  const tail = names.slice(1).join(" · ");
+  if (fits(tail)) return [`${names[0]} ·`, tail];
   return names.map((n, i) => (i < names.length - 1 ? `${n} ·` : n));
+}
+
+// 원 안 그림: DB의 SVG 글을 <img>용 data 주소로 바꿔요. <img>로 그린 SVG는 스크립트·바깥 주소를
+// 쓰지 못해요. 모양이 이상하면(svg로 시작하지 않거나 너무 크면) 그리지 않고 회색 원으로 둬요.
+export const THUMBNAIL_MAX = 20000;
+
+export function thumbnailSrc(svg: string | null | undefined): string | null {
+  if (!svg) return null;
+  const s = svg.trim();
+  if (!s.startsWith("<svg") || s.length > THUMBNAIL_MAX) return null;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
 }
 
 // 테두리 호: 12시 방향에서 시계 방향으로 ratio만큼(지름 68, 굵기 3의 가운데 반지름 32.5)

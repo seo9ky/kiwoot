@@ -73,12 +73,15 @@ function toSummary(row: NestRow): NestSummary {
 export type NestCard = NestSummary & {
   country: "KR" | "US" | null;
   sectorNames: string[];
+  // 원 안 그림(SVG 글). 섹터 이름으로 Claude API가 만든 그림이고, 비어 있으면 회색 원이에요.
+  thumbnailSvg: string | null;
 };
 
 // 나라는 발언의 유형 '인물'(statements.actor)에서 읽어요.
 const ACTOR_COUNTRY: Record<string, "KR" | "US"> = { kr_gov: "KR", us_gov: "US" };
 
 type NestCardRow = NestRow & {
+  thumbnail_svg?: string | null;
   statements: { source_ref: string; actor: "kr_gov" | "us_gov" | null } | null;
   nest_sectors: { sort_no: number; sectors: { name: string } | null }[];
 };
@@ -88,15 +91,20 @@ export async function listNests(): Promise<Result<NestCard[]>> {
   await connection();
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
-  const { data, error } = await db
-    .from("nests")
-    .select(
-      "id, title, one_line, opened_at, closes_at, closed_at, " +
-        "statements!nests_statement_id_fkey(source_ref, actor), " +
-        "nest_sectors(sort_no, sectors(name))",
-    )
-    .order("opened_at", { ascending: false })
-    .returns<NestCardRow[]>();
+  const read = (thumb: boolean) =>
+    db
+      .from("nests")
+      .select(
+        "id, title, one_line, opened_at, closes_at, closed_at, " +
+          (thumb ? "thumbnail_svg, " : "") +
+          "statements!nests_statement_id_fkey(source_ref, actor), " +
+          "nest_sectors(sort_no, sectors(name))",
+      )
+      .order("opened_at", { ascending: false })
+      .returns<NestCardRow[]>();
+  // 그림 칸(DB 변경 18번)을 넣기 전의 DB에서도 스토리 줄이 나오게, 칸이 없으면(42703) 그림 없이 다시 읽어요.
+  let { data, error } = await read(true);
+  if (error?.code === "42703") ({ data, error } = await read(false));
   if (error || !data) return { ok: false, reason: "error" };
 
   return {
@@ -108,6 +116,7 @@ export async function listNests(): Promise<Result<NestCard[]>> {
         .sort((a, b) => a.sort_no - b.sort_no)
         .map((s) => s.sectors?.name)
         .filter((n): n is string => !!n),
+      thumbnailSvg: row.thumbnail_svg ?? null,
     })),
   };
 }
