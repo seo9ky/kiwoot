@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { markJoined } from "@/lib/marks";
 import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
 import { signalBar, signalDots, voteBar, votePercent } from "@/lib/room";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -138,6 +139,7 @@ export function SignalBoard({
         return;
       }
       if (!savedNickname()) saveNickname(nickname);
+      markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
       setNotice(null);
       setTally((prev) => ({
         ...prev,

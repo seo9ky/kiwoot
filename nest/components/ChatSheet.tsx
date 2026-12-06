@@ -18,6 +18,7 @@ import {
   type SendResult,
 } from "@/lib/chat-types";
 import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
+import { markJoined } from "@/lib/marks";
 import { birdAvatar, chatTime, leftLabel } from "@/lib/room";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
@@ -440,6 +441,7 @@ export function ChatSheet({
         nickname,
       });
       if (result.ok) {
+        markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
         setText("");
         atBottom.current = true;
         setLines((prev) => mergeLine(prev, result.line));

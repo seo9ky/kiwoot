@@ -326,3 +326,16 @@ export async function listNestBoard(
     }),
   };
 }
+
+// 09 · 10 섹터 선택의 칩: DB의 섹터 이름 62개(섹터 DB에서 넣은 것). 못 읽으면 빈 목록.
+export async function listSectorNames(): Promise<string[]> {
+  await connection();
+  const db = getSupabase();
+  if (!db) return [];
+  const { data, error } = await db
+    .from("sectors")
+    .select("name")
+    .returns<{ name: string }[]>();
+  if (error || !data) return [];
+  return data.map((r) => r.name);
+}

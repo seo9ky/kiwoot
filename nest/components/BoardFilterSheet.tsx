@@ -1,0 +1,524 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { Img } from "@/components/community/Img";
+import {
+  dayLabel,
+  monthGrid,
+  NO_FILTER,
+  sectorSummary,
+  type BoardFilter,
+} from "@/lib/board-filter";
+
+// 08 둥지 목록의 조회 시트(피그마 09 조회 토글 · 10 섹터 선택 · 11 날짜 선택).
+// 09에서 고친 값은 '적용'을 눌러야 목록에 걸려요. 10 · 11의 '적용'은 09로 돌아가요.
+
+const GRADIENT = "bg-linear-to-r from-[#6e5cff] to-[#c643fe]";
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+export function BoardFilterSheet({
+  value,
+  sectors,
+  nestDays,
+  today,
+  onApply,
+  onClose,
+}: {
+  value: BoardFilter;
+  sectors: string[]; // 섹터 이름 62개(정렬된 것)
+  nestDays: ReadonlySet<string>; // 둥지가 열린 날(서울 날짜)
+  today: string; // 서비스의 오늘(서울 날짜)
+  onApply: (f: BoardFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<BoardFilter>(value);
+  const [page, setPage] = useState<"main" | "sector" | "date">("main");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (page === "main") onClose();
+      else setPage("main");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [page, onClose]);
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-center">
+      <button
+        type="button"
+        aria-label="조회 닫기"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/40"
+      />
+      <div className="pointer-events-none relative flex w-full max-w-[440px] flex-col justify-end">
+        {page === "main" && (
+          <MainSheet
+            draft={draft}
+            setDraft={setDraft}
+            onSector={() => setPage("sector")}
+            onDate={() => setPage("date")}
+            onApply={() => onApply(draft)}
+            onClose={onClose}
+          />
+        )}
+        {page === "sector" && (
+          <SectorSheet
+            all={sectors}
+            initial={draft.sectors}
+            onApply={(s) => {
+              setDraft({ ...draft, sectors: s });
+              setPage("main");
+            }}
+            onClose={() => setPage("main")}
+          />
+        )}
+        {page === "date" && (
+          <DateSheet
+            initial={draft.day}
+            nestDays={nestDays}
+            today={today}
+            onApply={(d) => {
+              setDraft({ ...draft, day: d });
+              setPage("main");
+            }}
+            onClose={() => setPage("main")}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// 시트 틀: 손잡이 · 제목 줄 · 내용 · 아래 버튼 두 개(초기화 · 적용)
+function Sheet({
+  title,
+  sub,
+  label,
+  closeLabel,
+  onClose,
+  onReset,
+  applyText,
+  onApply,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  label: string;
+  closeLabel: string;
+  onClose: () => void;
+  onReset: () => void;
+  applyText: string;
+  onApply: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      className="pointer-events-auto flex max-h-[92dvh] w-full flex-col overflow-clip rounded-t-[28px] bg-white pb-[max(env(safe-area-inset-bottom),12px)] tracking-[-0.02em]"
+    >
+      <div className="flex h-[16px] shrink-0 items-center justify-center">
+        <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
+      </div>
+      <div className="flex h-[48px] shrink-0 items-center justify-between px-[20px]">
+        <div className="flex items-center gap-[8px] whitespace-nowrap">
+          <h2 className="text-[18px] leading-[26px] font-bold text-[#222]">
+            {title}
+          </h2>
+          {sub && (
+            <span className="text-[12px] leading-[17px] text-[#999]">
+              {sub}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="size-[20px]"
+        >
+          <Img
+            src="/figma/09/icon-close.svg"
+            width={20}
+            height={20}
+            className="size-[20px]"
+          />
+        </button>
+      </div>
+      {children}
+      <div className="flex h-[70px] shrink-0 items-center gap-[8px] px-[20px] pt-[12px] pb-[8px]">
+        <button
+          type="button"
+          onClick={onReset}
+          className="flex h-[50px] w-[104px] shrink-0 items-center justify-center rounded-[14px] bg-[#f5f5f5] text-[16px] leading-[21px] font-medium text-[#555]"
+        >
+          초기화
+        </button>
+        <button
+          type="button"
+          onClick={onApply}
+          className="flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[14px] bg-[#001e5a] text-[16px] leading-[21px] font-bold whitespace-nowrap text-white"
+        >
+          {applyText}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+// 09 조회 토글
+function MainSheet({
+  draft,
+  setDraft,
+  onSector,
+  onDate,
+  onApply,
+  onClose,
+}: {
+  draft: BoardFilter;
+  setDraft: (f: BoardFilter) => void;
+  onSector: () => void;
+  onDate: () => void;
+  onApply: () => void;
+  onClose: () => void;
+}) {
+  const sectorValue = sectorSummary(draft.sectors);
+  return (
+    <Sheet
+      title="조회"
+      label="조회 조건"
+      closeLabel="조회 닫기"
+      onClose={onClose}
+      onReset={() => setDraft(NO_FILTER)}
+      applyText="적용"
+      onApply={onApply}
+    >
+      <ToggleRow
+        title="스크랩한 둥지만"
+        sub="알을 눌러 둔 둥지"
+        on={draft.scrapOnly}
+        onChange={(v) => setDraft({ ...draft, scrapOnly: v })}
+      />
+      <ToggleRow
+        title="참여한 둥지만"
+        sub="채팅을 쓰거나 투표한 둥지"
+        on={draft.joinedOnly}
+        onChange={(v) => setDraft({ ...draft, joinedOnly: v })}
+      />
+      <LinkRow
+        title="섹터별 조회"
+        sub="여러 개를 고를 수 있어요"
+        value={sectorValue ?? "전체 섹터"}
+        active={sectorValue !== null}
+        onClick={onSector}
+      />
+      <LinkRow
+        title="날짜별 조회"
+        sub="전체 기간에서 골라요"
+        value={draft.day ? dayLabel(draft.day) : "전체 기간"}
+        active={draft.day !== null}
+        onClick={onDate}
+      />
+    </Sheet>
+  );
+}
+
+function RowText({ title, sub }: { title: string; sub: string }) {
+  return (
+    <span className="flex flex-col items-start gap-px text-left whitespace-nowrap">
+      <span className="text-[16px] leading-[21px] font-medium text-[#222]">
+        {title}
+      </span>
+      <span className="text-[12px] leading-[17px] text-[#999]">{sub}</span>
+    </span>
+  );
+}
+
+function ToggleRow({
+  title,
+  sub,
+  on,
+  onChange,
+}: {
+  title: string;
+  sub: string;
+  on: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="flex h-[64px] w-full shrink-0 items-center justify-between border-b border-[#f1f1f4] px-[20px]"
+    >
+      <RowText title={title} sub={sub} />
+      <span
+        className={`relative h-[28px] w-[64px] shrink-0 rounded-[14px] transition-colors ${on ? "bg-[#6a42de]" : "bg-[#e2e2e2]"}`}
+      >
+        <i
+          className={`absolute top-1/2 h-[24px] w-[38px] -translate-y-1/2 rounded-[12px] bg-white shadow-[0px_0px_1px_0px_rgba(0,0,0,0.06),0px_2px_5px_0px_rgba(0,0,0,0.16)] transition-[left] ${on ? "left-[24px]" : "left-[2px]"}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+function LinkRow({
+  title,
+  sub,
+  value,
+  active,
+  onClick,
+}: {
+  title: string;
+  sub: string;
+  value: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-[64px] w-full shrink-0 items-center justify-between border-b border-[#f1f1f4] px-[20px]"
+    >
+      <RowText title={title} sub={sub} />
+      <span className="flex items-center gap-[4px] whitespace-nowrap">
+        <span
+          className={`text-[14px] leading-[18px] ${active ? "font-medium text-[#6a42de]" : "text-[#999]"}`}
+        >
+          {value}
+        </span>
+        <Img
+          src="/figma/09/icon-chevron-right.svg"
+          width={14}
+          height={14}
+          className="size-[14px]"
+        />
+      </span>
+    </button>
+  );
+}
+
+// 10 섹터 선택
+function SectorSheet({
+  all,
+  initial,
+  onApply,
+  onClose,
+}: {
+  all: string[];
+  initial: string[];
+  onApply: (s: string[]) => void;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<string[]>(initial);
+  const [query, setQuery] = useState("");
+  const q = query.trim();
+  const shown = q ? all.filter((s) => s.includes(q)) : all;
+  const toggle = (s: string) =>
+    setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
+
+  return (
+    <Sheet
+      title="섹터 선택"
+      sub={`${all.length}개 · 여러 개 선택`}
+      label="섹터 선택"
+      closeLabel="섹터 선택 닫기"
+      onClose={onClose}
+      onReset={() => setPicked([])}
+      applyText={
+        picked.length > 0 ? `${picked.length}개 섹터 적용` : "전체 섹터 적용"
+      }
+      onApply={() => onApply(picked)}
+    >
+      <div className="flex h-[50px] shrink-0 items-center px-[20px] pt-[2px] pb-[6px]">
+        <label className="flex h-[42px] min-w-0 flex-1 items-center gap-[8px] rounded-[16px] bg-[#f5f5f5] px-[14px]">
+          <Img
+            src="/figma/08/icon-search.svg"
+            width={18}
+            height={18}
+            className="size-[18px] shrink-0"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="섹터 이름 검색"
+            aria-label="섹터 이름 검색"
+            className="min-w-0 flex-1 bg-transparent text-[14px] leading-[20px] text-[#222] outline-none placeholder:text-[#bbb]"
+          />
+        </label>
+      </div>
+      <p className="flex h-[30px] shrink-0 items-center gap-[6px] px-[20px] py-[4px] text-[14px] leading-[18px] whitespace-nowrap">
+        <span className="text-[#666]">선택한 섹터</span>
+        <span className="font-bold text-[#6a42de]">{picked.length}개</span>
+      </p>
+      <div className="min-h-0 flex-1 overflow-y-auto px-[20px] pt-[6px] pb-[8px]">
+        {shown.length === 0 ? (
+          <p className="py-[12px] text-[14px] text-[#999]">
+            &quot;{q}&quot;가 든 섹터가 없어요.
+          </p>
+        ) : (
+          <div className="flex flex-wrap content-start gap-[8px]">
+            {shown.map((s) => {
+              const on = picked.includes(s);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(s)}
+                  className={`rounded-[17px] px-[12px] py-[7px] text-[14px] leading-[18px] whitespace-nowrap ${on ? `${GRADIENT} font-medium text-white` : "bg-[#f5f5f5] text-[#444]"}`}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+// 11 날짜 선택: 하루를 골라요. 점은 둥지가 열린 날, 테두리는 오늘이에요.
+function DateSheet({
+  initial,
+  nestDays,
+  today,
+  onApply,
+  onClose,
+}: {
+  initial: string | null;
+  nestDays: ReadonlySet<string>;
+  today: string;
+  onApply: (d: string | null) => void;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(initial);
+  const start = (initial ?? today).split("-").map(Number);
+  const [ym, setYm] = useState({ y: start[0], m: start[1] });
+  const [ty, tm] = today.split("-").map(Number);
+  const canNext = ym.y < ty || (ym.y === ty && ym.m < tm);
+  const move = (delta: number) =>
+    setYm(({ y, m }) => {
+      const n = y * 12 + (m - 1) + delta;
+      return { y: Math.floor(n / 12), m: (n % 12) + 1 };
+    });
+
+  return (
+    <Sheet
+      title="날짜 선택"
+      label="날짜 선택"
+      closeLabel="날짜 선택 닫기"
+      onClose={onClose}
+      onReset={() => setPicked(null)}
+      applyText={picked ? `${dayLabel(picked)} 적용` : "전체 기간 적용"}
+      onApply={() => onApply(picked)}
+    >
+      <div className="flex h-[40px] shrink-0 items-center justify-center gap-[20px]">
+        <button
+          type="button"
+          onClick={() => move(-1)}
+          aria-label="이전 달"
+          className="size-[20px]"
+        >
+          <Img
+            src="/figma/09/icon-prev-month.svg"
+            width={20}
+            height={20}
+            className="size-[20px]"
+          />
+        </button>
+        <span
+          aria-live="polite"
+          className="text-[16px] leading-[22px] font-bold whitespace-nowrap text-[#222]"
+        >
+          {ym.y}년 {ym.m}월
+        </span>
+        <button
+          type="button"
+          onClick={() => canNext && move(1)}
+          disabled={!canNext}
+          aria-label="다음 달"
+          className={`size-[20px] ${canNext ? "" : "cursor-default"}`}
+        >
+          <Img
+            src={
+              canNext
+                ? "/figma/09/icon-prev-month.svg"
+                : "/figma/09/icon-next-month.svg"
+            }
+            width={20}
+            height={20}
+            className={`size-[20px] ${canNext ? "rotate-180" : ""}`}
+          />
+        </button>
+      </div>
+      <div className="flex shrink-0 flex-col px-[20px]" role="grid">
+        <div className="flex h-[28px]" role="row">
+          {WEEKDAYS.map((w, i) => (
+            <span
+              key={w}
+              role="columnheader"
+              className={`flex flex-1 items-center justify-center text-[12px] leading-[17px] ${i === 0 ? "text-[#e22d72]" : i === 6 ? "text-[#1c4fde]" : "text-[#999]"}`}
+            >
+              {w}
+            </span>
+          ))}
+        </div>
+        {monthGrid(ym.y, ym.m).map((week) => (
+          <div key={week[0].day} className="flex h-[48px]" role="row">
+            {week.map((d) => {
+              const sel = d.day === picked;
+              const isToday = d.day === today;
+              const has = nestDays.has(d.day);
+              return (
+                <button
+                  key={d.day}
+                  type="button"
+                  role="gridcell"
+                  aria-selected={sel}
+                  aria-label={`${dayLabel(d.day)}${has ? ", 둥지 있음" : ""}${isToday ? ", 오늘" : ""}`}
+                  onClick={() => setPicked(sel ? null : d.day)}
+                  className="flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px]"
+                >
+                  <span
+                    className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${sel ? `${GRADIENT} font-bold text-white` : isToday ? "border-[1.5px] border-[#6a42de] text-[#222]" : "text-[#222]"}`}
+                  >
+                    {d.date}
+                  </span>
+                  <span className="size-[4px]">
+                    {has && (
+                      <Img
+                        src="/figma/09/dot-nest.svg"
+                        width={4}
+                        height={4}
+                        className="size-[4px]"
+                      />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <p className="flex h-[34px] shrink-0 items-center justify-center gap-[6px] px-[20px] pt-[8px] pb-[4px] text-[12px] leading-[17px] whitespace-nowrap text-[#999]">
+        <Img
+          src="/figma/09/dot-nest.svg"
+          width={4}
+          height={4}
+          className="size-[4px]"
+        />
+        점은 둥지가 있던 날이에요. 날짜는 모두 고를 수 있어요.
+      </p>
+    </Sheet>
+  );
+}
