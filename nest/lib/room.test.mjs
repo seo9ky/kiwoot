@@ -10,6 +10,9 @@ import {
   leftLabel,
   postTime,
   signalBar,
+  signalDots,
+  voteBar,
+  votePercent,
 } from "./room.ts";
 
 test("신호 막대 폭이 피그마 05의 줄과 같아요", () => {
@@ -55,4 +58,33 @@ test("시각은 서울 시간으로 적어요", () => {
   assert.equal(leftLabel("2026-12-06T23:31:30Z", now), "23시간 31분");
   assert.equal(leftLabel("2026-12-06T00:05:00Z", now), "5분");
   assert.equal(leftLabel("2026-12-05T23:00:00Z", now), null);
+});
+
+test("투표 비율은 더하면 100이고, 표가 없으면 비율이 없어요", () => {
+  assert.equal(votePercent(0, 0), null);
+  assert.deepEqual(votePercent(58, 42), { up: 58, down: 42 });
+  assert.deepEqual(votePercent(1, 2), { up: 33, down: 67 });
+  assert.deepEqual(votePercent(3, 0), { up: 100, down: 0 });
+  for (let u = 0; u <= 30; u++)
+    for (let d = 0; d <= 30; d++) {
+      const p = votePercent(u, d);
+      if (p) assert.equal(p.up + p.down, 100);
+    }
+});
+
+test("투표 막대는 틈을 더해 늘 정한 폭이에요", () => {
+  assert.deepEqual(voteBar(0, 60), { down: 0, up: 60 });
+  assert.deepEqual(voteBar(100, 60), { down: 60, up: 0 });
+  assert.deepEqual(voteBar(31, 60), { down: 18, up: 40 }); // 피그마 07 삼성전자 18 · 40
+  for (let p = 1; p < 100; p++) {
+    const b = voteBar(p, 60);
+    assert.equal(b.down + b.up + 2, 60);
+    assert.ok(b.down >= 1 && b.up >= 1);
+  }
+});
+
+test("과거 신호 점은 5개까지 그리고 넘치면 표시해요", () => {
+  assert.deepEqual(signalDots(0), { dots: 0, more: false });
+  assert.deepEqual(signalDots(3), { dots: 3, more: false });
+  assert.deepEqual(signalDots(9), { dots: 5, more: true });
 });
