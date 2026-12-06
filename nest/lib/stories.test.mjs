@@ -2,13 +2,17 @@
 // 시각과 둥지는 지어낸 값이에요.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   agoLabel,
+  BUBBLE_TEXT_MAX,
   bubbleLines,
   remainingRatio,
   ringArc,
   splitStories,
   storyRing,
+  textWidth,
+  thumbnailSrc,
 } from "./stories.ts";
 import { addSeen, formatSeen, parseSeen } from "./seen.ts";
 
@@ -39,6 +43,36 @@ test("남은 시간 비율", () => {
   assert.equal(remainingRatio({ openedAt: h(-6), closesAt: h(18), closedAt: null }, NOW), 0.75);
   assert.equal(remainingRatio({ openedAt: h(-6), closesAt: h(18), closedAt: h(-1) }, NOW), 0);
   assert.equal(remainingRatio({ openedAt: h(-30), closesAt: h(-6), closedAt: null }, NOW), 0);
+});
+
+test("말풍선: 피그마 04의 다섯 말풍선과 같아요", () => {
+  assert.deepEqual(bubbleLines(["반도체", "AI", "소프트웨어"]), ["반도체 · AI ·", "소프트웨어"]);
+  assert.deepEqual(bubbleLines(["2차전지", "수소에너지"]), ["2차전지 ·", "수소에너지"]);
+  assert.deepEqual(bubbleLines(["반도체"]), ["반도체"]);
+  assert.deepEqual(bubbleLines(["AI"]), ["AI"]);
+  assert.deepEqual(bubbleLines(["반도체", "2차전지"]), ["반도체 ·", "2차전지"]);
+  assert.deepEqual(bubbleLines(["로봇", "자동차"]), ["로봇 ·", "자동차"]);
+});
+
+test("말풍선: 첫 줄이 넘치면 첫 섹터만 첫 줄에", () => {
+  assert.deepEqual(bubbleLines(["디스플레이", "반도체", "AI"]), ["디스플레이 ·", "반도체 · AI"]);
+});
+
+test("말풍선: 섹터 62개의 어떤 짝·세 개도 한 줄이 70px을 넘지 않아요", () => {
+  const csv = readFileSync(new URL("../../report/data/reference/sectors.csv", import.meta.url), "utf8");
+  const names = csv.trim().split("\n").slice(1).map((l) => l.split(",")[2]);
+  assert.equal(names.length, 62);
+  let n = 0;
+  for (const a of names)
+    for (const b of names)
+      for (const c of [null, ...names]) {
+        if (a === b || c === a || c === b) continue;
+        const lines = bubbleLines(c ? [a, b, c] : [a, b]);
+        for (const l of lines) assert.ok(textWidth(l) <= BUBBLE_TEXT_MAX, l);
+        assert.ok(lines.length <= 3);
+        n++;
+      }
+  assert.ok(n > 200000);
 });
 
 test("말풍선: 마지막 섹터만 둘째 줄, 길면 한 줄에 하나씩", () => {
@@ -74,4 +108,14 @@ test("읽음 쿠키", () => {
   assert.deepEqual(addSeen([3, 2, 1], 2), [2, 3, 1]);
   assert.equal(formatSeen(addSeen([], 5)), "5");
   assert.equal(addSeen(Array.from({ length: 100 }, (_, i) => i + 1), 500).length, 100);
+});
+
+test("원 안 그림: svg만 data 주소로, 아니면 회색 원", () => {
+  assert.equal(thumbnailSrc(null), null);
+  assert.equal(thumbnailSrc(""), null);
+  assert.equal(thumbnailSrc("<script>1</script>"), null);
+  assert.equal(thumbnailSrc("<svg" + " ".repeat(20001) + "/>"), null);
+  const src = thumbnailSrc('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56"><circle r="1"/></svg>');
+  assert.ok(src.startsWith("data:image/svg+xml;charset=utf-8,%3Csvg"));
+  assert.ok(!src.includes("<") && !src.includes('"'));
 });

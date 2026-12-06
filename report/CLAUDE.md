@@ -47,6 +47,24 @@ uv run python -m report.classify --limit 20
 uv run python -m report.classify
 ```
 
+## 스토리 원 안 그림 (`report/thumbnail.py`, 12/6)
+
+04 커뮤니티 탭 키웃키웃 카드의 원 안 그림이에요. 피그마 04 메모: "원 안의 그림은 발언의 주요 섹터 키워드로 만든 생성 이미지예요(글자·로고·얼굴 없음)".
+
+- 그림이 빈 둥지(`nests.thumbnail_svg`가 null)만 골라 Claude API(`claude-opus-5-5`)에 SVG를 받아요. 한 번 그린 둥지는 다시 보내지 않아요(`--redo 4,7`로 다시).
+- 보내는 것은 그 둥지 섹터의 이름과 설명뿐이에요. 발언 원문·제목·말한 사람은 보내지 않아요.
+- 그림 규칙: 정사각형(viewBox 0 0 56 56) 평면 일러스트. 글자·숫자·로고·국기·사람·얼굴, 주가 방향을 떠올리게 하는 표시(화살표 그래프 등)는 넣지 않아요.
+- 받은 SVG는 코드가 허용 목록(태그 14개, 속성 목록, 같은 그림 안의 `url(#id)`만)으로 걸러요. 하나라도 벗어나면 버리고 다음에 다시 해요. 화면은 `<img>`로만 그려요.
+- `--dry-run`은 Claude를 부르지만 DB에 쓰지 않고, `report/data/cache/thumbnails/index.html`에 미리보기를 남겨요(저장소에 올리지 않음).
+- DB 변경 18번(`20261206230000_nest_thumbnails.sql`)이 먼저 필요해요. 키는 분류와 같아요. 실행은 석이.
+- 시험: `report/tests/test_thumbnail.py`(가짜 답).
+
+```bash
+uv run python -m report.thumbnail --limit 3 --dry-run
+uv run python -m report.thumbnail --limit 3
+uv run python -m report.thumbnail
+```
+
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
 
 Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모델과 벡터 검색은 쓰지 않아요.
