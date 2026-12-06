@@ -114,6 +114,16 @@ class XLiveTest(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertIn("since_id=1003", fx.calls[0])
 
+    def test_url_only_posts_skipped(self):
+        link = post(7, 3)
+        link["text"] = "https://t.co/abc "
+        x_posts = {"u1": [post(6, 4), link], "u2": []}
+        db = FakeDB()
+        n = collect_once(XClient("TOKEN", FakeX(x_posts)), Store("https://db.supabase.co", "KEY", db),
+                         {"test_kr": "u1", "test_us": "u2"}, since_hours=24, clock=lambda: NOW,
+                         log=lambda _: None, accounts=ACC)
+        self.assertEqual((n, [r["source_ref"] for r in db.rows]), (1, ["1006"]))
+
     def test_role_split_same_as_file(self):
         # 한국시간 10/1 0시 = UTC 9/30 15시가 경계
         self.assertEqual(role_for("2026-09-30T14:59:59.000Z"), "base")
