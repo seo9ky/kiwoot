@@ -69,7 +69,21 @@ function toSummary(row: NestRow): NestSummary {
   };
 }
 
-export async function listNests(): Promise<Result<NestSummary[]>> {
+// 04 커뮤니티 탭 스토리 줄의 둥지 한 개: 나라와 섹터 이름
+export type NestCard = NestSummary & {
+  country: "KR" | "US" | null;
+  sectorNames: string[];
+};
+
+// 나라는 발언의 유형 '인물'(statements.actor)에서 읽어요.
+const ACTOR_COUNTRY: Record<string, "KR" | "US"> = { kr_gov: "KR", us_gov: "US" };
+
+type NestCardRow = NestRow & {
+  statements: { source_ref: string; actor: "kr_gov" | "us_gov" | null } | null;
+  nest_sectors: { sort_no: number; sectors: { name: string } | null }[];
+};
+
+export async function listNests(): Promise<Result<NestCard[]>> {
   // 요청마다 새로 읽어요(빌드 때 한 번 읽어 굳히지 않게).
   await connection();
   const db = getSupabase();
@@ -77,12 +91,25 @@ export async function listNests(): Promise<Result<NestSummary[]>> {
   const { data, error } = await db
     .from("nests")
     .select(
-      `id, title, one_line, opened_at, closes_at, closed_at, ${NEST_STATEMENT}`,
+      "id, title, one_line, opened_at, closes_at, closed_at, " +
+        "statements!nests_statement_id_fkey(source_ref, actor), " +
+        "nest_sectors(sort_no, sectors(name))",
     )
     .order("opened_at", { ascending: false })
-    .returns<NestRow[]>();
+    .returns<NestCardRow[]>();
   if (error || !data) return { ok: false, reason: "error" };
-  return { ok: true, data: data.map(toSummary) };
+
+  return {
+    ok: true,
+    data: data.map((row) => ({
+      ...toSummary(row),
+      country: ACTOR_COUNTRY[row.statements?.actor ?? ""] ?? null,
+      sectorNames: [...(row.nest_sectors ?? [])]
+        .sort((a, b) => a.sort_no - b.sort_no)
+        .map((s) => s.sectors?.name)
+        .filter((n): n is string => !!n),
+    })),
+  };
 }
 
 export async function getNest(id: number): Promise<Result<NestDetail | null>> {

@@ -1,75 +1,37 @@
-import Link from "next/link";
+import type { Viewport } from "next";
 import { Suspense } from "react";
-import { DbNotice, DemoBadge } from "@/components/Notice";
-import { isOpen, koreanTime, remainingText } from "@/lib/clock";
-import { listNests, type NestSummary } from "@/lib/nests";
+import {
+  AppHeader,
+  AppTabs,
+  BottomBand,
+  BottomMenu,
+  WriteButton,
+} from "@/components/community/HostChrome";
+import { HostSections } from "@/components/community/HostSections";
+import { KiwootCard, KiwootCardFallback } from "@/components/NestStories";
 
-// 04 커뮤니티 탭(간단판): 열린 둥지와 닫힌 둥지 목록. 피그마 04를 따라 다듬을 자리예요.
+// 04 커뮤니티 탭(피그마 04). 키웃키웃은 영웅문S# 앱 안에 들어가는 서비스예요.
+// 영웅문S# 커뮤니티 탭에서 '키움증권알리미' 카드 자리를 '키웃키웃' 카드로 바꾼 화면이고,
+// 그 밖의 머리줄·탭·기존 영역·하단 메뉴는 피그마 그대로예요(12/6 석이: 키웃키웃 박스 아래는 바꾸지 않음).
+export const viewport: Viewport = {
+  themeColor: "#f4f1ff",
+  viewportFit: "cover",
+};
+
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col gap-5 px-5 py-6">
-      <header>
-        <h1 className="text-2xl font-bold">키웃키웃</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          정부 발언이 나오면 24시간 동안 둥지가 열려요.
-        </p>
-      </header>
-      <Suspense
-        fallback={<p className="text-sm text-zinc-400">둥지를 불러오는 중…</p>}
-      >
-        <NestList />
-      </Suspense>
+    <main className="relative flex h-dvh w-full flex-col items-start overflow-hidden bg-[#f4f1ff] pt-[env(safe-area-inset-top)]">
+      <AppHeader />
+      <AppTabs />
+      <div className="flex min-h-0 w-full flex-[1_0_0] flex-col items-start gap-[15px] overflow-y-auto overflow-x-clip px-[19px] pb-[96px] pt-[9px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Suspense fallback={<KiwootCardFallback />}>
+          <KiwootCard />
+        </Suspense>
+        <HostSections />
+      </div>
+      <BottomBand />
+      <BottomMenu />
+      <WriteButton />
     </main>
-  );
-}
-
-async function NestList() {
-  const res = await listNests();
-  if (!res.ok) return <DbNotice reason={res.reason} />;
-  if (res.data.length === 0) {
-    return <p className="text-sm text-zinc-500">아직 열린 둥지가 없어요.</p>;
-  }
-
-  const open = res.data.filter((n) => isOpen(n.closesAt, n.closedAt));
-  const closed = res.data.filter((n) => !isOpen(n.closesAt, n.closedAt));
-
-  return (
-    <div className="flex flex-col gap-6">
-      <Section title="열린 둥지" items={open} />
-      {closed.length > 0 && <Section title="닫힌 둥지" items={closed} />}
-    </div>
-  );
-}
-
-function Section({ title, items }: { title: string; items: NestSummary[] }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold text-zinc-700">{title}</h2>
-      {items.length === 0 && <p className="text-sm text-zinc-400">없어요.</p>}
-      {items.map((n) => {
-        const nestOpen = isOpen(n.closesAt, n.closedAt);
-        const left = nestOpen ? remainingText(n.closesAt) : null;
-        return (
-          <Link
-            key={n.id}
-            href={`/nest/${n.id}`}
-            className="flex flex-col gap-1 rounded-2xl border border-zinc-200 px-4 py-3 active:bg-zinc-50"
-          >
-            <div className="flex items-center gap-2">
-              {n.isDemo && <DemoBadge />}
-              <span className="font-semibold">{n.title}</span>
-            </div>
-            {n.oneLine && (
-              <span className="text-sm text-zinc-600">{n.oneLine}</span>
-            )}
-            <span className="text-xs text-zinc-400">
-              {nestOpen
-                ? `닫히기까지 ${left ?? "곧"}`
-                : `${koreanTime(n.closedAt ?? n.closesAt)}에 닫힘`}
-            </span>
-          </Link>
-        );
-      })}
-    </section>
   );
 }
