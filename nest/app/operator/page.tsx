@@ -4,7 +4,12 @@ import { Suspense } from "react";
 import { isOperator, operatorConfigured } from "@/lib/operator";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpen, remainingText } from "@/lib/clock";
-import { LoginForm, LogoutButton, ActionButton } from "./controls";
+import {
+  LoginForm,
+  LogoutButton,
+  ActionButton,
+  HeldVoteButton,
+} from "./controls";
 
 // 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록.
 // 이용자 화면에서는 이 주소로 가는 길을 두지 않아요. 원문은 이 화면에만 보여요.
@@ -63,6 +68,23 @@ type ReviewRow = {
   created_at: string;
 };
 
+type HeldRow = {
+  nest_id: number;
+  stock_id: string;
+  stock_name: string;
+  direction: "up" | "down";
+  held: number;
+  reasons: string[];
+  first_at: string;
+  last_at: string;
+};
+
+const REASON_TEXT: Record<string, string> = {
+  burst_3x: "평소의 3배 넘게 몰림",
+  same_time_10s: "10초 안에 같은 쪽 5표 이상",
+  new_account_2m: "만든 지 2분 안 된 계정",
+};
+
 const STATE_TEXT: Record<string, string> = {
   partly_masked: "일부 가림",
   hidden: "가린 채팅",
@@ -90,12 +112,14 @@ async function OperatorBody() {
       </p>
     );
   }
-  const [stmts, reviews] = await Promise.all([
+  const [stmts, reviews, held] = await Promise.all([
     admin.rpc("operator_statements", { p_limit: 50 }),
     admin.rpc("operator_review_list", { p_only_open: true, p_limit: 50 }),
+    admin.rpc("operator_held_votes"),
   ]);
   const statements = (stmts.data ?? []) as StatementRow[];
   const reviewRows = (reviews.data ?? []) as ReviewRow[];
+  const heldRows = (held.data ?? []) as HeldRow[];
 
   return (
     <div className="flex flex-col gap-6">
@@ -223,6 +247,54 @@ async function OperatorBody() {
                   id={r.id}
                   label="되돌리기"
                   confirm="글을 다시 보이게 하고 벌점을 지울까요?"
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">이상 투표 확인 중</h2>
+        <p className="text-[11px] text-zinc-400">
+          조건 3개(몰림·동시·새 계정) 가운데 2개 이상에 걸린 표예요. 확인하기
+          전에는 투표 결과에 세지 않아요. 조건은 가안이에요.
+        </p>
+        {held.error && (
+          <p className="text-sm text-zinc-500">
+            이상 투표 목록을 불러오지 못했어요.
+          </p>
+        )}
+        {heldRows.length === 0 && !held.error && (
+          <p className="text-sm text-zinc-400">확인할 표가 없어요.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {heldRows.map((h) => (
+            <li
+              key={`${h.nest_id}-${h.stock_id}-${h.direction}`}
+              className="flex flex-col gap-1.5 rounded-2xl border border-zinc-200 px-4 py-3"
+            >
+              <span className="text-sm font-medium">
+                둥지 {h.nest_id} · {h.stock_name} ·{" "}
+                {h.direction === "up" ? "오른다" : "내린다"} {h.held}표
+              </span>
+              <span className="text-[11px] text-zinc-400">
+                {h.reasons.map((r) => REASON_TEXT[r] ?? r).join(", ")}
+              </span>
+              <div className="flex gap-2">
+                <HeldVoteButton
+                  nestId={h.nest_id}
+                  stockId={h.stock_id}
+                  direction={h.direction}
+                  decision="cleared"
+                  label="정상으로 넣기"
+                />
+                <HeldVoteButton
+                  nestId={h.nest_id}
+                  stockId={h.stock_id}
+                  direction={h.direction}
+                  decision="excluded"
+                  label="빼기"
                 />
               </div>
             </li>
