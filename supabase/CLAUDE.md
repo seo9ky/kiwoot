@@ -18,6 +18,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 6. `seed/demo_nest.sql` — (고르기) 화면 확인용 '시연용' 가짜 둥지 1개. 건수는 지어낸 값이라 화면에 '시연용'이 붙어요. 다시 돌려도 돼요
 7. `migrations/20261206120000_chat.sql` — 실시간 채팅과 관리·감독: `chat_messages`·`penalties`·`sanctions`·`nest_freezes`, 보내기 함수 `post_chat()`, 지난 글 읽기 `recent_chat()`, 채널 `nest:<id>` 받기 정책
 8. `migrations/20261206130000_votes.sql` — 종목 시트 투표: `cast_vote()`(종목마다 1표), `vote_tally()`(열린 둥지는 내가 투표한 종목만, 닫힌 둥지는 모두)
+9. `migrations/20261206140000_operator.sql` — 운영자 화면: 둥지 열기·닫기·다시 열기, 검토 목록과 검토하기(되돌리면 그 글의 벌점 한 줄을 지움)
 
 그때그때 쓰는 파일:
 
