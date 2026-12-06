@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { sendChat } from "@/app/nest/[id]/chat-actions";
+import { explainChat, sendChat } from "@/app/nest/[id]/chat-actions";
 import {
   CHANNEL_EVENTS,
   CHAT_MAX_CHARS,
@@ -101,6 +101,33 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
   const [pending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
   const [reportTarget, setReportTarget] = useState<ChatLine | null>(null);
+  // '이유 보기'로 받은 까닭(글 id → 문장). 받는 중이면 null
+  const [reasons, setReasons] = useState<Record<number, string | null>>({});
+
+  async function showReason(line: ChatLine) {
+    if (line.id in reasons) {
+      setReasons((r) => {
+        const next = { ...r };
+        delete next[line.id];
+        return next;
+      });
+      return;
+    }
+    setReasons((r) => ({ ...r, [line.id]: null }));
+    const res = await explainChat({ nestId, messageId: line.id }).catch(
+      () => ({ ok: false }) as const,
+    );
+    const text = res.ok
+      ? `둥지 지킴이가 ${res.reasons
+          .map((r) => `'${r.text}'`)
+          .join(
+            ", ",
+          )} 때문에 ${line.state === "hidden" ? "가렸어요" : "일부를 가렸어요"}.${
+          res.reasons.some((r) => r.byModel) ? " (분류 모델 판정)" : ""
+        }`
+      : "까닭을 불러오지 못했어요.";
+    setReasons((r) => ({ ...r, [line.id]: text }));
+  }
   const [reporting, setReporting] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -403,10 +430,17 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         )}
         {lines.map((l) =>
           l.state === "hidden" ? (
-            <p key={l.id} className="text-sm text-zinc-400">
-              <span className="mr-1.5 font-medium">가린 이용자</span>가린
-              채팅이에요.
-            </p>
+            <div key={l.id} className="text-sm text-zinc-400">
+              <p>
+                <span className="mr-1.5 font-medium">가린 이용자</span>가린
+                채팅이에요.
+                <ReasonButton
+                  opened={l.id in reasons}
+                  onClick={() => showReason(l)}
+                />
+              </p>
+              {l.id in reasons && <ReasonText text={reasons[l.id]} />}
+            </div>
           ) : (
             <p
               key={l.id}
@@ -426,6 +460,13 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
                 {l.nickname}
               </span>
               {l.shownBody}
+              {l.state === "partly_masked" && (
+                <ReasonButton
+                  opened={l.id in reasons}
+                  onClick={() => showReason(l)}
+                />
+              )}
+              {l.id in reasons && <ReasonText text={reasons[l.id]} />}
             </p>
           ),
         )}
@@ -530,5 +571,35 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         </div>
       )}
     </section>
+  );
+}
+
+function ReasonButton({
+  opened,
+  onClick,
+}: {
+  opened: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="ml-1.5 text-[11px] text-zinc-400 underline"
+    >
+      {opened ? "닫기" : "이유 보기"}
+    </button>
+  );
+}
+
+function ReasonText({ text }: { text: string | null }) {
+  return (
+    <span className="mt-0.5 block text-[11px] text-zinc-500">
+      {text ?? "불러오는 중…"}
+    </span>
   );
 }
