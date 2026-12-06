@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import argparse
+import html
 import datetime as dt
 import json
 import os
@@ -182,7 +183,7 @@ def to_statement(post: dict, account: Account, collected_at: str) -> dict:
         "speaker": f"@{account.handle}",
         "actor": account.actor,
         "published_at": post["created_at"],
-        "original_text": note or post["text"],
+        "original_text": html.unescape(note or post["text"]),  # X의 &lt; &amp; 를 되돌려요
         "url": f"https://x.com/{account.handle}/status/{post['id']}",
         "role": "base",
         "collected_at": collected_at,

@@ -52,6 +52,17 @@ class CheckAnswerTest(unittest.TestCase):
         label, _ = check_answer(KR, good(korean_text="모델이 바꾼 글"), IDS)
         self.assertEqual(label.korean_text, KR["original_text"])
 
+    def test_html_marks_restored(self):
+        st = dict(KR, original_text="&lt;시험&gt; A &amp; B")
+        label, _ = check_answer(st, good(), IDS)
+        self.assertEqual(label.korean_text, "<시험> A & B")
+        self.assertIn("<post><시험> A & B</post>", user_message(st))
+
+    def test_prompt_lists_banned_words(self):
+        prompt = system_prompt(SECTORS)
+        for word in ("대통령", "정치인", "테마주", "예측"):
+            self.assertIn(word, prompt)
+
     def test_zero_sectors_ok(self):
         label, why = check_answer(US, good(sectors=[], topic="other"), IDS)
         self.assertEqual((why, label.sectors), ("", []))
@@ -66,6 +77,7 @@ class CheckAnswerTest(unittest.TestCase):
             "빈 요약": good(one_line=" "),
             "번역 없음": good(korean_text=""),
             "모양": ["not", "a", "dict"],
+            "쓰지 않는 말": good(one_line="시험 대통령 한 줄"),
         }
         for want, answer in cases.items():
             label, why = check_answer(US, answer, IDS)
@@ -142,6 +154,7 @@ class DbTest(unittest.TestCase):
         rows = unclassified(self.rest, None, "base")
         self.assertEqual([r["id"] for r in rows], [5, 9])
         self.assertIn("topic=is.null", self.calls[0][1])
+        self.assertIn("actor=not.is.null", self.calls[0][1])  # '시연용'(계정 없음)은 빼요
         self.assertIn("role=eq.base", self.calls[0][1])
         self.assertIn("id=gt.9", self.calls[1][1])  # 다음 쪽은 마지막 id 뒤부터
 
