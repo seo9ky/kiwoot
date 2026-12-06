@@ -87,7 +87,11 @@ python3 scripts/check_all.py
 
 서비스 이름(12/6 07:52 확정): 프로젝트 **Kiwoot**(`kiwoot`), 둥지 커뮤니티 **Nest**(`kiwoot-nest`, 폴더 `nest/`), 둥지 리포트 **Nest Report**(`kiwoot-report`, 폴더 `report/`), 둥지 지킴이 **Nest Keeper**(`kiwoot-keeper`, 폴더 `keeper/`). 저장소·Vercel·Supabase·Figma 이름도 이걸 따라요.
 
-공식 서비스 이름(12/6): 한국어 **키웃키웃**, 영어 **kiwoot**. 사람들에게 알리는 대표 주소는 **https://kiwoot.vercel.app** 이에요(웹 `kiwoot-nest`에 연결). 발표 자료, 안내 글, 새로 만드는 계정·주소의 대표 이름은 `kiwoot`으로 지어요.
+공식 서비스 이름(12/6): 한국어 **키웃키웃**, 영어 **Kiwoot**(첫 글자만 대문자). 사람들에게 알리는 대표 주소는 **https://kiwoot.vercel.app** 이에요(웹 `kiwoot-nest`에 연결).
+
+- 글·화면·발표 자료에서 영어로 부를 때는 **Kiwoot**이라고 써요.
+- 소문자만 쓰는 관행이 있거나 소문자만 허용하는 곳은 **kiwoot**이라고 써요: 저장소(`seo9ky/kiwoot`), 주소·도메인, 패키지·Vercel·Supabase 프로젝트 이름, 코드 속 식별자(쿠키·저장 키·작업 이름 등). 새로 만드는 계정·주소도 이렇게 지어요.
+- 모두 대문자(`KIWOOT`)는 환경 변수 이름처럼 대문자가 관행인 곳에서만 써요.
 
 
 | 화면·기획의 말 | 코드·DB의 말 |
