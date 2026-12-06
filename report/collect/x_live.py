@@ -61,17 +61,10 @@ TWEET_FIELDS = "created_at,lang,referenced_tweets,note_tweet,conversation_id"
 # ── 설정 읽기 ─────────────────────────────────────────────────────
 
 def load_env_file(path: Path) -> None:
-    """.env 의 KEY=VALUE 줄을 환경 변수로(이미 있는 값은 그대로). 값은 찍지 않아요."""
-    if not path.is_file():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key, value = key.strip(), value.strip().strip('"').strip("'")
-        if key and value and key not in os.environ:
-            os.environ[key] = value
+    """.env 의 KEY=VALUE 줄을 환경 변수로. 줄 끝 ' # 설명'은 떼요. 값은 찍지 않아요.
+    report/common.py의 load_root_env와 같은 규칙(한 곳)이에요."""
+    from report.common import load_root_env
+    load_root_env(path)
 
 
 def need(name: str, *others: str) -> str:
