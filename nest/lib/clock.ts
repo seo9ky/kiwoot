@@ -44,28 +44,3 @@ export function koreanTime(iso: string): string {
     minute: "2-digit",
   }).format(new Date(iso));
 }
-
-// 둥지가 열린 지 얼마나 됐는지 "29분 전", "2시간 전", "3일 전"처럼.
-export function agoText(iso: string, now: Date = serviceNow()): string {
-  const minutes = Math.max(
-    0,
-    Math.floor((now.getTime() - new Date(iso).getTime()) / 60000),
-  );
-  if (minutes < 1) return "방금";
-  if (minutes < 60) return `${minutes}분 전`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}시간 전`;
-  return `${Math.floor(hours / 24)}일 전`;
-}
-
-// 열린 둥지의 남은 시간 비율(0~1). 링과 막대에 써요. 닫혔으면 0.
-export function remainingRatio(
-  openedAt: string,
-  closesAt: string,
-  now: Date = serviceNow(),
-): number {
-  const start = new Date(openedAt).getTime();
-  const end = new Date(closesAt).getTime();
-  if (end <= start) return 0;
-  return Math.min(1, Math.max(0, (end - now.getTime()) / (end - start)));
-}

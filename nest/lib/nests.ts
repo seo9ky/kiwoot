@@ -69,11 +69,10 @@ function toSummary(row: NestRow): NestSummary {
   };
 }
 
-// 04 커뮤니티 탭의 둥지 한 개: 목록에 필요한 사실만(나라, 섹터 이름, 근거 있는 종목 수)
+// 04 커뮤니티 탭 스토리 줄의 둥지 한 개: 나라와 섹터 이름
 export type NestCard = NestSummary & {
   country: "KR" | "US" | null;
   sectorNames: string[];
-  enoughStocks: number; // 사례가 MIN_CASES건 이상인 종목 줄 수(DB의 nest_signals.cases로 셈)
 };
 
 // 나라는 발언의 유형 '인물'(statements.actor)에서 읽어요.
@@ -89,39 +88,26 @@ export async function listNests(): Promise<Result<NestCard[]>> {
   await connection();
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
-  const [nestRes, signalRes] = await Promise.all([
-    db
-      .from("nests")
-      .select(
-        "id, title, one_line, opened_at, closes_at, closed_at, " +
-          "statements!nests_statement_id_fkey(source_ref, actor), " +
-          "nest_sectors(sort_no, sectors(name))",
-      )
-      .order("opened_at", { ascending: false })
-      .returns<NestCardRow[]>(),
-    db
-      .from("nest_signals")
-      .select("nest_id")
-      .gte("cases", MIN_CASES)
-      .returns<{ nest_id: number }[]>(),
-  ]);
-  if (nestRes.error || !nestRes.data || signalRes.error)
-    return { ok: false, reason: "error" };
-
-  const enough = new Map<number, number>();
-  for (const r of signalRes.data ?? [])
-    enough.set(r.nest_id, (enough.get(r.nest_id) ?? 0) + 1);
+  const { data, error } = await db
+    .from("nests")
+    .select(
+      "id, title, one_line, opened_at, closes_at, closed_at, " +
+        "statements!nests_statement_id_fkey(source_ref, actor), " +
+        "nest_sectors(sort_no, sectors(name))",
+    )
+    .order("opened_at", { ascending: false })
+    .returns<NestCardRow[]>();
+  if (error || !data) return { ok: false, reason: "error" };
 
   return {
     ok: true,
-    data: nestRes.data.map((row) => ({
+    data: data.map((row) => ({
       ...toSummary(row),
       country: ACTOR_COUNTRY[row.statements?.actor ?? ""] ?? null,
       sectorNames: [...(row.nest_sectors ?? [])]
         .sort((a, b) => a.sort_no - b.sort_no)
         .map((s) => s.sectors?.name)
         .filter((n): n is string => !!n),
-      enoughStocks: enough.get(row.id) ?? 0,
     })),
   };
 }
