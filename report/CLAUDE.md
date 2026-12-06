@@ -20,6 +20,24 @@
 - 시험: `report/tests/test_x_live.py`(가짜 응답, 지어낸 시험 계정, 자리표시 글).
 - 팀원이 X API로 모아 둔 파일(12/6): `report/data/raw/x/`(저장소에 올리지 않음)에 1~11월 게시물. `report/collect/x_file.py`가 실시간 수집기와 같은 모양으로 `statements`에 넣어요. **게시 시각으로 나눠요: 9월 30일(한국시간)까지 `role='base'`(근거), 10월부터 `role='replay'`(백테스트 점검·시연).** 먼저 `--dry-run`으로 건수만 봐요.
 
+## 발언 분류 (`report/classify.py`, 12/6)
+
+- 주제(`topic`)가 빈 발언만 Claude API(`claude-opus-5-5`)로 보내요. 한 번 분류한 발언은 다시 보내지 않아요.
+- 받는 것: 한국어 번역(미국 발언만. 한국 발언은 원문을 그대로 써요), 제목, 한 줄 요약, 주제, 단계, 섹터 0~3개와 섹터마다 방향.
+- 답은 정해 둔 JSON 모양으로만 받고, 코드가 한 번 더 검사해요(섹터가 62개 안에 있나, 3개 이하인가, 겹치지 않나, 값 목록 안인가). 틀리면 DB에 쓰지 않고 다음에 다시 해요.
+- 섹터가 0개면 그 발언으로는 둥지를 열지 않아요. 인사·일정·선거 이야기처럼 산업에 닿는 정책이 없는 글이 그래요.
+- DB에는 `statement_sectors`를 먼저 쓰고 `statements.topic`을 나중에 써요. 중간에 끊겨도 다시 돌리면 이어서 해요.
+- 화면에는 건수만 찍어요(주제·단계 분포, 섹터 0개 건수, 섹터·주제·방향 칸 중 5건 이상인 칸 수). 원문과 요약은 찍지 않아요.
+- 키: 루트 `.env`의 `ANTHROPIC_API_KEY`(또는 `ant auth login`), `SUPABASE_SECRET_KEY`. 실행은 석이.
+- 시험: `report/tests/test_classify.py`(가짜 답).
+
+```bash
+pip install -r report/requirements.txt
+python3 -m report.classify --limit 20 --dry-run   # Claude는 부르고 DB엔 안 써요(건수만 봐요)
+python3 -m report.classify --limit 20             # 20건 써 보기 → 화면이나 DB에서 몇 건 눈으로 확인
+python3 -m report.classify                        # 남은 것 모두(1,299건)
+```
+
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
 
 Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모델과 벡터 검색은 쓰지 않아요.
