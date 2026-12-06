@@ -3,7 +3,7 @@ import datetime as dt
 import unittest
 from collections import Counter
 
-from report.backtest import backtest_rows, lean_of, lean_table, move_bucket, report_lines, same_way
+from report.backtest import backtest_rows, day_groups, day_lines, lean_of, lean_table, move_bucket, report_lines, same_way
 from report.build import Calendar
 from report.reaction import Reaction
 from report.similar import Stmt
@@ -73,6 +73,30 @@ class BacktestTest(unittest.TestCase):
         self.assertIn("과거 쏠림과 방향이 같은 줄: 1 / 1", text)
         for word in ("확률", "예측", "추천"):  # 화면 말이 아니어도 결과 글에 남기지 않아요(주의 문장만 예외)
             self.assertLessEqual(text.count(word), 1 if word == "확률" else 0)
+
+
+class DayGroupTest(unittest.TestCase):
+    def row(self, day, sector, stock, up, down, actual):
+        return {"statement_id": 1, "base_date": dt.date(2026, 10, day), "actor": "kr_gov", "topic": "trade",
+                "sector_id": sector, "direction": "support", "match_level": 0, "stock_id": stock,
+                "cases": 5, "up_count": up, "down_count": down, "none_count": 5 - up - down, "actual": actual}
+
+    def test_groups(self):
+        rows = [
+            self.row(1, "N01", "K1", 2, 0, "up"), self.row(1, "N01", "K2", 1, 0, "up"), self.row(1, "N01", "K3", 0, 1, "none"),
+            self.row(1, "N02", "K9", 0, 2, "up"), self.row(1, "N02", "K8", 0, 1, "down"),
+            self.row(2, "N01", "K1", 0, 0, "none"),
+        ]
+        groups = day_groups(rows)
+        self.assertEqual([(g["sector_id"], g["base_date"].day, g["lean"], g["actual"], g["stocks"]) for g in groups], [
+            ("N01", 1, "up_lean", "up", 3),     # 과거 상승 3·하락 1, 그날 2개 오름
+            ("N02", 1, "down_lean", "mixed", 2),  # 그날 하나 오르고 하나 내림
+            ("N01", 2, "even", "none", 1),
+        ])
+        text = "\n".join(day_lines(rows))
+        self.assertIn("묶음 3개 · 기준일 2개 · 섹터 2개", text)
+        self.assertIn("움직인 종목이 있던 묶음 2개가 움직인 줄 4개", text)
+        self.assertIn("과거 쏠림과 방향이 같은 묶음: 1 / 1", text)
 
 
 if __name__ == "__main__":
