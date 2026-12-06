@@ -1,0 +1,171 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { CHANNEL_EVENTS, type ChatLine } from "@/lib/chat-types";
+import {
+  isOperator,
+  OPERATOR_COOKIE,
+  OPERATOR_COOKIE_MAX_AGE,
+  operatorToken,
+  passcodeMatches,
+} from "@/lib/operator";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+
+// 운영자 서버 함수. 모두 운영자 쿠키를 먼저 확인해요. DB는 비밀 키 연결로만 바꿔요.
+
+export type OperatorResult =
+  { ok: true; message?: string } | { ok: false; message: string };
+
+const NOT_OPERATOR: OperatorResult = {
+  ok: false,
+  message: "운영자로 들어와 있지 않아요.",
+};
+const NO_CONFIG: OperatorResult = {
+  ok: false,
+  message: "서버 설정 전이에요(SUPABASE_SECRET_KEY).",
+};
+
+export async function operatorLogin(input: string): Promise<OperatorResult> {
+  // 암호 맞히기를 느리게 해요.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const token = operatorToken();
+  if (!token)
+    return {
+      ok: false,
+      message: "운영자 암호가 설정되지 않았어요(OPERATOR_PASSCODE).",
+    };
+  if (!passcodeMatches(input))
+    return { ok: false, message: "암호가 맞지 않아요." };
+  (await cookies()).set(OPERATOR_COOKIE, token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge: OPERATOR_COOKIE_MAX_AGE,
+  });
+  return { ok: true };
+}
+
+export async function operatorLogout(): Promise<OperatorResult> {
+  (await cookies()).delete(OPERATOR_COOKIE);
+  return { ok: true };
+}
+
+type RpcAnswer = { ok: boolean; code?: string; nest_id?: number };
+
+const CODE_TEXT: Record<string, string> = {
+  no_statement: "발언을 찾지 못했어요.",
+  already_open: "이미 둥지가 있어요.",
+  not_open: "이미 닫힌 둥지예요.",
+  no_nest: "둥지를 찾지 못했어요.",
+  no_message: "글을 찾지 못했어요.",
+};
+
+async function callAdmin(
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<OperatorResult & { data?: unknown }> {
+  if (!(await isOperator())) return NOT_OPERATOR;
+  const admin = getSupabaseAdmin();
+  if (!admin) return NO_CONFIG;
+  const { data, error } = await admin.rpc(fn, args);
+  if (error) {
+    console.error("[operator]", fn, error.code, error.message.slice(0, 200));
+    return { ok: false, message: "처리하지 못했어요. 잠시 뒤 다시 해 주세요." };
+  }
+  const answer = data as RpcAnswer | null;
+  if (answer && answer.ok === false) {
+    return {
+      ok: false,
+      message: CODE_TEXT[answer.code ?? ""] ?? "처리하지 못했어요.",
+    };
+  }
+  return { ok: true, data };
+}
+
+export async function openNest(statementId: number): Promise<OperatorResult> {
+  const res = await callAdmin("open_nest", {
+    p_statement_id: statementId,
+    p_hours: 24,
+  });
+  if (!res.ok) return res;
+  return {
+    ok: true,
+    message: `둥지 ${(res.data as RpcAnswer).nest_id}번을 열었어요.`,
+  };
+}
+
+export async function closeNest(nestId: number): Promise<OperatorResult> {
+  const res = await callAdmin("close_nest", { p_nest_id: nestId });
+  return res.ok ? { ok: true, message: `둥지 ${nestId}번을 닫았어요.` } : res;
+}
+
+export async function reopenNest(nestId: number): Promise<OperatorResult> {
+  const res = await callAdmin("reopen_nest", {
+    p_nest_id: nestId,
+    p_hours: 24,
+  });
+  return res.ok
+    ? { ok: true, message: `둥지 ${nestId}번을 지금부터 24시간 다시 열었어요.` }
+    : res;
+}
+
+// 채팅창 얼리기: 한 시간 안에 첫 번째 1분, 두 번째 2분, 세 번째부터 3분. 모두에게 알려요.
+export async function freezeNest(nestId: number): Promise<OperatorResult> {
+  const res = await callAdmin("freeze_nest", {
+    p_nest_id: nestId,
+    p_reasons: ["운영자"],
+  });
+  if (!res.ok) return res;
+  const answer = res.data as { minutes: number; ends_at: string };
+  const admin = getSupabaseAdmin();
+  await admin
+    ?.channel(`nest:${nestId}`, { config: { private: true } })
+    .httpSend(CHANNEL_EVENTS.freeze, { endsAt: answer.ends_at })
+    .catch(() => undefined);
+  return {
+    ok: true,
+    message: `둥지 ${nestId}번 채팅창을 ${answer.minutes}분 얼렸어요.`,
+  };
+}
+
+// 검토: 판정이 맞으면 confirmed, 되돌리면 글을 다시 보이게 하고 그 글의 벌점을 지워요.
+export async function reviewChat(
+  messageId: number,
+  decision: "confirmed" | "overturned",
+): Promise<OperatorResult> {
+  const res = await callAdmin("review_chat", {
+    p_message_id: messageId,
+    p_decision: decision,
+  });
+  if (!res.ok) return res;
+  const answer = res.data as {
+    restored: boolean;
+    nest_id?: number;
+    message?: {
+      id: number;
+      nickname: string | null;
+      shown_body: string | null;
+      state: ChatLine["state"];
+      created_at: string;
+    };
+  };
+  if (answer.restored && answer.message && answer.nest_id) {
+    const line: ChatLine = {
+      id: answer.message.id,
+      nickname: answer.message.nickname,
+      shownBody: answer.message.shown_body,
+      state: answer.message.state,
+      createdAt: answer.message.created_at,
+    };
+    await getSupabaseAdmin()
+      ?.channel(`nest:${answer.nest_id}`, { config: { private: true } })
+      .httpSend(CHANNEL_EVENTS.restore, line)
+      .catch(() => undefined);
+    return {
+      ok: true,
+      message: "되돌렸어요. 글이 다시 보이고 그 글의 벌점은 지웠어요.",
+    };
+  }
+  return { ok: true, message: "판정이 맞다고 표시했어요." };
+}
