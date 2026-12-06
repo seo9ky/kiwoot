@@ -191,9 +191,11 @@ def to_statement(post: dict, account: Account, collected_at: str) -> dict:
 
 # ── Supabase (PostgREST) ─────────────────────────────────────────
 
+from report.common import rest_base  # noqa: E402  (주소 다듬기는 한 곳에서)
+
 class Store:
     def __init__(self, url: str, key: str, transport: Transport = urllib_transport):
-        self._base = url.rstrip("/") + "/rest/v1"
+        self._base = rest_base(url)
         self._headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         self._send = transport
 

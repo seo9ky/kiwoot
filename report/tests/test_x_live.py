@@ -92,7 +92,7 @@ class XLiveTest(unittest.TestCase):
         x_posts = {"u1": [post(1, 60 * 30), post(2, 10), post(3, 5), post(4, 3, kinds=["retweeted"])], "u2": [post(5, 2)]}
         fx, db = FakeX(x_posts), FakeDB()
         x = XClient("TOKEN", fx)
-        store = Store("https://db.example", "KEY", db)
+        store = Store("https://db.supabase.co", "KEY", db)
         logs = []
         ids = {"test_kr": "u1", "test_us": "u2"}
         n = collect_once(x, store, ids, since_hours=24, clock=lambda: NOW, log=logs.append, accounts=ACC)
@@ -118,7 +118,7 @@ class XLiveTest(unittest.TestCase):
 
     def test_duplicates_ignored(self):
         db = FakeDB()
-        store = Store("https://db.example", "KEY", db)
+        store = Store("https://db.supabase.co", "KEY", db)
         rows = [to_statement(post(1), ACC[0], "t")]
         self.assertEqual(store.insert(rows), 1)
         self.assertEqual(store.insert(rows), 0)
