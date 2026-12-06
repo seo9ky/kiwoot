@@ -10,6 +10,16 @@
 4. **과거 반응 판정**: 발언마다, 종목마다 아래 규칙으로 up · down · none · insufficient · excluded
 5. **신호 집계**: 둥지의 종목마다 "○건 중 상승 ○ · 하락 ○ · 무반응 ○" (SQL)
 
+## 실시간 수집 (12/6, 석이가 정함)
+
+- `report/collect/x_live.py`: X API v2로 정해 둔 계정(가안: 이재명·트럼프 두 개)의 새 게시물을 가져와 `statements`에 넣어요(`source='x'`, `source_ref`=게시물 번호, `collected_at`=가져온 시각).
+- 계정마다 DB의 가장 새 게시물 번호 다음 것만 물어요. 처음엔 최근 24시간 것만. 리트윗·답글은 빼고 인용 글은 넣어요. 긴 글은 전문(note_tweet).
+- 원문은 고치지 않아요. 번역·요약·섹터는 다음 단계가 채워요. 시장과 상관없는 글은 섹터 분류에서 0개가 나와 둥지가 열리지 않아요.
+- 돌리기(석이): `--check`(계정 확인) → `--once --dry-run`(건수만) → `--once` → `--every 120`(계속). 값은 저장소 맨 위 `.env`의 `X_BEARER_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- 화면과 기록에는 건수, 게시물 번호, 지연 초만 찍어요. 원문은 찍지 않아요.
+- 시험: `report/tests/test_x_live.py`(가짜 응답, 지어낸 시험 계정, 자리표시 글).
+- 팀원이 X API로 모아 둔 파일(12/6): `report/data/raw/x/`(저장소에 올리지 않음)에 1~11월 게시물. `report/collect/x_file.py`가 실시간 수집기와 같은 모양으로 `statements`에 넣어요. **게시 시각으로 나눠요: 9월 30일(한국시간)까지 `role='base'`(근거), 10월부터 `role='replay'`(백테스트 점검·시연).** 먼저 `--dry-run`으로 건수만 봐요.
+
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
 
 Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모델과 벡터 검색은 쓰지 않아요.
