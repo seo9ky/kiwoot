@@ -53,7 +53,8 @@ GitHub 검사는 `npm ci` → `lint` → `typecheck`를 돌려요.
   - 판정이 0.3초(가안) 안에 오면 보내기 전에 조치하고, 늦으면 먼저 보낸 뒤에 가려요.
   - 만든 곳(12/6): 화면 `components/ChatSheet.tsx`, 서버 함수 `app/nest/[id]/chat-actions.ts`, 규칙(0·1단계, 가안) `lib/keeper/rules.ts`, 모델 부르기 `lib/keeper/judge.ts`, DB 함수 `post_chat()`·`recent_chat()`(`supabase/migrations/20261206120000_chat.sql`).
   - 로그인은 시연용 익명 로그인(Supabase Anonymous Sign-ins)이에요. 처음 보낼 때 닉네임으로 프로필을 만들어요.
-  - 운영자 화면(12/6): `/operator`. 암호(`OPERATOR_PASSCODE`)로 들어와요. 둥지 열기·닫기·다시 열기(리허설용), 채팅창 얼리기, 검토 목록(원문은 이 화면에만). 시연용 시계는 확정 전이라 닫기·다시 열기 버튼으로 대신해요.
+  - 운영자 화면(12/6): `/operator`. 암호(`OPERATOR_PASSCODE`)로 들어와요. 둥지 열기·닫기·다시 열기(리허설용), 채팅창 얼리기, 검토 목록(원문은 이 화면에만), 신고된 채팅, 이상 투표 확인. 시연용 시계는 확정 전이라 닫기·다시 열기 버튼으로 대신해요.
+  - 신고(12/6, 가안): 남의 채팅을 길게 눌러 신고해요. 화면은 `report_chat()`만 불러요. 신고 건수는 화면에 보이지 않아요.
   - 모델 점수는 늘 기록하지만, 실제로 가리는 것은 `KEEPER_MODEL_ACTS=on`일 때만이에요(학습한 모델이 오기 전에는 규칙만 가려요).
 - **키**: 브라우저에 나가도 되는 것은 `NEXT_PUBLIC_`으로 시작하는 값뿐이에요. 비밀 키(`SUPABASE_SECRET_KEY` 등)는 서버 함수에서만 써요. 이름은 루트의 `.env.example`에 있어요. 비밀 키 값은 석이만 넣어요. `NEXT_PUBLIC_` 값은 석이가 시키면 Claude가 Vercel에 넣어도 돼요(루트 `CLAUDE.md` 3절 1번).
 - **시간**: '지금'이 필요한 서버 로직은 시연용 시계(서비스의 지금을 돌려주는 DB 함수)를 써요. 가안이에요. 석이가 확정하기 전에는 시간을 다루는 코드를 한곳에 모아 둬요.
