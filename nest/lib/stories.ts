@@ -55,7 +55,10 @@ export function remainingRatio(n: StoryTimes, now: Date): number {
 // - 섹터 하나면 한 줄. 둘 이상이면 마지막 섹터만 둘째 줄("반도체 · AI ·" / "소프트웨어").
 // - 줄 끝의 섹터 뒤에는 " ·"를 붙여 다음 줄로 이어져요.
 // - 한 줄은 말풍선 글자 폭(아이템 86px − 좌우 여백 8×2 = 70px)을 넘지 않아요. 첫 줄이 넘치면
-//   첫 섹터만 첫 줄에 두고 나머지를 둘째 줄에, 그래도 넘치면 섹터마다 한 줄씩 놓아요.
+//   첫 섹터만 첫 줄에 두고 나머지를 둘째 줄에 놓아요.
+// - 말풍선은 피그마처럼 두 줄까지예요(세 줄이면 스토리 줄이 15px 커져요, 12/6 석이가 정함).
+//   그래도 넘치면 둘째 줄에 들어가는 만큼만 두고 나머지는 '외 N'으로 줄여요
+//   ("반도체 ·" / "2차전지 외 1"). 섹터 이름은 둥지 화면과 링크의 읽기 글(aria-label)에 다 있어요.
 export const BUBBLE_TEXT_MAX = 70;
 
 // 말풍선 폭은 피그마가 재는 법을 그대로 따라요(피그마 04의 일곱 말풍선 폭과 모두 같음, 12/6):
@@ -67,12 +70,12 @@ const BUBBLE_TRACKING_PX = -0.33;
 export const BUBBLE_MIN_WIDTH = 52;
 const BUBBLE_PADDING_X = 8;
 
-// 섹터 이름 62개에 나오는 글자의 폭(글꼴 파일에서 읽은 값). 한글 음절은 모두 920이에요.
-// 표에 없는 글자는 한 칸(1000)으로 넉넉히 봐서 줄이 넘치지 않게 해요.
+// 섹터 이름 62개와 '외 N'에 나오는 글자의 폭(글꼴 파일에서 읽은 값). 한글 음절은 모두 920,
+// 숫자는 모두 570이에요. 표에 없는 글자는 한 칸(1000)으로 넉넉히 봐서 줄이 넘치지 않게 해요.
 const GLYPH_UNITS: Record<string, number> = {
   " ": 225,
   "·": 574,
-  "2": 570,
+  ...Object.fromEntries([..."0123456789"].map((d) => [d, 570])),
   A: 622,
   I: 309,
   T: 611,
@@ -113,9 +116,15 @@ export function bubbleLines(names: string[]): string[] {
   const last = names[names.length - 1];
   const head = names.slice(0, -1).join(" · ") + " ·";
   if (fits(head)) return [head, last];
-  const tail = names.slice(1).join(" · ");
-  if (fits(tail)) return [`${names[0]} ·`, tail];
-  return names.map((n, i) => (i < names.length - 1 ? `${n} ·` : n));
+  const rest = names.slice(1);
+  if (fits(rest.join(" · "))) return [`${names[0]} ·`, rest.join(" · ")];
+  // 두 줄에 다 안 들어가요: 둘째 줄에 들어가는 만큼 두고 나머지는 '외 N'
+  for (let shown = rest.length - 1; shown >= 1; shown--) {
+    const line = `${rest.slice(0, shown).join(" · ")} 외 ${rest.length - shown}`;
+    if (fits(line)) return [`${names[0]} ·`, line];
+  }
+  // 섹터 이름 62개로는 오지 않는 곳이에요(시험이 확인). 그래도 두 줄을 넘지 않게 해요.
+  return [`${names[0]} 외 ${rest.length}`];
 }
 
 // 원 안 그림: DB의 SVG 글을 <img>용 data 주소로 바꿔요. <img>로 그린 SVG는 스크립트·바깥 주소를
