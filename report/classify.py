@@ -19,6 +19,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import datetime as dt
+import difflib
 import html
 import json
 import re
@@ -79,6 +81,7 @@ def system_prompt(sectors: List[Sector]) -> str:
 4. topic: 게시물이 다루는 정책의 주제 하나.
    trade 관세·무역 / subsidy_tax 보조금·세제 지원 / reg_tighten 규제 강화 / reg_ease 규제 완화 /
    public_invest 공공 투자·산업 육성 / finance 금융·통화 / security 외교·안보 / other 그 밖(정책 내용이 없거나 위에 안 맞음)
+   세금: 세금을 깎거나 감면·보조금을 주면 subsidy_tax, 세금·부담금을 늘리거나 감면·유예를 끝내면 reg_tighten.
 5. stage: 그 정책이 어느 단계인지 하나.
    mention 언급·검토 / plan 계획 발표 / confirmed 확정·서명 / in_effect 시행
 6. sectors: 이 게시물의 정책이 직접 닿는 산업 섹터를 아래 표에서 0~3개. 가장 직접 닿는 것부터.
@@ -244,6 +247,64 @@ async def classify_all(statements: List[dict], sectors: List[Sector], client, mo
     return labels, tally
 
 
+# ── 거의 같은 글: 유형 맞추기 ──────────────────────────────────────
+# 같은 계정이 사흘 안에 거의 같은 글(고쳐 다시 올림, 원글·인용글)을 올리면 따로 분류돼 유형이 갈릴 수 있어요.
+# 그러면 비슷한 과거 발언 찾기에서 서로 다른 칸으로 세어져요. 번역·요약은 글마다 받고,
+# 주제·단계·섹터·방향만 먼저 올린 글에 맞춰요.
+
+SAME_WINDOW = dt.timedelta(days=3)
+SAME_RATIO = 0.9
+_URL = re.compile(r"https?://\S+")
+
+
+def normalize(text: str) -> str:
+    return " ".join(_URL.sub(" ", clean(text)).split())
+
+
+def _when(st: dict) -> dt.datetime:
+    return dt.datetime.fromisoformat(str(st["published_at"]).replace("Z", "+00:00"))
+
+
+def nearly_same(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    m = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    return m.quick_ratio() >= SAME_RATIO and m.ratio() >= SAME_RATIO
+
+
+def find_leaders(statements: List[dict], known: List[dict]) -> Dict[int, int]:
+    """{뒤 글 id: 먼저 올린 글 id}. known은 이미 분류된 앞선 발언(DB). 고리는 맨 앞 글로 모아요."""
+    pool = sorted(known + statements, key=lambda st: (_when(st), st["id"]))
+    texts = {st["id"]: normalize(st["original_text"]) for st in pool}
+    leader: Dict[int, int] = {}
+    todo_ids = {st["id"] for st in statements}
+    for i, st in enumerate(pool):
+        if st["id"] not in todo_ids:
+            continue
+        for prev in reversed(pool[:i]):
+            if _when(st) - _when(prev) > SAME_WINDOW:
+                break
+            if prev.get("actor") == st.get("actor") and nearly_same(texts[prev["id"]], texts[st["id"]]):
+                leader[st["id"]] = leader.get(prev["id"], prev["id"])
+                break
+    return leader
+
+
+def align_duplicates(labels: List[Label], leaders: Dict[int, int], known_labels: Dict[int, Label]) -> int:
+    """뒤 글의 유형을 앞 글에 맞춰요. 앞 글이 버려졌으면 그대로 둬요. 맞춘 건수를 돌려줘요."""
+    by_id = dict(known_labels)
+    by_id.update({lb.statement_id: lb for lb in labels})
+    aligned = 0
+    for lb in labels:
+        head = by_id.get(leaders.get(lb.statement_id, -1))
+        if head is None or head is lb:
+            continue
+        if (lb.topic, lb.stage, lb.sectors) != (head.topic, head.stage, head.sectors):
+            aligned += 1
+        lb.topic, lb.stage, lb.sectors = head.topic, head.stage, list(head.sectors)
+    return aligned
+
+
 # ── DB ───────────────────────────────────────────────────────────
 
 def by_ids(rest: Rest, ids: List[int]) -> List[dict]:
@@ -276,6 +337,29 @@ def unclassified(rest: Rest, limit: Optional[int], role: Optional[str]) -> List[
         out.extend(page)
         last = page[-1]["id"]
     return out
+
+
+def load_known(rest: Rest, todo: List[dict]) -> Tuple[List[dict], Dict[int, Label]]:
+    """todo보다 앞선 사흘 안의 이미 분류된 발언과 그 유형(유형 맞추기용)."""
+    if not todo:
+        return [], {}
+    start = (min(_when(st) for st in todo) - SAME_WINDOW).isoformat()
+    end = max(_when(st) for st in todo).isoformat()
+    skip = {st["id"] for st in todo}
+    rows = [r for r in rest.select("statements", {
+        "select": "id,actor,published_at,original_text,korean_text,title,one_line,topic,stage",
+        "topic": "not.is.null", "actor": "not.is.null",
+        "and": f"(published_at.gte.{start},published_at.lte.{end})", "order": "published_at", "limit": "1000",
+    }) if r["id"] not in skip]
+    labels: Dict[int, Label] = {
+        r["id"]: Label(r["id"], r.get("korean_text") or "", r.get("title") or "", r.get("one_line") or "",
+                       r["topic"], r["stage"], []) for r in rows}
+    if rows:
+        ids = ",".join(str(r["id"]) for r in rows)
+        for x in rest.select("statement_sectors", {"select": "statement_id,sector_id,direction",
+                                                   "statement_id": f"in.({ids})", "order": "statement_id"}):
+            labels[x["statement_id"]].sectors.append((x["sector_id"], x["direction"]))
+    return rows, labels
 
 
 def save(rest: Rest, labels: List[Label]) -> None:
@@ -343,8 +427,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             return await classify_all(todo, sectors, client, args.model, args.effort, args.concurrency)
 
     labels, tally = asyncio.run(run())
+    known_rows, known_labels = load_known(rest, todo)
+    aligned = align_duplicates(labels, find_leaders(todo, known_rows), known_labels)
     for line in summary(labels):
         print("  " + line)
+    print(f"  거의 같은 앞 글에 유형을 맞춤 {aligned}건")
     print(f"  버림 {sum(tally.dropped.values())}건 {dict(tally.dropped)} · 거절 {tally.refused} · API 오류 {tally.api_errors}")
     if args.dry_run:
         print("DB에 쓰지 않았어요(--dry-run)")

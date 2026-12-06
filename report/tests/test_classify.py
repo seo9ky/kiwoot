@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 
 from report.classify import (
-    DIRECTIONS, STAGES, TOPICS, check_answer, classify_all, output_schema, read_sectors, save, summary,
+    DIRECTIONS, STAGES, TOPICS, Label, align_duplicates, check_answer, find_leaders, load_known, normalize, classify_all, output_schema, read_sectors, save, summary,
     system_prompt, unclassified, user_message,
 )
 from report.common import Rest
@@ -126,6 +126,40 @@ class ClassifyAllTest(unittest.TestCase):
             asyncio.run(classify_all([KR, US], SECTORS, fake))
 
 
+def st(i, when, text, actor="kr_gov"):
+    return {"id": i, "actor": actor, "published_at": when, "original_text": text}
+
+
+BASE = "시험용 자리표시 문장입니다. 세금 제도를 이렇게 바꾸겠다는 내용이 길게 이어지는 글이에요. "
+
+
+class DuplicateTest(unittest.TestCase):
+    def test_normalize_drops_urls_and_marks(self):
+        self.assertEqual(normalize("&lt;가&gt;  나 https://t.co/x\n다"), "<가> 나 다")
+
+    def test_leaders_chain_window_and_actor(self):
+        a = st(1, "2026-02-01T00:00:00Z", BASE + "https://t.co/a")
+        b = st(2, "2026-02-01T05:00:00Z", BASE + "조금 고침 https://t.co/b")    # a와 거의 같음
+        c = st(3, "2026-02-02T00:00:00Z", BASE + "조금 고침 다시")               # b와 같음 → 맨 앞 a
+        d = st(4, "2026-02-10T00:00:00Z", BASE)                                  # 사흘 넘음
+        e = st(5, "2026-02-01T06:00:00Z", BASE, actor="us_gov")                  # 다른 계정
+        f = st(6, "2026-02-01T07:00:00Z", "전혀 다른 자리표시 글")
+        self.assertEqual(find_leaders([b, c, d, e, f], [a]), {2: 1, 3: 1})
+
+    def test_align_copies_types_keeps_own_text(self):
+        head = Label(1, "앞 글", "앞 제목", "앞 한 줄", "reg_tighten", "confirmed", [(S1, "burden")])
+        mine = Label(2, "내 글", "내 제목", "내 한 줄", "subsidy_tax", "plan", [(S2, "support")])
+        n = align_duplicates([mine], {2: 1}, {1: head})
+        self.assertEqual(n, 1)
+        self.assertEqual((mine.topic, mine.stage, mine.sectors), ("reg_tighten", "confirmed", [(S1, "burden")]))
+        self.assertEqual((mine.title, mine.korean_text), ("내 제목", "내 글"))
+
+    def test_align_skips_when_head_dropped(self):
+        mine = Label(2, "내 글", "t", "o", "trade", "plan", [])
+        self.assertEqual(align_duplicates([mine], {2: 1}, {}), 0)
+        self.assertEqual(mine.topic, "trade")
+
+
 class DbTest(unittest.TestCase):
     def setUp(self):
         self.calls = []
@@ -157,6 +191,19 @@ class DbTest(unittest.TestCase):
         self.assertIn("actor=not.is.null", self.calls[0][1])  # '시연용'(계정 없음)은 빼요
         self.assertIn("role=eq.base", self.calls[0][1])
         self.assertIn("id=gt.9", self.calls[1][1])  # 다음 쪽은 마지막 id 뒤부터
+
+    def test_load_known_builds_labels(self):
+        def send(method, url, headers, data):
+            self.calls.append(url)
+            if "/statements?" in url:
+                return 200, [{"id": 3, "actor": "kr_gov", "published_at": "2026-02-01T00:00:00Z", "original_text": "x",
+                              "korean_text": "x", "title": "t", "one_line": "o", "topic": "trade", "stage": "plan"}]
+            return 200, [{"statement_id": 3, "sector_id": S1, "direction": "support"}]
+        rest = Rest("https://db.supabase.co", "KEY", send)
+        rows, labels = load_known(rest, [st(9, "2026-02-02T00:00:00Z", "y")])
+        self.assertEqual([r["id"] for r in rows], [3])
+        self.assertEqual(labels[3].sectors, [(S1, "support")])
+        self.assertIn("published_at.gte.2026-01-30", self.calls[0].replace("%2C", ",").replace("%28", "(").replace("%3A", ":"))
 
     def test_summary_counts_only(self):
         label, _ = check_answer(US, good(), IDS)
