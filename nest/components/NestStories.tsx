@@ -29,14 +29,34 @@ const LABEL_TEXT = "whitespace-nowrap text-[12px] font-bold leading-[1.2]";
 const ROW =
   "relative flex w-[388px] shrink-0 items-end gap-[4px] overflow-x-auto overflow-y-clip pt-[8px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
+// 카드 머리는 피그마 04 '폴더 탭'(12/6): 앞쪽 흰 탭 '키웃키웃'(지금 카드) | 뒤쪽 보라 탭 '키움증권 알리미'
+// (영웅문S#에 원래 있던 카드). 알리미 탭은 앱의 화면이라 우리는 모양만 두고 누를 곳은 없어요.
 function CardShell({ children }: { children: React.ReactNode }) {
   return (
     <section
       aria-label="키웃키웃 둥지"
-      className="flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-[24px] bg-white py-[18px] pl-[12px]"
+      className="flex w-full shrink-0 flex-col items-start"
     >
-      <div className="flex min-h-[28px] w-full shrink-0 items-center justify-between overflow-clip pl-[12px] pr-[20px]">
-        <h2 className="flex shrink-0 items-center">
+      <div className="relative h-[50px] w-full shrink-0">
+        <div className="absolute left-[124px] top-[8px] flex h-[42px] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[20px]">
+          <Img
+            src="/figma/04/icon-alrimi.svg"
+            width={22}
+            height={22}
+            className="block size-[22px] shrink-0"
+          />
+          <span className="shrink-0 whitespace-nowrap text-[15px] font-medium leading-[1.2] text-[#8a86a3]">
+            키움증권 알리미
+          </span>
+        </div>
+        {/* 앞 탭과 몸통을 잇는 오목한 모서리 */}
+        <Img
+          src="/figma/04/tab-curve.svg"
+          width={16}
+          height={16}
+          className="absolute left-[148px] top-[34px] block size-[16px]"
+        />
+        <h2 className="absolute left-0 top-0 flex h-[50px] w-[148px] items-center justify-center overflow-clip rounded-tl-[24px] rounded-tr-[20px] bg-white pt-[8px]">
           <Img
             src="/figma/04/kiwoot-logo.svg"
             alt="키웃키웃"
@@ -46,7 +66,10 @@ function CardShell({ children }: { children: React.ReactNode }) {
           />
         </h2>
         {/* 목록 아이콘: 08 둥지 목록을 만들면 /nests 링크로 바꿔요(지금은 누를 곳이 없어요) */}
-        <span className="flex shrink-0 items-center overflow-clip" aria-hidden>
+        <span
+          className="absolute left-[358px] top-[17px] flex items-center overflow-clip"
+          aria-hidden
+        >
           <Img
             src="/figma/04/icon-list.svg"
             width={24}
@@ -55,7 +78,9 @@ function CardShell({ children }: { children: React.ReactNode }) {
           />
         </span>
       </div>
-      {children}
+      <div className="flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pb-[18px] pl-[12px] pt-[10px]">
+        {children}
+      </div>
     </section>
   );
 }
