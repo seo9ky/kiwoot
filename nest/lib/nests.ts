@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { getSupabase } from "./supabase";
 
 // 근거가 충분하다고 보는 사례 수(12/6 확정: 5건 미만이면 '근거 부족')
@@ -50,6 +51,10 @@ type NestRow = {
   statements: { source_ref: string } | null;
 };
 
+// nests와 statements는 두 길(nests.statement_id, nest_similar)로 이어져 있어서
+// 어느 길로 읽을지 외래 키 이름으로 적어 줘요. 안 적으면 Supabase가 300(모호함)을 돌려줘요.
+const NEST_STATEMENT = "statements!nests_statement_id_fkey(source_ref)";
+
 // '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
 function toSummary(row: NestRow): NestSummary {
   return {
@@ -64,11 +69,13 @@ function toSummary(row: NestRow): NestSummary {
 }
 
 export async function listNests(): Promise<Result<NestSummary[]>> {
+  // 요청마다 새로 읽어요(빌드 때 한 번 읽어 굳히지 않게).
+  await connection();
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
   const { data, error } = await db
     .from("nests")
-    .select("id, title, one_line, opened_at, closes_at, closed_at, statements(source_ref)")
+    .select(`id, title, one_line, opened_at, closes_at, closed_at, ${NEST_STATEMENT}`)
     .order("opened_at", { ascending: false })
     .returns<NestRow[]>();
   if (error || !data) return { ok: false, reason: "error" };
@@ -76,13 +83,15 @@ export async function listNests(): Promise<Result<NestSummary[]>> {
 }
 
 export async function getNest(id: number): Promise<Result<NestDetail | null>> {
+  // 요청마다 새로 읽어요(빌드 때 한 번 읽어 굳히지 않게).
+  await connection();
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
 
   const [nestRes, sectorRes, signalRes] = await Promise.all([
     db
       .from("nests")
-      .select("id, title, one_line, opened_at, closes_at, closed_at, post_body, statements(source_ref)")
+      .select(`id, title, one_line, opened_at, closes_at, closed_at, post_body, ${NEST_STATEMENT}`)
       .eq("id", id)
       .maybeSingle<NestRow>(),
     db
