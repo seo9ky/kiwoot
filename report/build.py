@@ -6,6 +6,10 @@
         python3 -m report.build --reactions
     둥지 하나 채우기 → nest_sectors(match_level), nest_similar, nest_signals:
         python3 -m report.build --nest 3
+    둥지를 열 발언 고르기(DB에 안 써요. 번호·날짜·건수만):
+        python3 -m report.build --candidates
+    발언 번호로 둥지를 열고(open_nest, 24시간) 바로 채우기:
+        python3 -m report.build --open 1234
 
 지키는 것
     - 숫자는 모두 이 코드가 계산해요(reaction.judge, count_signal). 언어 모델은 쓰지 않아요.
@@ -128,6 +132,35 @@ def coverage(statements: Sequence[Stmt], cal: Calendar, role: str = "replay") ->
     return lines
 
 
+def candidates(
+    statements: Sequence[Stmt],
+    cal: Calendar,
+    stocks_by_sector: Mapping[str, Sequence[dict]],
+    reaction_of: Callable[[dict, dt.date, str], Reaction],
+    role: str = "replay",
+) -> List[dict]:
+    """둥지를 열 만한 발언: 그 역할의 섹터 있는 발언마다 근거 있는 섹터 수와 사례 5건 이상인 종목 수.
+    종목이 많은 것부터, 같으면 최근 발언부터."""
+    bd = lambda s: cal.base_date(s.published_at)  # noqa: E731
+    out = []
+    for t in statements:
+        if t.role != role or not t.sectors:
+            continue
+        matches = [find_similar(t, sid, statements, bd) for sid in t.sectors]
+        _, _, signals = nest_rows(0, matches, stocks_by_sector, reaction_of, bd)
+        out.append({
+            "statement_id": t.id,
+            "published_at": t.published_at,
+            "actor": t.actor,
+            "sectors": len(matches),
+            "sectors_found": sum(1 for m in matches if m.level is not None),
+            "levels": sorted(m.level for m in matches if m.level is not None),
+            "stocks_enough": sum(1 for x in signals if x["cases"] >= MIN_CASES),
+        })
+    out.sort(key=lambda c: (-c["stocks_enough"], -c["sectors_found"], -c["published_at"].timestamp()))
+    return out
+
+
 # ── DB 읽기 ───────────────────────────────────────────────────────
 
 def select_all(rest: Rest, table: str, query: Dict[str, str], key: str = "id") -> List[dict]:
@@ -248,6 +281,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--coverage", action="store_true", help="근거 수 점검(DB에 안 써요)")
     mode.add_argument("--reactions", action="store_true", help="과거 반응 계산 → reactions")
     mode.add_argument("--nest", type=int, metavar="둥지_ID", help="둥지 하나 채우기")
+    mode.add_argument("--candidates", action="store_true", help="둥지를 열 만한 발언 목록(DB에 안 써요)")
+    mode.add_argument("--open", type=int, metavar="발언_ID", help="발언으로 둥지를 열고(24시간) 바로 채우기")
+    p.add_argument("--limit", type=int, default=20, help="--candidates에서 보여 줄 수")
     p.add_argument("--role", choices=["base", "replay"], default="replay", help="--coverage에서 볼 발언")
     args = p.parse_args(argv)
 
@@ -271,7 +307,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         tally = run_reactions(engine, stocks)
         print("반응 " + ", ".join(f"{k} {v}" for k, v in tally.most_common()))
         return 0
-    for line in run_nest(engine, args.nest, stocks):
+    if args.candidates:
+        opened = {r["statement_id"] for r in rest.select("nests", {"select": "statement_id"})}
+        rows = candidates(statements, cal, stocks, engine.reaction, args.role)
+        print(f"{args.role} 발언 {len(rows)}건 중 근거 있는 섹터가 있는 것 {sum(1 for r in rows if r['sectors_found'])}건. 위에서 {args.limit}건:")
+        print("  발언 번호 · 게시일(한국) · 인물 · 근거 있는 섹터/전체 · 찾은 단계 · 사례 5건 이상 종목 수")
+        for r in rows[: args.limit]:
+            day = r["published_at"].astimezone(dt.timezone(dt.timedelta(hours=9))).date()
+            mark = " (이미 둥지 있음)" if r["statement_id"] in opened else ""
+            print(f"  {r['statement_id']} · {day} · {r['actor']} · {r['sectors_found']}/{r['sectors']} · "
+                  f"{','.join(map(str, r['levels'])) or '-'} · {r['stocks_enough']}{mark}")
+        return 0
+    nest_id = args.nest
+    if args.open is not None:
+        target = next((s for s in statements if s.id == args.open), None)
+        if target is None or not target.sectors:
+            raise SystemExit("그 발언이 분류되지 않았거나 섹터가 0개예요(둥지를 열지 않는 발언)")
+        answer = rest.rpc("open_nest", {"p_statement_id": args.open, "p_hours": 24})
+        if not isinstance(answer, dict) or not answer.get("nest_id"):
+            raise SystemExit(f"둥지를 열지 못했어요: {answer}")
+        nest_id = answer["nest_id"]
+        print(f"둥지 {nest_id}번" + ("을 열었어요" if answer.get("ok") else "이 이미 있어요. 다시 채워요"))
+    for line in run_nest(engine, nest_id, stocks):
         print(line)
     return 0
 

@@ -114,6 +114,17 @@ class Rest:
             code = body.get("code") if isinstance(body, dict) else None
             raise RuntimeError(f"{table} 고치기 실패({status} {code or ''})")
 
+    def rpc(self, fn: str, args: dict) -> object:
+        """DB 함수 하나를 불러요(예: open_nest). 함수가 돌려준 값을 그대로 돌려줘요."""
+        status, body = self._send(
+            "POST", f"{self._base}/rpc/{fn}", self._headers,
+            json.dumps(args, ensure_ascii=False, default=str).encode("utf-8"),
+        )
+        if status != 200:
+            code = body.get("code") if isinstance(body, dict) else None
+            raise RuntimeError(f"{fn} 부르기 실패({status} {code or ''})")
+        return body
+
     def delete(self, table: str, filters: Dict[str, str]) -> None:
         """filters에 맞는 줄만 지워요. 조건이 없거나 'eq.'/'in.' 조건이 하나도 없으면 멈춰요(모든 줄을 지우지 않게)."""
         if not filters or not any(v.startswith(("eq.", "in.")) for v in filters.values()):
