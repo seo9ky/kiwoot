@@ -18,6 +18,7 @@
 - 돌리기(석이): `--check`(계정 확인) → `--once --dry-run`(건수만) → `--once` → `--every 120`(계속). 값은 저장소 맨 위 `.env`의 `X_BEARER_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
 - 화면과 기록에는 건수, 게시물 번호, 지연 초만 찍어요. 원문은 찍지 않아요.
 - 시험: `report/tests/test_x_live.py`(가짜 응답, 지어낸 시험 계정, 자리표시 글).
+- 팀원이 X API로 모아 둔 파일(12/6): `report/data/raw/x/`(저장소에 올리지 않음)에 1~11월 게시물. `report/collect/x_file.py`가 실시간 수집기와 같은 모양으로 `statements`에 넣어요. **게시 시각으로 나눠요: 9월 30일(한국시간)까지 `role='base'`(근거), 10월부터 `role='replay'`(백테스트 점검·시연).** 먼저 `--dry-run`으로 건수만 봐요.
 
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
 
