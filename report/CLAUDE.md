@@ -120,6 +120,7 @@ python3 -m report.build --open 1234
 - 확인된 것: 토큰 발급(공식 문서), 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`. 공식 Postman을 옮긴 글 기준).
 - 지수 일봉 ka20006(목록 `inds_dt_pole_qry`): 12/6 석이가 probe로 응답 모양을 확인해서 풀었어요. 코드 001=코스피는 확인, 101=코스닥은 넣은 뒤 값 크기로 확인해요.
 - 확인 안 된 것: 현재가, 미국 종목.
+- 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위는 억원 추정, 화면은 정렬에만 써요). 요청 형식은 확인 전이라 처음엔 `--code 005930 --dry-run`으로 봐요. `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
 - 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
 
@@ -132,6 +133,8 @@ python3 -m report.kiwoom.load_daily --code 005930
 python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'
 python3 -m report.kiwoom.load_daily --index --code 005930
 python3 -m report.kiwoom.load_daily --index
+python3 -m report.kiwoom.market_cap --code 005930 --dry-run
+python3 -m report.kiwoom.market_cap
 ```
 
 ## 지킬 것
