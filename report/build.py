@@ -1,15 +1,15 @@
 """둥지 리포트 만들기: 비슷한 과거 발언 → 과거 반응 → 종목별 신호 (report/CLAUDE.md 흐름 3~5).
 
     근거 수 점검(주가 없어도 돼요, DB에 안 써요):
-        python3 -m report.build --coverage
+        uv run python -m report.build --coverage
     과거 반응 계산 → reactions (키움 일봉·지수 일봉이 DB에 있어야 해요):
-        python3 -m report.build --reactions
+        uv run python -m report.build --reactions
     둥지 하나 채우기 → nest_sectors(match_level), nest_similar, nest_signals:
-        python3 -m report.build --nest 3
+        uv run python -m report.build --nest 3
     둥지를 열 발언 고르기(DB에 안 써요. 번호·날짜·건수만):
-        python3 -m report.build --candidates
+        uv run python -m report.build --candidates
     발언 번호로 둥지를 열고(open_nest, 24시간) 바로 채우기:
-        python3 -m report.build --open 1234
+        uv run python -m report.build --open 1234
 
 지키는 것
     - 숫자는 모두 이 코드가 계산해요(reaction.judge, count_signal). 언어 모델은 쓰지 않아요.

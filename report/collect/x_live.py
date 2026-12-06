@@ -2,10 +2,10 @@
 """둥지 리포트 · X 실시간 수집: 정해 둔 정부 계정의 새 게시물을 가져와 statements에 넣어요.
 
 쓰는 법 (저장소 맨 위에서, 석이 컴퓨터. 키가 필요해서 석이만 돌려요)
-    python3 report/collect/x_live.py --check          계정 이름 → X 사용자 번호 확인(넣지 않음)
-    python3 report/collect/x_live.py --once           한 번 가져와서 넣기
-    python3 report/collect/x_live.py --every 120      120초마다 계속(멈추기: Ctrl+C)
-    python3 report/collect/x_live.py --once --dry-run 가져오기만 하고 넣지 않기(건수만 찍어요)
+    uv run python report/collect/x_live.py --check          계정 이름 → X 사용자 번호 확인(넣지 않음)
+    uv run python report/collect/x_live.py --once           한 번 가져와서 넣기
+    uv run python report/collect/x_live.py --every 120      120초마다 계속(멈추기: Ctrl+C)
+    uv run python report/collect/x_live.py --once --dry-run 가져오기만 하고 넣지 않기(건수만 찍어요)
 
 필요한 값 (저장소 맨 위의 .env 또는 환경 변수. 값은 석이만 넣어요. 이 코드는 값을 화면에 찍지 않아요)
     X_BEARER_TOKEN              X API의 Bearer Token(읽기)

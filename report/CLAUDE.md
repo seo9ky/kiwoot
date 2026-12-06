@@ -33,7 +33,7 @@
 - 제목·한 줄 요약에 화면에 쓰지 않는 말(`scripts/check_wording.py`의 목록, 예: '대통령')이 있으면 그 답을 버리고 다음에 다시 해요. X의 HTML 기호(`&lt;` 등)는 되돌려서 보내요.
 - 같은 계정이 사흘 안에 거의 같은 글(90% 이상 같음, 주소 빼고)을 올리면 번역·요약은 글마다 받고, 주제·단계·섹터·방향은 먼저 올린 글에 맞춰요. 고쳐 다시 올린 글이 다른 칸으로 세어지지 않게 하려는 것이에요.
 - 세금: 깎거나 감면·보조금이면 `subsidy_tax`, 늘리거나 감면·유예를 끝내면 `reg_tighten`으로 고르게 했어요(값 목록은 그대로, 고르는 기준만 적음. 12/6 20건·50건 시험에서 갈려서).
-- 정한 발언만 다시 분류: `python3 -m report.classify --redo 7,12`. 예전 섹터가 새 답에 없으면 그 줄을 지우고 몇 줄 지웠는지 알려 줘요(DB 변경 16번의 지우기 권한이 필요해요).
+- 정한 발언만 다시 분류: `uv run python -m report.classify --redo 7,12`. 예전 섹터가 새 답에 없으면 그 줄을 지우고 몇 줄 지웠는지 알려 줘요(DB 변경 16번의 지우기 권한이 필요해요).
 - 화면에는 건수만 찍어요(주제·단계 분포, 섹터 0개 건수, 섹터·주제·방향 칸 중 5건 이상인 칸 수). 원문과 요약은 찍지 않아요.
 - 키: 루트 `.env`의 `ANTHROPIC_API_KEY`(또는 `ant auth login`), `SUPABASE_SECRET_KEY`. 실행은 석이.
 - 시험: `report/tests/test_classify.py`(가짜 답).
@@ -41,10 +41,10 @@
 순서: 설치 → 20건 건수만 보기(DB에 안 씀) → 20건 쓰고 눈으로 확인 → 남은 것 모두. 명령 줄 끝에 `#` 설명을 붙이지 않아요(zsh가 인자로 읽어요).
 
 ```bash
-pip install -r report/requirements.txt
-python3 -m report.classify --limit 20 --dry-run
-python3 -m report.classify --limit 20
-python3 -m report.classify
+uv sync
+uv run python -m report.classify --limit 20 --dry-run
+uv run python -m report.classify --limit 20
+uv run python -m report.classify
 ```
 
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
@@ -89,10 +89,10 @@ Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모�
 순서(석이): DB 변경 16번 적용 → 근거 수 점검 → (키움 일봉·지수를 받은 뒤) 반응 계산 → 후보 보기 → 둥지 열고 채우기.
 
 ```bash
-python3 -m report.build --coverage
-python3 -m report.build --reactions
-python3 -m report.build --candidates
-python3 -m report.build --open 1234
+uv run python -m report.build --coverage
+uv run python -m report.build --reactions
+uv run python -m report.build --candidates
+uv run python -m report.build --open 1234
 ```
 
 12/6 실행 결과: 국내 957종목 일봉(2025-06-02~2026-12-04)과 코스피·코스닥 지수를 넣고 반응을 계산했어요. 판정 none 8,381 · up 470 · down 468 · excluded 345 · insufficient 171.
@@ -111,8 +111,8 @@ python3 -m report.build --open 1234
 - 시험: `report/tests/test_backtest.py`(지어낸 판정).
 
 ```bash
-python3 -m report.backtest
-python3 -m report.backtest --csv report/data/cache/backtest.csv
+uv run python -m report.backtest
+uv run python -m report.backtest --csv report/data/cache/backtest.csv
 ```
 
 ## 과거 반응 판정 규칙 (기획서 04가 기준)
@@ -145,14 +145,14 @@ python3 -m report.backtest --csv report/data/cache/backtest.csv
 돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 지수 넣기(종목 하나와 같이) → 국내 전체와 지수(오래 걸려요)
 
 ```bash
-python3 -m report.kiwoom.probe ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261204","upd_stkpc_tp":"1"}' --oldest
-python3 -m report.kiwoom.load_daily --code 005930 --dry-run
-python3 -m report.kiwoom.load_daily --code 005930
-python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'
-python3 -m report.kiwoom.load_daily --index --code 005930
-python3 -m report.kiwoom.load_daily --index
-python3 -m report.kiwoom.market_cap --code 005930 --dry-run
-python3 -m report.kiwoom.market_cap
+uv run python -m report.kiwoom.probe ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261204","upd_stkpc_tp":"1"}' --oldest
+uv run python -m report.kiwoom.load_daily --code 005930 --dry-run
+uv run python -m report.kiwoom.load_daily --code 005930
+uv run python -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'
+uv run python -m report.kiwoom.load_daily --index --code 005930
+uv run python -m report.kiwoom.load_daily --index
+uv run python -m report.kiwoom.market_cap --code 005930 --dry-run
+uv run python -m report.kiwoom.market_cap
 ```
 
 ## 지킬 것
@@ -163,7 +163,7 @@ python3 -m report.kiwoom.market_cap
 - **키가 필요한 실행은 석이가 해요.** Claude API, Supabase 적재, 키움 수집이 그래요. 팀원은 코드를 쓰고, 가짜 응답(fixture)으로 테스트해요. 실제 실행 결과는 석이가 PR에 적어 줘요.
 - **키움**: 수집 코드는 `report/kiwoom/`에 쓰기만 해요. 실행하지 않아요. 받은 원본은 `report/data/raw/`에 두고 저장소에는 올리지 않아요(.gitignore).
 - **실존 인물의 발언을 고치지 않아요.** 원문은 그대로 두고, 번역과 요약은 따로 칸을 둬요. 요약에 원문에 없는 내용을 더하지 않아요. 인물에 대한 평가를 적지 않아요.
-- 설치할 것이 생기면 `report/requirements.txt`에 적어요.
+- 설치할 것이 생기면 저장소 맨 위 `pyproject.toml`에 적고 `uv lock`으로 `uv.lock`을 다시 만들어요(12/6부터. 예전 `report/requirements.txt`는 없어졌어요). 처음 한 번은 `brew install uv` → `uv sync`. 시험(`python3 -m unittest …`)은 표준 라이브러리만 써서 uv 없이도 돌아요.
 
 ## 아직 안 정해진 것 (정하기 전에 코드로 굳히지 않아요)
 
