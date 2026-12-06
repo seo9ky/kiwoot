@@ -8,7 +8,7 @@
 
 - Next.js 16.5(App Router) + TypeScript + Tailwind CSS 4. 패키지 이름 `kiwoot-nest`.
 - Vercel 프로젝트 `kiwoot-nest`, Root Directory는 `nest`, 함수 지역은 서울(`vercel.json`의 `icn1`). 배포는 석이가 해요.
-- `report/`, `keeper/` 가지의 push로는 웹을 배포하지 않아요(`vercel.json`의 `git.deploymentEnabled`). Vercel 무료 요금제는 배포가 하루 100번까지예요(12/6에 한 번 다 씀). 그래서 웹을 고치는 일은 `nest/` 가지에서 해요.
+- `report/`, `keeper/` 가지의 push로는 웹을 배포하지 않아요(`vercel.json`의 `git.deploymentEnabled`). 웹을 고치는 일은 `nest/` 가지에서 해요. Vercel은 12/6 19:30쯤 Pro(팀 `seo9ky-team`)로 바꿨어요. 그 전 무료 요금제의 하루 100번 한도에 12/6 여러 번 걸렸어요.
 - 로그인·DB·실시간은 Supabase(가안). 실시간 채팅은 Supabase Realtime의 Broadcast.
 - 화면은 휴대폰 폭 하나만 만들어요(피그마 프레임 440×956 기준). `app/layout.tsx`가 폭을 440px로 묶어요.
 - 키웃키웃은 키움증권 영웅문S# 앱 안에 들어가는 서비스예요. 상태 표시줄과 홈 막대는 휴대폰이 그리니 웹에는 넣지 않고, 그 자리는 `env(safe-area-inset-*)`로 비워요.
