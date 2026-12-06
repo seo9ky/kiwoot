@@ -14,7 +14,7 @@
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_17_·_Seoul-3ecf8e?logo=supabase&logoColor=white)](supabase/)
 [![Vercel](https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
 
-<p align="center">
+<p>
   <img src="docs/assets/kimusae-poses.png" alt="키무새 기본 그림과 동작 8가지: 인사, 걷기, 날기, 둥지에 앉기, 알 들기, 가리키기, 깜짝 점프, 졸기" width="744"><br>
   <sub>키무새 · 키웃키웃의 AI 봇</sub>
 </p>
