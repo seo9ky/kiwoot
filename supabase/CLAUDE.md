@@ -22,6 +22,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 10. `migrations/20261206150000_auto_freeze.sql` — 채팅창 자동 얼리기: Supabase Cron(pg_cron)을 켜고 10초마다 `check_auto_freeze()`. 조건 4개 중 2개 이상이면 얼리고 채널로 알림
 11. `migrations/20261206160000_vote_checks.sql` — 투표 조작 탐지: 조건 3개(몰림·동시·새 계정) 중 2개 이상이면 그 표를 '확인 중'으로 두고 결과에 세지 않아요. 운영자가 정상으로 넣거나 빼요. **`vote_tally()`를 지웠다가 다시 만들고(drop function), `votes` 직접 넣기 권한을 거둬요(revoke)**
 12. `migrations/20261206170000_chat_reports.sql` — 채팅 신고: `chat_reports` 테이블, 신고하기 `report_chat()`(한 글에 1번, 10분에 10번), 운영자 '신고된 채팅' 목록과 가리기·문제없음, 자동 얼리기 조건 4(최근 1분 신고 5건)를 `check_auto_freeze()`에 더함. 지우는 SQL 없어요
+13. `migrations/20261206180000_sanction_appeals.sql` — 이의제기: 채팅 금지·정지를 받은 본인이 `appeal_sanction()`으로 한 번 보내고, 운영자가 `review_appeal()`로 조치 풀기·그대로 두기. **조치 풀기는 그 사람·그 둥지의 벌점 줄을 지워요(조건 있는 delete)**
 
 그때그때 쓰는 파일:
 

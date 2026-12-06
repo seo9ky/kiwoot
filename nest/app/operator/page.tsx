@@ -11,7 +11,7 @@ import {
   HeldVoteButton,
 } from "./controls";
 
-// 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록, 신고된 채팅, 이상 투표.
+// 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록, 이의제기, 신고된 채팅, 이상 투표.
 // 이용자 화면에서는 이 주소로 가는 길을 두지 않아요. 원문은 이 화면에만 보여요.
 export const metadata = {
   title: "운영자 · 키웃키웃",
@@ -66,6 +66,17 @@ type ReviewRow = {
   judge_ms: number | null;
   review_state: string;
   created_at: string;
+};
+
+type AppealRow = {
+  id: number;
+  nest_id: number;
+  nickname: string;
+  kind: "mute" | "stop";
+  minutes: number | null;
+  ends_at: string;
+  reason: string;
+  messages: { body: string | null; points: number; reason: string }[];
 };
 
 type ReportedRow = {
@@ -123,16 +134,18 @@ async function OperatorBody() {
       </p>
     );
   }
-  const [stmts, reviews, held, reported] = await Promise.all([
+  const [stmts, reviews, held, reported, appeals] = await Promise.all([
     admin.rpc("operator_statements", { p_limit: 50 }),
     admin.rpc("operator_review_list", { p_only_open: true, p_limit: 50 }),
     admin.rpc("operator_held_votes"),
     admin.rpc("operator_reported_chat", { p_limit: 50 }),
+    admin.rpc("operator_appeals"),
   ]);
   const statements = (stmts.data ?? []) as StatementRow[];
   const reviewRows = (reviews.data ?? []) as ReviewRow[];
   const heldRows = (held.data ?? []) as HeldRow[];
   const reportedRows = (reported.data ?? []) as ReportedRow[];
+  const appealRows = (appeals.data ?? []) as AppealRow[];
 
   return (
     <div className="flex flex-col gap-6">
@@ -260,6 +273,61 @@ async function OperatorBody() {
                   id={r.id}
                   label="되돌리기"
                   confirm="글을 다시 보이게 하고 벌점을 지울까요?"
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">이의제기</h2>
+        <p className="text-[11px] text-zinc-400">
+          채팅 금지·채팅 정지를 받은 이용자가 보낸 이의제기예요. 조치를 풀면
+          지금 끝나고, 그 둥지에서 받은 벌점도 지워져요(가안).
+        </p>
+        {appeals.error && (
+          <p className="text-sm text-zinc-500">
+            이의제기 목록을 불러오지 못했어요.
+          </p>
+        )}
+        {appealRows.length === 0 && !appeals.error && (
+          <p className="text-sm text-zinc-400">이의제기가 없어요.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {appealRows.map((a) => (
+            <li
+              key={a.id}
+              className="flex flex-col gap-1.5 rounded-2xl border border-zinc-200 px-4 py-3"
+            >
+              <span className="text-[11px] text-zinc-400">
+                둥지 {a.nest_id} · {a.nickname} ·{" "}
+                {a.kind === "stop"
+                  ? "채팅 정지"
+                  : `채팅 금지 ${a.minutes ?? ""}분`}{" "}
+                · {a.reason}
+              </span>
+              <ul className="flex flex-col gap-1">
+                {a.messages.map((m, i) => (
+                  <li key={i} className="text-sm break-words">
+                    <span className="mr-1.5 text-[11px] text-zinc-400">
+                      {m.reason} {m.points}점
+                    </span>
+                    {m.body ?? "(글 없음)"}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <ActionButton
+                  action="appealAccept"
+                  id={a.id}
+                  label="조치 풀기"
+                  confirm="조치를 지금 풀고 그 둥지의 벌점을 지울까요?"
+                />
+                <ActionButton
+                  action="appealReject"
+                  id={a.id}
+                  label="그대로 두기"
                 />
               </div>
             </li>
