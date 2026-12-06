@@ -117,7 +117,17 @@ export async function sendChat(input: {
     p_points: points,
     p_reason: reason,
   });
-  if (error || !data) return { ok: false, code: "error" };
+  if (error || !data) {
+    // 원인만 기록해요. 채팅 원문은 남기지 않고, 비밀 키처럼 보이는 값은 가려요.
+    console.error(
+      "[chat] post_chat 실패",
+      safeLog(error?.code),
+      safeLog(error?.message),
+      safeLog(error?.details),
+      safeLog(error?.hint),
+    );
+    return { ok: false, code: "error" };
+  }
   const row = data as PostChatRow;
   if (!row.ok) {
     const code = (GATE_CODES as readonly string[]).includes(row.code)
@@ -194,4 +204,11 @@ export async function sendChat(input: {
         }
       : null,
   };
+}
+
+function safeLog(value: unknown): string {
+  return String(value ?? "")
+    .replace(/sb_(secret|publishable)_[\w-]+/g, "<key>")
+    .replace(/eyJ[\w.-]+/g, "<jwt>")
+    .slice(0, 300);
 }
