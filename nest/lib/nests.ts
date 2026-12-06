@@ -38,7 +38,8 @@ export type NestDetail = NestSummary & {
   signals: SignalRow[];
 };
 
-export type Result<T> = { ok: true; data: T } | { ok: false; reason: "no-config" | "error" };
+export type Result<T> =
+  { ok: true; data: T } | { ok: false; reason: "no-config" | "error" };
 
 type NestRow = {
   id: number;
@@ -75,7 +76,9 @@ export async function listNests(): Promise<Result<NestSummary[]>> {
   if (!db) return { ok: false, reason: "no-config" };
   const { data, error } = await db
     .from("nests")
-    .select(`id, title, one_line, opened_at, closes_at, closed_at, ${NEST_STATEMENT}`)
+    .select(
+      `id, title, one_line, opened_at, closes_at, closed_at, ${NEST_STATEMENT}`,
+    )
     .order("opened_at", { ascending: false })
     .returns<NestRow[]>();
   if (error || !data) return { ok: false, reason: "error" };
@@ -91,7 +94,9 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
   const [nestRes, sectorRes, signalRes] = await Promise.all([
     db
       .from("nests")
-      .select(`id, title, one_line, opened_at, closes_at, closed_at, post_body, ${NEST_STATEMENT}`)
+      .select(
+        `id, title, one_line, opened_at, closes_at, closed_at, post_body, ${NEST_STATEMENT}`,
+      )
       .eq("id", id)
       .maybeSingle<NestRow>(),
     db
@@ -99,10 +104,18 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
       .select("sector_id, sort_no, match_level, sectors(name)")
       .eq("nest_id", id)
       .order("sort_no")
-      .returns<{ sector_id: string; match_level: number | null; sectors: { name: string } | null }[]>(),
+      .returns<
+        {
+          sector_id: string;
+          match_level: number | null;
+          sectors: { name: string } | null;
+        }[]
+      >(),
     db
       .from("nest_signals")
-      .select("stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap)")
+      .select(
+        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap)",
+      )
       .eq("nest_id", id)
       .returns<
         {
@@ -111,12 +124,17 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
           up_count: number;
           down_count: number;
           none_count: number;
-          stocks: { name: string; sector_id: string; market_cap: number | null } | null;
+          stocks: {
+            name: string;
+            sector_id: string;
+            market_cap: number | null;
+          } | null;
         }[]
       >(),
   ]);
 
-  if (nestRes.error || sectorRes.error || signalRes.error) return { ok: false, reason: "error" };
+  if (nestRes.error || sectorRes.error || signalRes.error)
+    return { ok: false, reason: "error" };
   if (!nestRes.data) return { ok: true, data: null };
 
   const signals: SignalRow[] = (signalRes.data ?? []).map((r) => ({

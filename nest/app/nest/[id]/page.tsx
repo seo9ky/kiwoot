@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ChatSheet } from "@/components/ChatSheet";
 import { DbNotice, DemoBadge } from "@/components/Notice";
-import { remainingText } from "@/lib/clock";
+import { isOpen, remainingText } from "@/lib/clock";
 import {
   getNest,
   MIN_CASES,
@@ -86,6 +87,8 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
           rows={nest.signals.filter((r) => r.sectorId === s.sectorId)}
         />
       ))}
+
+      <ChatSheet nestId={nest.id} open={isOpen(nest.closesAt, nest.closedAt)} />
     </div>
   );
 }
