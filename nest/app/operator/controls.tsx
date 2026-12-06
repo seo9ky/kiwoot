@@ -10,6 +10,7 @@ import {
   operatorLogout,
   reopenNest,
   reviewChat,
+  reviewHeldVotes,
   type OperatorResult,
 } from "./actions";
 
@@ -129,5 +130,45 @@ export function LogoutButton() {
     >
       운영자 나가기
     </button>
+  );
+}
+
+export function HeldVoteButton({
+  nestId,
+  stockId,
+  direction,
+  decision,
+  label,
+}: {
+  nestId: number;
+  stockId: string;
+  direction: "up" | "down";
+  decision: "cleared" | "excluded";
+  label: string;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [result, setResult] = useState<OperatorResult | null>(null);
+  return (
+    <span className="flex flex-col gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          startTransition(async () => {
+            setResult(
+              await reviewHeldVotes(nestId, stockId, direction, decision),
+            );
+            router.refresh();
+          })
+        }
+        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium active:bg-zinc-50 disabled:text-zinc-300"
+      >
+        {pending ? "처리 중…" : label}
+      </button>
+      {result?.message && (
+        <span className="text-[11px] text-zinc-500">{result.message}</span>
+      )}
+    </span>
   );
 }

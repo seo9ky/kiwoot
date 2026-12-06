@@ -16,7 +16,13 @@ export type SectorBoard = {
   rows: { stockId: string; name: string; signalText: string }[];
 };
 
-type Tally = { mine: "up" | "down" | null; up: number; down: number };
+// held: 이상 투표 확인 중이라 결과에 세지 않은 표(운영자가 확인해요)
+type Tally = {
+  mine: "up" | "down" | null;
+  up: number;
+  down: number;
+  held: number;
+};
 
 const DIRECTION_TEXT = { up: "오른다", down: "내린다" } as const;
 
@@ -57,11 +63,13 @@ export function SignalBoard({
       mine: "up" | "down" | null;
       up: number;
       down: number;
+      held: number;
     }[]) {
       next[r.stock_id] = {
         mine: r.mine,
         up: Number(r.up),
         down: Number(r.down),
+        held: Number(r.held ?? 0),
       };
     }
     setTally(next);
@@ -95,6 +103,7 @@ export function SignalBoard({
         mine?: "up" | "down";
         up?: number;
         down?: number;
+        held?: number;
       } | null;
       if (error || !res) {
         setNotice("투표하지 못했어요. 잠시 뒤 다시 해 주세요.");
@@ -112,6 +121,7 @@ export function SignalBoard({
           mine: res.mine ?? direction,
           up: res.up ?? 0,
           down: res.down ?? 0,
+          held: res.held ?? 0,
         },
       }));
     });
@@ -165,6 +175,8 @@ export function SignalBoard({
                         <span className="text-[11px] text-zinc-400">
                           투표 오른다 {tally[r.stockId].up} · 내린다{" "}
                           {tally[r.stockId].down}
+                          {tally[r.stockId].held > 0 &&
+                            ` · 확인 중 ${tally[r.stockId].held}`}
                         </span>
                       )}
                     </span>
@@ -237,6 +249,12 @@ export function SignalBoard({
                   <p className="text-sm">
                     오른다 {current.up} · 내린다 {current.down}
                   </p>
+                  {current.held > 0 && (
+                    <p className="text-xs text-zinc-500">
+                      이상 투표 확인 중 {current.held}표 (운영자가 확인한 뒤에
+                      세요)
+                    </p>
+                  )}
                 </div>
               )}
               {open && !current?.mine && (
