@@ -14,6 +14,11 @@
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_17_·_Seoul-3ecf8e?logo=supabase&logoColor=white)](supabase/)
 [![Vercel](https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
 
+<p align="center">
+  <img src="docs/assets/kimusae-poses.png" alt="키무새 기본 그림과 동작 8가지: 인사, 걷기, 날기, 둥지에 앉기, 알 들기, 가리키기, 깜짝 점프, 졸기" width="744"><br>
+  <sub>키무새 · 키웃키웃의 AI 봇</sub>
+</p>
+
 **정부 발언이 나오면, 둥지가 열려요.**
 
 키웃키웃은 키움증권 영웅문S# 앱의 커뮤니티 탭에 들어가는 서비스예요. 정부 발언 하나에 둥지 하나가 영업일 기준 24시간 동안 열리고, 같은 발언이 궁금한 사람들이 그 안에 모여요. 관련 종목이 예전에 비슷한 발언 뒤 어떻게 움직였는지 확인하고, 오를지 내릴지 투표하고, 실시간으로 이야기해요.
@@ -105,8 +110,3 @@ http://localhost:3000 에서 열려요(Node.js 22). DB를 읽으려면 `nest/.en
 - 정해진 것과 아직 안 정해진 것은 [`docs/decisions.md`](docs/decisions.md)에 적어요.
 - 작업마다 새 가지에서 일하고 PR로 합쳐요. 키·토큰·비밀번호는 코드, 문서, 이슈 어디에도 적지 않아요.
 - 버그나 이상한 동작은 [이슈](https://github.com/seo9ky/kiwoot/issues/new/choose)로 남겨 주세요. 키, 권한, DB 적용은 관리자에게 직접 말해요.
-
-<p align="center">
-  <img src="docs/assets/kimusae-poses.png" alt="키무새 기본 그림과 동작 8가지: 인사, 걷기, 날기, 둥지에 앉기, 알 들기, 가리키기, 깜짝 점프, 졸기" width="744"><br>
-  <sub>키무새 · 키웃키웃의 AI 봇</sub>
-</p>
