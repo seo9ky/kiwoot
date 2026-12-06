@@ -12,6 +12,7 @@
 - 로그인·DB·실시간은 Supabase(가안). 실시간 채팅은 Supabase Realtime의 Broadcast.
 - 화면은 휴대폰 폭 하나만 만들어요(피그마 프레임 440×956 기준). `app/layout.tsx`가 폭을 440px로 묶어요.
 - 키웃키웃은 키움증권 영웅문S# 앱 안에 들어가는 서비스예요. 상태 표시줄과 홈 막대는 휴대폰이 그리니 웹에는 넣지 않고, 그 자리는 `env(safe-area-inset-*)`로 비워요.
+- 브라우저 탭 아이콘(12/6)은 피그마의 '키무새/아바타'(40×40 벡터)예요. `app/icon.svg`가 그 SVG 그대로이고, `app/favicon.ico`(16·32·48)와 `app/apple-icon.png`(180, 흰 바탕)는 이 SVG에서 만들었어요. 키무새 그림이 바뀌면 셋을 같이 바꿔요.
 - 글꼴은 피그마와 같은 Noto Sans KR(`next/font/google`)이에요. 피그마의 '자동' 줄 높이는 이 글꼴에서 글자 크기의 1.2배라, 피그마 코드에 `leading-[normal]`로 나온 곳은 `leading-[1.2]`로 적어요(브라우저 normal은 약 1.45배라 줄마다 2~3px씩 커져요).
 
 ## 명령 (이 폴더에서)
