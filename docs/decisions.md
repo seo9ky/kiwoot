@@ -36,6 +36,7 @@
 | 12/6 08:07 | 가지 이름은 서비스 앞머리 방식: `nest/`·`report/`·`keeper/` + `<이슈 번호>-<짧은-영문>`(이슈가 없으면 번호 뺌). 공통 폴더(`supabase/`, `scripts/`, `docs/` 등)만 고치는 일은 `nest/`. 나중에 GitHub에는 세 서비스와 관련된 가지만 남김 |
 | 12/6 | Vercel 프로젝트는 두 개: 웹 `kiwoot-nest`(Root Directory `nest`)와 판정 함수 `kiwoot-keeper`(Root Directory `keeper/serve`). 하나로 합치지 않음. 둥지 리포트는 석이 컴퓨터에서 미리 계산해 DB에 넣으므로 Vercel 프로젝트가 없음 |
 | 12/6 | 공식 서비스 이름: 한국어 **키웃키웃**, 영어 **kiwoot**. 발표에서 나눠 줄 대표 주소는 **https://kiwoot.vercel.app** (웹 `kiwoot-nest`에 연결함). 다른 곳에서도 대표 이름·주소는 `kiwoot`으로 지음. `kiwoot-nest.vercel.app`은 개발용으로 남음 |
+| 12/6 | 영어 이름 표기: 글·화면·발표에서는 **Kiwoot**(첫 글자 대문자). 소문자가 관행이거나 소문자만 되는 곳(저장소, 주소, 프로젝트 이름, 코드 식별자)은 **kiwoot**. 바로 위 줄의 '영어 kiwoot'을 이렇게 고침 |
 
 ## 가안 (제안된 상태. 석이가 확정하면 위로 옮겨요)
 
