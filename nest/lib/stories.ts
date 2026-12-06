@@ -51,26 +51,62 @@ export function remainingRatio(n: StoryTimes, now: Date): number {
   return Math.min(1, Math.max(0, (end - now.getTime()) / (end - start)));
 }
 
-// 말풍선 줄(피그마 04의 다섯 말풍선에서 읽은 규칙):
+// 말풍선 줄(피그마 04의 말풍선에서 읽은 규칙):
 // - 섹터 하나면 한 줄. 둘 이상이면 마지막 섹터만 둘째 줄("반도체 · AI ·" / "소프트웨어").
 // - 줄 끝의 섹터 뒤에는 " ·"를 붙여 다음 줄로 이어져요.
 // - 한 줄은 말풍선 글자 폭(아이템 86px − 좌우 여백 8×2 = 70px)을 넘지 않아요. 첫 줄이 넘치면
 //   첫 섹터만 첫 줄에 두고 나머지를 둘째 줄에, 그래도 넘치면 섹터마다 한 줄씩 놓아요.
 export const BUBBLE_TEXT_MAX = 70;
 
-export function textWidth(s: string): number {
-  // 11px Noto Sans KR 기준 어림값(한글 10.2 · 그 밖 6.3 · 빈칸 2.5 · 가운뎃점 3)
-  let w = 0;
-  for (const ch of s) {
-    if (/[ㄱ-ㆎ가-힣]/.test(ch)) w += 10.2;
-    else if (ch === " ") w += 2.5;
-    else if (ch === "·") w += 3;
-    else w += 6.3;
-  }
-  return w;
+// 말풍선 폭은 피그마가 재는 법을 그대로 따라요(피그마 04의 일곱 말풍선 폭과 모두 같음, 12/6):
+// - 한 줄 폭 = 글자 폭의 합(Noto Sans KR 굵기 500, 1000분의 몇 × 11px) − 0.33px × (글자 수 − 1).
+//   피그마는 자간(−3%)을 글자 사이에만 넣어요.
+// - 글 상자 폭 = 가장 긴 줄을 올림. 말풍선 폭 = max(52, 글 상자 + 좌우 여백 16).
+const BUBBLE_FONT_PX = 11;
+const BUBBLE_TRACKING_PX = -0.33;
+export const BUBBLE_MIN_WIDTH = 52;
+const BUBBLE_PADDING_X = 8;
+
+// 섹터 이름 62개에 나오는 글자의 폭(글꼴 파일에서 읽은 값). 한글 음절은 모두 920이에요.
+// 표에 없는 글자는 한 칸(1000)으로 넉넉히 봐서 줄이 넘치지 않게 해요.
+const GLYPH_UNITS: Record<string, number> = {
+  " ": 225,
+  "·": 574,
+  "2": 570,
+  A: 622,
+  I: 309,
+  T: 611,
+};
+const HANGUL_UNITS = 920;
+const UNKNOWN_UNITS = 1000;
+
+export function glyphUnits(ch: string): number | null {
+  if (/^[가-힣]$/.test(ch)) return HANGUL_UNITS;
+  return GLYPH_UNITS[ch] ?? null;
 }
 
-const fits = (line: string) => textWidth(line) <= BUBBLE_TEXT_MAX;
+export function lineWidth(line: string): number {
+  const chars = [...line];
+  if (chars.length === 0) return 0;
+  let units = 0;
+  for (const ch of chars) units += glyphUnits(ch) ?? UNKNOWN_UNITS;
+  return (units * BUBBLE_FONT_PX) / 1000 + BUBBLE_TRACKING_PX * (chars.length - 1);
+}
+
+// 피그마의 글 상자 폭(소수 계산 오차는 올리지 않게 1e-6을 빼요)
+export function bubbleTextWidth(lines: string[]): number {
+  const max = Math.max(0, ...lines.map(lineWidth));
+  return max > 0 ? Math.ceil(max - 1e-6) : 0;
+}
+
+export function bubbleBoxWidth(lines: string[]): number {
+  return Math.max(
+    BUBBLE_MIN_WIDTH,
+    bubbleTextWidth(lines) + BUBBLE_PADDING_X * 2,
+  );
+}
+
+const fits = (line: string) => bubbleTextWidth([line]) <= BUBBLE_TEXT_MAX;
 
 export function bubbleLines(names: string[]): string[] {
   if (names.length <= 1) return [...names];
