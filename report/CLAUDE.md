@@ -31,11 +31,13 @@
 - 키: 루트 `.env`의 `ANTHROPIC_API_KEY`(또는 `ant auth login`), `SUPABASE_SECRET_KEY`. 실행은 석이.
 - 시험: `report/tests/test_classify.py`(가짜 답).
 
+순서: 설치 → 20건 건수만 보기(DB에 안 씀) → 20건 쓰고 눈으로 확인 → 남은 것 모두. 명령 줄 끝에 `#` 설명을 붙이지 않아요(zsh가 인자로 읽어요).
+
 ```bash
 pip install -r report/requirements.txt
-python3 -m report.classify --limit 20 --dry-run   # Claude는 부르고 DB엔 안 써요(건수만 봐요)
-python3 -m report.classify --limit 20             # 20건 써 보기 → 화면이나 DB에서 몇 건 눈으로 확인
-python3 -m report.classify                        # 남은 것 모두(1,299건)
+python3 -m report.classify --limit 20 --dry-run
+python3 -m report.classify --limit 20
+python3 -m report.classify
 ```
 
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
@@ -87,14 +89,14 @@ Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모�
 - 확인 안 된 것: 지수 일봉(ka20006 추정, 업종코드 001·101 추정), 현재가, 미국 종목. 지수는 코드에서 막아 두었어요(`confirmed=False`). probe로 모양을 본 뒤 풀어요.
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
 
-돌리는 순서(석이):
+돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 국내 전체(오래 걸려요) → 지수 모양 보기
 
 ```bash
 python3 -m report.kiwoom.probe ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261204","upd_stkpc_tp":"1"}' --oldest
-python3 -m report.kiwoom.load_daily --code 005930 --dry-run     # DB에 넣지 않고 건수만
-python3 -m report.kiwoom.load_daily --code 005930               # 한 종목 넣기
-python3 -m report.kiwoom.load_daily                             # 국내 전체(오래 걸려요)
-python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'   # 지수 모양 보기
+python3 -m report.kiwoom.load_daily --code 005930 --dry-run
+python3 -m report.kiwoom.load_daily --code 005930
+python3 -m report.kiwoom.load_daily
+python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'
 ```
 
 ## 지킬 것
