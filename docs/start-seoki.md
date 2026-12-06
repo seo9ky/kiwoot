@@ -49,7 +49,7 @@ git status                       # 이미 파일이 있으면 겹치는 이름(R
 cp -R ~/Downloads/kiwoot/. .     # 숨김 파일(.claude, .github 등)까지 복사
 python3 scripts/check_all.py     # '결과: 모두 통과'가 나와야 해요
 git add -A
-git commit -m "[공통] 저장소 뼈대: 약속, 설정, 작업 지시서 틀, 처음 따라 하기"
+git commit -m "저장소 기본 구조 추가"
 git push origin main
 ```
 
