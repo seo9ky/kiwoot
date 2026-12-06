@@ -54,6 +54,7 @@ export async function operatorLogout(): Promise<OperatorResult> {
 type RpcAnswer = { ok: boolean; code?: string; nest_id?: number };
 
 const CODE_TEXT: Record<string, string> = {
+  bad_decision: "고를 수 없는 처리예요.",
   no_statement: "발언을 찾지 못했어요.",
   already_open: "이미 둥지가 있어요.",
   not_open: "이미 닫힌 둥지예요.",
@@ -168,4 +169,28 @@ export async function reviewChat(
     };
   }
   return { ok: true, message: "판정이 맞다고 표시했어요." };
+}
+
+// 이상 투표: 둥지·종목·방향 묶음마다 정상으로 넣기(cleared) 또는 빼기(excluded)
+export async function reviewHeldVotes(
+  nestId: number,
+  stockId: string,
+  direction: "up" | "down",
+  decision: "cleared" | "excluded",
+): Promise<OperatorResult> {
+  const res = await callAdmin("review_held_votes", {
+    p_nest_id: nestId,
+    p_stock_id: stockId,
+    p_direction: direction,
+    p_decision: decision,
+  });
+  if (!res.ok) return res;
+  const n = (res.data as { count?: number }).count ?? 0;
+  return {
+    ok: true,
+    message:
+      decision === "cleared"
+        ? `${n}표를 정상으로 넣었어요.`
+        : `${n}표를 뺐어요.`,
+  };
 }
