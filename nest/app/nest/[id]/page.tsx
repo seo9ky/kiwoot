@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ChatSheet } from "@/components/ChatSheet";
 import { SignalBoard, type SectorBoard } from "@/components/SignalBoard";
 import { DbNotice, DemoBadge } from "@/components/Notice";
-import { isOpen, remainingText } from "@/lib/clock";
+import { isOpen, koreanTime, remainingText } from "@/lib/clock";
 import {
   getNest,
   MIN_CASES,
@@ -50,7 +50,9 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
   if (!res.data) return <NotFound />;
 
   const nest = res.data;
-  const left = remainingText(nest.closesAt);
+  const open = isOpen(nest.closesAt, nest.closedAt);
+  const left = open ? remainingText(nest.closesAt) : null;
+  const closedAt = nest.closedAt ?? nest.closesAt;
 
   return (
     <div className="flex flex-col gap-6">
@@ -58,7 +60,9 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         <div className="flex items-center gap-2">
           {nest.isDemo && <DemoBadge />}
           <span className="text-xs text-zinc-400">
-            {left ? `닫히기까지 ${left}` : "닫힌 둥지"}
+            {open
+              ? `닫히기까지 ${left ?? "곧"}`
+              : `닫힌 둥지 · ${koreanTime(closedAt)}에 닫혔어요`}
           </span>
         </div>
         <h1 className="text-xl font-bold">{nest.title}</h1>
@@ -78,13 +82,20 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         {nest.isDemo && " 이 둥지의 건수는 시연용 값이에요."}
       </p>
 
+      {!open && (
+        <p className="rounded-2xl bg-zinc-100 px-4 py-3 text-sm text-zinc-600">
+          닫힌 둥지예요. 투표와 채팅은 끝났고, 종목마다 투표 결과와 채팅 기록을
+          읽을 수 있어요.
+        </p>
+      )}
+
       <SignalBoard
         nestId={nest.id}
-        open={isOpen(nest.closesAt, nest.closedAt)}
+        open={open}
         boards={nest.sectors.map((s) => toBoard(s, nest.signals))}
       />
 
-      <ChatSheet nestId={nest.id} open={isOpen(nest.closesAt, nest.closedAt)} />
+      <ChatSheet nestId={nest.id} open={open} />
     </div>
   );
 }
