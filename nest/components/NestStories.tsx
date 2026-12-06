@@ -7,6 +7,7 @@ import { listNests, type NestCard } from "@/lib/nests";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
 import {
   agoLabel,
+  bubbleBoxWidth,
   bubbleLines,
   remainingRatio,
   RING_R,
@@ -159,12 +160,16 @@ function Story({
       aria-label={`${nest.sectorNames.join(", ")} 둥지${open ? ", 열림" : ", 닫힘"}`}
       className="relative isolate flex w-[86px] shrink-0 flex-col items-center"
     >
-      {/* 말풍선: 섹터 이름 */}
+      {/* 말풍선: 섹터 이름. 폭은 피그마와 같은 계산(bubbleBoxWidth)으로 정하고, 띄어쓰기·가운뎃점은
+          피그마와 같은 폭의 글꼴 조각(font-bubble)으로 그려요. */}
       <div className="relative z-[2] mb-[-19px] flex min-h-[51px] shrink-0 flex-col items-start justify-center">
         {lines.length > 0 && (
           <>
-            <div className="relative mb-[-4px] flex min-h-[28px] min-w-[52px] shrink-0 flex-col items-center justify-center overflow-clip rounded-[14px] bg-white px-[8px] py-[6px] shadow-[0px_2px_10px_0px_rgba(0,0,0,0.12)]">
-              <div className="relative shrink-0 whitespace-nowrap text-center text-[11px] font-medium tracking-[-0.33px] text-[#222]">
+            <div
+              className="relative mb-[-4px] flex min-h-[28px] shrink-0 flex-col items-center justify-center overflow-clip rounded-[14px] bg-white px-[8px] py-[6px] shadow-[0px_2px_10px_0px_rgba(0,0,0,0.12)]"
+              style={{ minWidth: bubbleBoxWidth(lines) }}
+            >
+              <div className="relative shrink-0 whitespace-nowrap text-center font-bubble text-[11px] font-medium tracking-[-0.33px] text-[#222]">
                 {lines.map((l) => (
                   <p key={l} className="leading-[15px]">
                     {l}

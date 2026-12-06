@@ -5,13 +5,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   agoLabel,
+  BUBBLE_MIN_WIDTH,
   BUBBLE_TEXT_MAX,
+  bubbleBoxWidth,
   bubbleLines,
+  bubbleTextWidth,
+  glyphUnits,
   remainingRatio,
   ringArc,
   splitStories,
   storyRing,
-  textWidth,
   thumbnailSrc,
 } from "./stories.ts";
 import { addSeen, formatSeen, parseSeen } from "./seen.ts";
@@ -54,6 +57,30 @@ test("말풍선: 피그마 04의 다섯 말풍선과 같아요", () => {
   assert.deepEqual(bubbleLines(["로봇", "자동차"]), ["로봇 ·", "자동차"]);
 });
 
+test("말풍선 폭: 피그마 04의 일곱 말풍선과 같아요(글 상자 · 말풍선)", () => {
+  const figma = [
+    [["반도체 · AI ·", "소프트웨어"], 58, 74],
+    [["2차전지 ·", "수소에너지"], 50, 66],
+    [["반도체"], 30, 52],
+    [["AI"], 10, 52],
+    [["신재생"], 30, 52],
+    [["반도체 ·", "2차전지"], 38, 54],
+    [["로봇 ·", "자동차"], 30, 52],
+  ];
+  for (const [lines, text, box] of figma) {
+    assert.equal(bubbleTextWidth(lines), text, lines.join("/"));
+    assert.equal(bubbleBoxWidth(lines), box, lines.join("/"));
+  }
+  assert.equal(bubbleBoxWidth([]), BUBBLE_MIN_WIDTH);
+});
+
+test("말풍선 폭: 섹터 이름 62개의 모든 글자를 폭 표가 알아요", () => {
+  const csv = readFileSync(new URL("../../report/data/reference/sectors.csv", import.meta.url), "utf8");
+  const names = csv.trim().split("\n").slice(1).map((l) => l.split(",")[2]);
+  const unknown = [...new Set(names.join("") + " ·")].filter((ch) => glyphUnits(ch) === null);
+  assert.deepEqual(unknown, []);
+});
+
 test("말풍선: 첫 줄이 넘치면 첫 섹터만 첫 줄에", () => {
   assert.deepEqual(bubbleLines(["디스플레이", "반도체", "AI"]), ["디스플레이 ·", "반도체 · AI"]);
 });
@@ -68,7 +95,7 @@ test("말풍선: 섹터 62개의 어떤 짝·세 개도 한 줄이 70px을 넘�
       for (const c of [null, ...names]) {
         if (a === b || c === a || c === b) continue;
         const lines = bubbleLines(c ? [a, b, c] : [a, b]);
-        for (const l of lines) assert.ok(textWidth(l) <= BUBBLE_TEXT_MAX, l);
+        for (const l of lines) assert.ok(bubbleTextWidth([l]) <= BUBBLE_TEXT_MAX, l);
         assert.ok(lines.length <= 3);
         n++;
       }

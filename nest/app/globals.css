@@ -8,6 +8,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* 04 말풍선: 띄어쓰기·가운뎃점만 피그마와 같은 폭의 조각으로(app/layout.tsx), 나머지는 본문과 같아요 */
+  --font-bubble:
+    var(--font-bubble-sep), var(--font-noto-kr), -apple-system,
+    BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
 body {
