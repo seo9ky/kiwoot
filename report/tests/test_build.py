@@ -2,7 +2,7 @@
 import datetime as dt
 import unittest
 
-from report.build import Calendar, coverage, nest_rows, react, Prices
+from report.build import Calendar, candidates, coverage, nest_rows, react, Prices
 from report.reaction import Reaction
 from report.similar import Match, Stmt
 
@@ -71,6 +71,23 @@ class CoverageTest(unittest.TestCase):
         self.assertIn("0단계(모두 같음)에서 찾음 1", lines[1])
         self.assertIn("근거 부족(3단계까지 5건 미만) 1", lines[5])
         self.assertIn("근거 있는 섹터가 하나라도 있는 발언 1 / 1", lines[6])
+
+
+class CandidatesTest(unittest.TestCase):
+    def test_order_and_counts(self):
+        cal = Calendar.build([], dt.date(2026, 4, 30))
+        hist = [stmt(i, day=2 + i) for i in range(5)]  # 3/2~3/6 근거 5개(N01·support)
+        good = Stmt(90, "kr_gov", "trade", "plan", dt.datetime(2026, 3, 20, 1, tzinfo=dt.timezone.utc), "replay", {"N01": "support", "N02": "burden"})
+        weak = Stmt(91, "kr_gov", "trade", "plan", dt.datetime(2026, 3, 25, 1, tzinfo=dt.timezone.utc), "replay", {"N02": "burden"})
+        stocks = {"N01": [{"id": "K1"}, {"id": "K2"}], "N02": [{"id": "K9"}]}
+
+        def reaction_of(stock, day, sector):
+            return Reaction(day, "none" if stock["id"] == "K1" else "insufficient")
+
+        rows = candidates(hist + [good, weak], cal, stocks, reaction_of)
+        self.assertEqual([r["statement_id"] for r in rows], [90, 91])
+        self.assertEqual((rows[0]["sectors_found"], rows[0]["sectors"], rows[0]["levels"], rows[0]["stocks_enough"]), (1, 2, [0], 1))
+        self.assertEqual((rows[1]["sectors_found"], rows[1]["stocks_enough"]), (0, 0))
 
 
 if __name__ == "__main__":
