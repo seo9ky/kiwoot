@@ -26,6 +26,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 14. `migrations/20261206190000_statements_collected_at.sql` — X 실시간 수집: `statements.collected_at`(가져온 시각) 칸과 계정별 최신 글 찾기 색인. 지우는 SQL 없어요
 15. `migrations/20261206200000_report_service_grants.sql` — 둥지 리포트 적재 권한: 비밀 키(`service_role`)에 기준 데이터 읽기, 발언·주가·반응·둥지 신호 테이블 읽기·넣기·고치기. 지우기 권한은 주지 않아요. 지우는 SQL 없어요
 16. `migrations/20261206210000_report_level3_and_deletes.sql` — 비슷한 발언 찾기 3단계(`match_level` 3 = 섹터·방향만 같음)와, 리포트가 다시 계산할 때 `statement_sectors`·`nest_similar`의 지난 줄을 지울 권한(service_role). **제약 조건을 바꿔 끼우려고 `drop constraint`가 있어요(데이터는 안 지움)**
+17. `migrations/20261206220000_stocks_market_cap_grant.sql` — 키움 시가총액 받기(service_role)가 `stocks`의 `market_cap`·`market_cap_date` 두 칸만 고칠 수 있게 해요. 지우는 SQL 없음
 
 그때그때 쓰는 파일:
 
