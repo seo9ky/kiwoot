@@ -4,9 +4,9 @@
 값은 찍지 않고 칸 이름, 목록 길이, 연속조회 여부만 찍어요.
 
 예
-    python3 report/kiwoom/probe.py ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261130","upd_stkpc_tp":"1"}'
-    python3 report/kiwoom/probe.py ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261130"}'
-    python3 report/kiwoom/probe.py ka10080 /api/dostk/chart '{"stk_cd":"005930","tic_scope":"1","upd_stkpc_tp":"1"}' --oldest
+    uv run python report/kiwoom/probe.py ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261130","upd_stkpc_tp":"1"}'
+    uv run python report/kiwoom/probe.py ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261130"}'
+    uv run python report/kiwoom/probe.py ka10080 /api/dostk/chart '{"stk_cd":"005930","tic_scope":"1","upd_stkpc_tp":"1"}' --oldest
 --oldest: 날짜·시각 칸의 가장 이른 값과 늦은 값만 더 찍어요(분봉이 언제까지 조회되나 볼 때. 연속조회를 끝까지 따라가요).
 """
 from __future__ import annotations

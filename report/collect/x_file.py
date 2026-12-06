@@ -4,9 +4,9 @@
 실시간 수집기(x_live.py)와 같은 모양으로 넣어서, 나중에 실시간으로 들어온 발언과 섞여도 같게 다뤄요.
 
 쓰는 법 (저장소 맨 위에서)
-    python3 report/collect/x_file.py --dry-run              건수만 보기(키 필요 없음, 원문은 찍지 않음)
-    python3 report/collect/x_file.py                        넣기(석이. 맨 위 .env의 Supabase 값 필요)
-    python3 report/collect/x_file.py 파일1.xlsx 파일2.xlsx   파일을 직접 고르기
+    uv run python report/collect/x_file.py --dry-run              건수만 보기(키 필요 없음, 원문은 찍지 않음)
+    uv run python report/collect/x_file.py                        넣기(석이. 맨 위 .env의 Supabase 값 필요)
+    uv run python report/collect/x_file.py 파일1.xlsx 파일2.xlsx   파일을 직접 고르기
 
 기본 파일: report/data/raw/x/*.xlsx (저장소에 올리지 않는 자리)
 
@@ -42,7 +42,7 @@ STATUS = re.compile(r"/status/(\d+)")
 
 
 def read_rows(path: Path) -> List[Dict[str, object]]:
-    import openpyxl  # 설치: pip install openpyxl (report/requirements.txt)
+    import openpyxl  # 설치: 저장소 맨 위에서 uv sync (pyproject.toml)
 
     book = openpyxl.load_workbook(path, read_only=True, data_only=True)
     sheet = book.worksheets[0]

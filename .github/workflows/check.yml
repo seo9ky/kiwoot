@@ -41,11 +41,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      # uv: pyproject.toml과 uv.lock으로 설치해요. --locked는 두 파일이 어긋나면 실패해요(패키지를 더하고 uv lock을 잊었을 때).
+      - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
       - name: 시험 (지어낸 가격)
-        run: python3 -m unittest discover -s report/tests -t .
+        run: uv run --locked python -m unittest discover -s report/tests -t .
 
   nest:
     name: 웹 (앱이 생긴 뒤부터)

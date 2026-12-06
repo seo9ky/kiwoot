@@ -2,9 +2,9 @@
 """키움 일봉을 받아 prices_daily·index_daily에 쌓아요(석이 컴퓨터. 키·IP 등록 필요).
 
 '과거는 미리 쌓고, 그 뒤로는 빈 날짜만' (12/6 석이가 고른 방식)
-    처음 한 번:   python3 report/kiwoom/load_daily.py                     국내 전 종목, 기본 2025-06-01부터
-    섹터만:       python3 report/kiwoom/load_daily.py --sector N01,N05    (발언이 뜬 섹터만 바로 받을 때)
-    종목만:       python3 report/kiwoom/load_daily.py --code 005930
+    처음 한 번:   uv run python report/kiwoom/load_daily.py                     국내 전 종목, 기본 2025-06-01부터
+    섹터만:       uv run python report/kiwoom/load_daily.py --sector N01,N05    (발언이 뜬 섹터만 바로 받을 때)
+    종목만:       uv run python report/kiwoom/load_daily.py --code 005930
     받기만:       ... --dry-run                                           (DB에 넣지 않고 건수만)
     지수도:       ... --index                                             (지수 요청 형식을 확인한 뒤)
 

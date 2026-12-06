@@ -70,7 +70,7 @@ git push origin main
   - 손으로 할 때 `create-next-app`이 폴더가 비어 있지 않다고 하면 `nest/CLAUDE.md`를 잠깐 옮겼다가 되돌려요.
 - Vercel에서 저장소를 가져오고 **Root Directory를 `nest`**으로 해요.
 - 함수 지역을 **서울(icn1)**로 바꿔요. 기본은 미국(iad1)이고 Hobby는 한 곳만 돼요.
-- 환경 변수는 `docs/env-names.md`의 이름대로 Vercel 프로젝트 설정에 넣어요. 같은 값을 내 컴퓨터의 `nest/.env.local`에도 넣어요.
+- 환경 변수는 저장소 맨 위 `.env.example`의 이름대로(`[웹]` 표시가 붙은 것) Vercel 프로젝트 설정에 넣어요. 같은 값을 내 컴퓨터의 `nest/.env.local`에도 넣어요.
 
 ### ④ Supabase (20분)
 
@@ -86,7 +86,7 @@ git push origin main
 
 - Claude 앱 설정의 결제 화면에서 **API credits → Link organization**으로 Console 조직을 한 번 연결해요. 해당 요금제를 쓴 지 7일이 지나야 크레딧이 들어와요.
 - 크레딧은 Claude API(Messages, Batches)에 쓰여요. 대화형 Claude Code에는 쓰이지 않아요. 다음 달로 넘어가지 않고, 다 쓰면 충전하지 않는 한 API가 멈춰요.
-- Console에서 키를 만들고 작업 공간에 지출 한도를 걸어요. 키는 내 컴퓨터의 `report/.env`에만 넣어요.
+- Console에서 키를 만들고 작업 공간에 지출 한도를 걸어요. 키는 내 컴퓨터의 저장소 맨 위 `.env`에만 넣어요.
 - 번역·요약·분류는 Batch로 돌리면 절반 값이에요.
 
 ### ⑥ 둥지 지킴이 모델: 학습과 돌리는 곳 (12/6 04:42에 바뀜)
