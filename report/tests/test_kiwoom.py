@@ -80,6 +80,26 @@ class KiwoomTest(unittest.TestCase):
         rows = fetch_daily(client(fake), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
         self.assertEqual(len(rows), 5)
 
+    def test_retry_on_timeout(self):
+        fake = FakeKiwoom(n=5, page=10)
+        failures = [2]
+
+        def flaky(url, headers, data):
+            if not url.endswith("/oauth2/token") and failures[0]:
+                failures[0] -= 1
+                raise TimeoutError("The read operation timed out")
+            return fake(url, headers, data)
+
+        rows = fetch_daily(client(flaky), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
+        self.assertEqual(len(rows), 5)
+
+    def test_timeout_keeps_failing(self):
+        def dead(url, headers, data):
+            raise TimeoutError("The read operation timed out")
+
+        with self.assertRaises(KiwoomError):
+            client(dead).token()
+
     def test_unconfirmed_spec_refused(self):
         unconfirmed = dataclasses.replace(INDEX_SPEC, confirmed=False)
         with self.assertRaises(KiwoomError):
