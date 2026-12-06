@@ -18,7 +18,14 @@ export const BAR_GAP = 2;
 
 export type BarPart = { kind: "down" | "none" | "up"; width: number };
 
-export function signalBar(down: number, none: number, up: number): BarPart[] {
+// 08 둥지 목록 카드의 작은 막대는 폭 36px · 틈 1px로 같은 계산을 써요.
+export function signalBar(
+  down: number,
+  none: number,
+  up: number,
+  width: number = BAR_WIDTH,
+  gap: number = BAR_GAP,
+): BarPart[] {
   const parts = (
     [
       ["down", down],
@@ -28,7 +35,7 @@ export function signalBar(down: number, none: number, up: number): BarPart[] {
   ).filter(([, n]) => n > 0);
   const total = parts.reduce((s, [, n]) => s + n, 0);
   if (total === 0) return [];
-  const room = BAR_WIDTH - BAR_GAP * (parts.length - 1);
+  const room = width - gap * (parts.length - 1);
   const out: BarPart[] = [];
   let used = 0;
   parts.forEach(([kind, n], i) => {

@@ -227,3 +227,102 @@ function safeUrl(url: string | null): string | null {
     return null;
   }
 }
+
+// 08 둥지 목록 카드: 04 스토리 줄의 둥지 + 시가총액 상위 3종목의 과거 신호 + 닫힌 둥지의 투표 수
+export type BoardStock = {
+  name: string;
+  cases: number;
+  up: number;
+  down: number;
+  none: number;
+};
+
+export type NestBoardItem = NestCard & {
+  topStocks: BoardStock[];
+  // 닫힌 둥지에서 종목마다 받은 표를 더한 수. 열린 둥지는 남의 표를 보여 주지 않아 null.
+  votes: number | null;
+};
+
+export const BOARD_STOCKS = 3;
+
+export async function listNestBoard(
+  isClosed: (n: NestCard) => boolean,
+): Promise<Result<NestBoardItem[]>> {
+  const base = await listNests();
+  if (!base.ok) return base;
+  const db = getSupabase();
+  if (!db) return { ok: false, reason: "no-config" };
+  const ids = base.data.map((n) => n.id);
+  if (ids.length === 0) return { ok: true, data: [] };
+
+  const [signalRes, ...tallies] = await Promise.all([
+    db
+      .from("nest_signals")
+      .select(
+        "nest_id, stock_id, cases, up_count, down_count, none_count, stocks(name, market_cap)",
+      )
+      .in("nest_id", ids)
+      .returns<
+        {
+          nest_id: number;
+          stock_id: string;
+          cases: number;
+          up_count: number;
+          down_count: number;
+          none_count: number;
+          stocks: { name: string; market_cap: number | null } | null;
+        }[]
+      >(),
+    ...base.data.map((n) =>
+      isClosed(n)
+        ? db.rpc("vote_tally", { p_nest_id: n.id })
+        : Promise.resolve(null),
+    ),
+  ]);
+  if (signalRes.error) return { ok: false, reason: "error" };
+
+  // 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목
+  const byNest = new Map<number, typeof signalRes.data>();
+  for (const r of signalRes.data ?? []) {
+    const list = byNest.get(r.nest_id) ?? [];
+    list.push(r);
+    byNest.set(r.nest_id, list);
+  }
+  const cap = (r: { stocks: { market_cap: number | null } | null }) =>
+    r.stocks?.market_cap ?? null;
+
+  return {
+    ok: true,
+    data: base.data.map((n, i) => {
+      const rows = [...(byNest.get(n.id) ?? [])].sort((a, b) => {
+        const ca = cap(a);
+        const cb = cap(b);
+        if (ca !== cb) {
+          if (ca === null) return 1;
+          if (cb === null) return -1;
+          return cb - ca;
+        }
+        return a.stock_id.localeCompare(b.stock_id);
+      });
+      const tally = tallies[i];
+      const votes =
+        tally && !tally.error
+          ? ((tally.data ?? []) as { up: number; down: number }[]).reduce(
+              (s, t) => s + Number(t.up) + Number(t.down),
+              0,
+            )
+          : null;
+      return {
+        ...n,
+        topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
+          name: r.stocks?.name ?? r.stock_id,
+          cases: r.cases,
+          up: r.up_count,
+          down: r.down_count,
+          none: r.none_count,
+        })),
+        votes,
+      };
+    }),
+  };
+}

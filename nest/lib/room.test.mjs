@@ -88,3 +88,14 @@ test("과거 신호 점은 5개까지 그리고 넘치면 표시해요", () => {
   assert.deepEqual(signalDots(3), { dots: 3, more: false });
   assert.deepEqual(signalDots(9), { dots: 5, more: true });
 });
+
+test("08 카드의 작은 막대(36px · 틈 1px)도 칸과 틈을 더하면 36px이에요", () => {
+  for (let d = 0; d <= 8; d++)
+    for (let n = 0; n <= 8; n++)
+      for (let u = 0; u <= 8; u++) {
+        const parts = signalBar(d, n, u, 36, 1);
+        if (parts.length === 0) continue;
+        const sum = parts.reduce((s, p) => s + p.width, 0) + (parts.length - 1);
+        assert.equal(sum, 36);
+      }
+});
