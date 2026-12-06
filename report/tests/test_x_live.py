@@ -9,7 +9,7 @@ import unittest
 from urllib.parse import parse_qs, urlparse
 
 from report.collect import x_live
-from report.collect.x_live import Account, Response, Store, XClient, collect_once, is_own_words, to_statement
+from report.collect.x_live import Account, Response, Store, XClient, collect_once, is_own_words, role_for, to_statement
 
 ACC = (Account("test_kr", "kr_gov"), Account("test_us", "us_gov"))
 NOW = dt.datetime(2026, 12, 6, 3, 0, 0, tzinfo=dt.timezone.utc)
@@ -81,6 +81,10 @@ class XLiveTest(unittest.TestCase):
         self.assertFalse(is_own_words(post(1, kinds=["retweeted"])))
         self.assertFalse(is_own_words(post(1, kinds=["replied_to"])))
 
+    def test_statement_row_restores_html_marks(self):
+        row = to_statement(post(8, note="&lt;자리표시&gt; &amp;"), ACC[0], "t")
+        self.assertEqual(row["original_text"], "<자리표시> &")
+
     def test_statement_row_keeps_original(self):
         row = to_statement(post(7, note="자리표시 긴 글 전문"), ACC[0], "2026-12-06T03:00:00Z")
         self.assertEqual(row["original_text"], "자리표시 긴 글 전문")
@@ -109,6 +113,34 @@ class XLiveTest(unittest.TestCase):
         n = collect_once(x, store, ids, since_hours=24, clock=lambda: NOW, log=logs.append, accounts=ACC)
         self.assertEqual(n, 1)
         self.assertIn("since_id=1003", fx.calls[0])
+
+    def test_url_only_posts_skipped(self):
+        link = post(7, 3)
+        link["text"] = "https://t.co/abc "
+        x_posts = {"u1": [post(6, 4), link], "u2": []}
+        db = FakeDB()
+        n = collect_once(XClient("TOKEN", FakeX(x_posts)), Store("https://db.supabase.co", "KEY", db),
+                         {"test_kr": "u1", "test_us": "u2"}, since_hours=24, clock=lambda: NOW,
+                         log=lambda _: None, accounts=ACC)
+        self.assertEqual((n, [r["source_ref"] for r in db.rows]), (1, ["1006"]))
+
+    def test_role_split_same_as_file(self):
+        # 한국시간 10/1 0시 = UTC 9/30 15시가 경계
+        self.assertEqual(role_for("2026-09-30T14:59:59.000Z"), "base")
+        self.assertEqual(role_for("2026-09-30T15:00:00.000Z"), "replay")
+        self.assertEqual(role_for("2026-12-06T00:00:00Z"), "replay")
+
+    def test_backfill_ignores_latest_and_skips_duplicates(self):
+        x_posts = {"u1": [post(1, 60 * 72), post(2, 60 * 48), post(3, 5)], "u2": []}
+        fx, db = FakeX(x_posts), FakeDB(latest={"@test_kr": "1003"})
+        db.rows.append({"source_ref": "1003"})
+        store = Store("https://db.supabase.co", "KEY", db)
+        n = collect_once(XClient("TOKEN", fx), store, {"test_kr": "u1", "test_us": "u2"}, since_hours=24,
+                         clock=lambda: NOW, log=lambda _: None, accounts=ACC,
+                         backfill_from=NOW - dt.timedelta(days=4))
+        self.assertNotIn("since_id", fx.calls[0])
+        self.assertEqual(n, 2)  # 1001, 1002 새로. 1003은 이미 있어서 건너뜀
+        self.assertEqual([r["source_ref"] for r in db.rows], ["1003", "1001", "1002"])
 
     def test_pagination_and_order(self):
         fx = FakeX({"u1": [post(i, 10 - i) for i in range(5)]}, page=2)

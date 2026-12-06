@@ -42,6 +42,10 @@ class XFileTest(unittest.TestCase):
         self.assertEqual(to_row(raw(full_text="https://t.co/abc  "), ACC), (None, "글자 없음"))
         self.assertEqual(to_row(raw(username="someone"), ACC), (None, "모르는 계정"))
 
+    def test_html_marks_restored(self):
+        row, _ = to_row(raw(full_text="&lt;자리표시&gt; A &amp; B"), ACC)
+        self.assertEqual(row["original_text"], "<자리표시> A & B")
+
     def test_has_words(self):
         self.assertFalse(has_words("https://t.co/x https://t.co/y"))
         self.assertTrue(has_words("자리표시 https://t.co/x"))

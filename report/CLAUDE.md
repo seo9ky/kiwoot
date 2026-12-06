@@ -16,9 +16,36 @@
 - 계정마다 DB의 가장 새 게시물 번호 다음 것만 물어요. 처음엔 최근 24시간 것만. 리트윗·답글은 빼고 인용 글은 넣어요. 긴 글은 전문(note_tweet).
 - 원문은 고치지 않아요. 번역·요약·섹터는 다음 단계가 채워요. 시장과 상관없는 글은 섹터 분류에서 0개가 나와 둥지가 열리지 않아요.
 - 돌리기(석이): `--check`(계정 확인) → `--once --dry-run`(건수만) → `--once` → `--every 120`(계속). 값은 저장소 맨 위 `.env`의 `X_BEARER_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- 넣는 글의 `role`은 엑셀 파일과 같은 규칙이에요: 9월 30일(한국시간)까지 `base`, 10월 1일부터 `replay`. 규칙은 `x_live.py`의 `BASE_UNTIL_KST` 한 곳에 있어요.
+- 빈 기간 채우기: `--once --from 2026-11-01`처럼 날짜를 주면 DB의 마지막 글과 상관없이 그날(한국시간 0시)부터 다시 받아요. 이미 있는 글은 건너뛰어요. X는 계정마다 최근 3,200개까지만 줘요.
 - 화면과 기록에는 건수, 게시물 번호, 지연 초만 찍어요. 원문은 찍지 않아요.
 - 시험: `report/tests/test_x_live.py`(가짜 응답, 지어낸 시험 계정, 자리표시 글).
 - 팀원이 X API로 모아 둔 파일(12/6): `report/data/raw/x/`(저장소에 올리지 않음)에 1~11월 게시물. `report/collect/x_file.py`가 실시간 수집기와 같은 모양으로 `statements`에 넣어요. **게시 시각으로 나눠요: 9월 30일(한국시간)까지 `role='base'`(근거), 10월부터 `role='replay'`(백테스트 점검·시연).** 먼저 `--dry-run`으로 건수만 봐요.
+
+## 발언 분류 (`report/classify.py`, 12/6)
+
+- 주제(`topic`)가 빈 발언만 Claude API(`claude-opus-5-5`)로 보내요. 한 번 분류한 발언은 다시 보내지 않아요.
+- 받는 것: 한국어 번역(미국 발언만. 한국 발언은 원문을 그대로 써요), 제목, 한 줄 요약, 주제, 단계, 섹터 0~3개와 섹터마다 방향.
+- 답은 정해 둔 JSON 모양으로만 받고, 코드가 한 번 더 검사해요(섹터가 62개 안에 있나, 3개 이하인가, 겹치지 않나, 값 목록 안인가). 틀리면 DB에 쓰지 않고 다음에 다시 해요.
+- 섹터가 0개면 그 발언으로는 둥지를 열지 않아요. 인사·일정·선거 이야기처럼 산업에 닿는 정책이 없는 글이 그래요.
+- DB에는 `statement_sectors`를 먼저 쓰고 `statements.topic`을 나중에 써요. 중간에 끊겨도 다시 돌리면 이어서 해요.
+- 계정이 빈 발언('시연용')은 분류하지 않아요.
+- 제목·한 줄 요약에 화면에 쓰지 않는 말(`scripts/check_wording.py`의 목록, 예: '대통령')이 있으면 그 답을 버리고 다음에 다시 해요. X의 HTML 기호(`&lt;` 등)는 되돌려서 보내요.
+- 같은 계정이 사흘 안에 거의 같은 글(90% 이상 같음, 주소 빼고)을 올리면 번역·요약은 글마다 받고, 주제·단계·섹터·방향은 먼저 올린 글에 맞춰요. 고쳐 다시 올린 글이 다른 칸으로 세어지지 않게 하려는 것이에요.
+- 세금: 깎거나 감면·보조금이면 `subsidy_tax`, 늘리거나 감면·유예를 끝내면 `reg_tighten`으로 고르게 했어요(값 목록은 그대로, 고르는 기준만 적음. 12/6 20건·50건 시험에서 갈려서).
+- 정한 발언만 다시 분류: `python3 -m report.classify --redo 7,12`. 예전 섹터가 새 답에 없으면 알려 줘요(지우기 권한이 없어 그 줄은 남아요).
+- 화면에는 건수만 찍어요(주제·단계 분포, 섹터 0개 건수, 섹터·주제·방향 칸 중 5건 이상인 칸 수). 원문과 요약은 찍지 않아요.
+- 키: 루트 `.env`의 `ANTHROPIC_API_KEY`(또는 `ant auth login`), `SUPABASE_SECRET_KEY`. 실행은 석이.
+- 시험: `report/tests/test_classify.py`(가짜 답).
+
+순서: 설치 → 20건 건수만 보기(DB에 안 씀) → 20건 쓰고 눈으로 확인 → 남은 것 모두. 명령 줄 끝에 `#` 설명을 붙이지 않아요(zsh가 인자로 읽어요).
+
+```bash
+pip install -r report/requirements.txt
+python3 -m report.classify --limit 20 --dry-run
+python3 -m report.classify --limit 20
+python3 -m report.classify
+```
 
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
 
@@ -69,14 +96,14 @@ Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모�
 - 확인 안 된 것: 지수 일봉(ka20006 추정, 업종코드 001·101 추정), 현재가, 미국 종목. 지수는 코드에서 막아 두었어요(`confirmed=False`). probe로 모양을 본 뒤 풀어요.
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
 
-돌리는 순서(석이):
+돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 국내 전체(오래 걸려요) → 지수 모양 보기
 
 ```bash
 python3 -m report.kiwoom.probe ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261204","upd_stkpc_tp":"1"}' --oldest
-python3 -m report.kiwoom.load_daily --code 005930 --dry-run     # DB에 넣지 않고 건수만
-python3 -m report.kiwoom.load_daily --code 005930               # 한 종목 넣기
-python3 -m report.kiwoom.load_daily                             # 국내 전체(오래 걸려요)
-python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'   # 지수 모양 보기
+python3 -m report.kiwoom.load_daily --code 005930 --dry-run
+python3 -m report.kiwoom.load_daily --code 005930
+python3 -m report.kiwoom.load_daily
+python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'
 ```
 
 ## 지킬 것
