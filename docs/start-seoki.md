@@ -70,13 +70,16 @@ git push origin main
   - 손으로 할 때 `create-next-app`이 폴더가 비어 있지 않다고 하면 `nest/CLAUDE.md`를 잠깐 옮겼다가 되돌려요.
 - Vercel에서 저장소를 가져오고 **Root Directory를 `nest`**으로 해요.
 - 함수 지역을 **서울(icn1)**로 바꿔요. 기본은 미국(iad1)이고 Hobby는 한 곳만 돼요.
-- 환경 변수는 `.env.example`의 이름대로 Vercel 프로젝트 설정에 넣어요. 같은 값을 내 컴퓨터의 `nest/.env.local`에도 넣어요.
+- 환경 변수는 `docs/env-names.md`의 이름대로 Vercel 프로젝트 설정에 넣어요. 같은 값을 내 컴퓨터의 `nest/.env.local`에도 넣어요.
 
 ### ④ Supabase (20분)
 
 - 키는 프로젝트 설정의 API Keys에 있어요. 공개용 키와 비밀 키를 구분해 넣어요.
 - **팀원을 Supabase에 초대하지 않는 쪽을 권해요.** 초대하면 쓰기 권한까지 갈 수 있어요(무료 요금제에 읽기 전용 역할이 있는지는 확인이 필요해요).
-- 내 컴퓨터의 Claude Code에서 저장소를 열면 `.mcp.json`의 `supabase` 서버를 쓸지 물어요. 승인하고 `/mcp`에서 로그인하면 **읽기 전용**으로 붙어요.
+- Supabase MCP는 각자 내 컴퓨터에 붙여요(12/6부터 저장소에 `.mcp.json`을 두지 않아요). 아래 명령 뒤 `/mcp`에서 로그인하면 **읽기 전용**으로 붙어요.
+  ```
+  claude mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=nrcpneanjwpgpgodbunt&read_only=true"
+  ```
 - 구조는 `supabase/migrations/`의 SQL 파일로만 바꾸고, 적용은 석이가 해요.
 
 ### ⑤ Claude API (10분)
@@ -137,17 +140,17 @@ git push origin main
 
 - `CLAUDE.md`(루트와 폴더별): Claude가 세션마다 읽는 약속이에요. **권고**라서 어길 수 있어요.
 - `.claude/settings.json`: **강제**돼요.
-  - 막는 것(deny): `.env` 읽기·쓰기(`.env.example`은 됨), `secrets/` 읽기, 강제 push, `main`으로 push
+  - 막는 것(deny): `.env` 읽기·쓰기, `secrets/` 읽기, 강제 push, `main`으로 push
   - 물어보는 것(ask): `rm -rf`, `supabase db …`, `vercel …`, 평가 문장 고정
   - 묻지 않는 것(allow): 검사 스크립트, `git add`·`commit`·`switch`
   - **석이도 Claude로는 `main`에 올릴 수 없어요.** 터미널에서 직접 `git push` 하거나 PR을 합쳐요. 답답하면 deny의 `origin main` 네 줄을 빼요.
 - 한계(공식 문서에 적힌 것):
   - Bash 규칙은 Claude가 보통 쓰는 모양만 막아요. 같은 일을 다른 모양으로 쓰면 지나가요. 보안 장치가 아니에요.
   - `.env` 읽기 금지는 Claude의 파일 도구와 `cat` 같은 명령에 걸려요. 스크립트가 파일을 직접 여는 것까지는 못 막아요.
-  - 클라우드 세션은 저장소를 하나만 붙였을 때 이 설정과 `.mcp.json`, 스킬을 읽어요. '프로젝트' 기능의 스레드는 덜 읽어요.
+  - 클라우드 세션은 저장소를 하나만 붙였을 때 이 설정과 스킬을 읽어요. '프로젝트' 기능의 스레드는 덜 읽어요.
   - 클라우드 세션의 push는 가지 이름을 가리지 않아요. `main`을 막는 것은 위의 deny 규칙과 약속뿐이에요.
 - 그래서 진짜 안전장치는 두 가지예요: **키를 저장소와 팀원 환경에 두지 않는 것**, **PR을 보고 합치는 것**.
-- `.mcp.json`: Supabase를 읽기 전용으로 붙여요. 클라우드 세션에서 쓰려면 환경의 허용 도메인에 `mcp.supabase.com`을 더해야 할 수 있어요(확인하지 못함).
+- Supabase MCP: 저장소에 두지 않고 각자 `claude mcp add`로 읽기 전용으로 붙여요(④ 참고). 클라우드 세션에서 쓰려면 환경의 허용 도메인에 `mcp.supabase.com`을 더해야 할 수 있어요(확인하지 못함).
 - 스킬 네 개: `/start-task`, `/finish-task`, `/check`, `/new-task`(석이용).
 
 ## 7. 병목이 되면 (선택)
@@ -167,7 +170,7 @@ git push origin main
 
 - Vercel Hobby와 조직 저장소: Vercel 커뮤니티의 안내와 답변(2025-07 ~ 2026)
 - GitHub 무료 비공개 저장소의 가지 보호: GitHub 문서(요금제), 커뮤니티 답변
-- Claude Code 클라우드 세션, 권한 규칙, 스킬, `.mcp.json`: code.claude.com 문서
+- Claude Code 클라우드 세션, 권한 규칙, 스킬, MCP 붙이기: code.claude.com 문서
 - Supabase 프로젝트 상태: 연결된 도구로 직접 조회
 - Vercel 함수의 한도(묶음 크기, 메모리): Vercel 문서
 - Hugging Face Spaces의 요금 조건: Hugging Face 문서와 포럼
