@@ -29,6 +29,7 @@ argument-hint: "[덧붙일 말]"
 
 - `git branch --show-current`가 `main`이면 올리지 않아요. 새 가지로 옮긴 뒤에 올려요.
 - `git push -u origin <지금 가지>`
+- push는 검사를 통과하고 PR을 올릴 준비가 됐을 때 한 번 해요. PR에 고칠 것이 오면 모아서 한 번에 올려요(Vercel 배포는 하루 100번까지).
 - 강제 push는 하지 않아요. 거절되면 멈추고 사용자에게 알려요.
 
 ## 5. PR
