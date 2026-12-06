@@ -19,6 +19,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 7. `migrations/20261206120000_chat.sql` — 실시간 채팅과 관리·감독: `chat_messages`·`penalties`·`sanctions`·`nest_freezes`, 보내기 함수 `post_chat()`, 지난 글 읽기 `recent_chat()`, 채널 `nest:<id>` 받기 정책
 8. `migrations/20261206130000_votes.sql` — 종목 시트 투표: `cast_vote()`(종목마다 1표), `vote_tally()`(열린 둥지는 내가 투표한 종목만, 닫힌 둥지는 모두)
 9. `migrations/20261206140000_operator.sql` — 운영자 화면: 둥지 열기·닫기·다시 열기, 검토 목록과 검토하기(되돌리면 그 글의 벌점 한 줄을 지움)
+10. `migrations/20261206150000_auto_freeze.sql` — 채팅창 자동 얼리기: Supabase Cron(pg_cron)을 켜고 10초마다 `check_auto_freeze()`. 조건 4개 중 2개 이상이면 얼리고 채널로 알림
 
 그때그때 쓰는 파일:
 
