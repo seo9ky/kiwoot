@@ -116,5 +116,5 @@ python3 scripts/check_all.py
 - 피그마 프로토타입: https://www.figma.com/design/qsnhg2CUrJ6sUKCxF7qARE/app?node-id=177-38338
 - Supabase 프로젝트: https://supabase.com/dashboard/project/nrcpneanjwpgpgodbunt
 - Vercel: https://vercel.com/seo9ky
-- 처음 온 사람: `README.md` → `docs/start-*.md`
+- 처음 온 사람: `README.md`(서비스 소개·설치) → `docs/start.md`(팀원 처음 따라 하기) → `docs/start-*.md`
 - 정해진 것과 안 정해진 것: `docs/decisions.md`
