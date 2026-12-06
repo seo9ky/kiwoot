@@ -2,7 +2,7 @@
 
 [![check](https://github.com/seo9ky/kiwoot/actions/workflows/check.yml/badge.svg)](https://github.com/seo9ky/kiwoot/actions/workflows/check.yml)
 
-**정부 발언이 나오면, 그 발언의 둥지가 열려요.**
+**정부 발언이 나오면, 둥지가 열려요.**
 
 키웃키웃은 키움증권 영웅문S# 앱의 커뮤니티 탭에 들어가는 서비스예요. 정부 발언 하나에 둥지 하나가 영업일 기준 24시간 동안 열리고, 같은 발언이 궁금한 사람들이 그 안에 모여요. 관련 종목이 예전에 비슷한 발언 뒤 어떻게 움직였는지 확인하고, 오를지 내릴지 투표하고, 실시간으로 이야기해요.
 
