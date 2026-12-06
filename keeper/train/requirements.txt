@@ -10,3 +10,5 @@ onnx>=1.16
 onnxscript
 onnxruntime>=1.19
 numpy>=1.26
+# 비교표의 Claude API 기준선 줄(evaluate.py --claude)에만 써요
+anthropic
