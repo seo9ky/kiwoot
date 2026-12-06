@@ -32,6 +32,7 @@ const MATCH_LABEL: Record<string, string> = {
   "0": "같은 유형의 과거 발언",
   "1": "단계를 넓혀 찾음",
   "2": "단계·인물을 넓혀 찾음",
+  "3": "주제를 넓혀 찾음 (섹터·방향만 같음)",
 };
 
 function matchLabel(level: number | null): string {
