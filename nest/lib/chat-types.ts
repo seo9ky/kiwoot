@@ -49,6 +49,7 @@ export const CHANNEL_EVENTS = {
   message: "message",
   hide: "hide",
   freeze: "freeze",
+  restore: "restore", // 운영자가 되돌린 글
 } as const;
 
 export const CHAT_MAX_CHARS = 500;
