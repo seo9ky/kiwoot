@@ -1,0 +1,162 @@
+"""둥지 리포트 · 키움 REST API 부르기 (석이 컴퓨터에서만. 키와 IP 등록이 필요해요)
+
+Claude는 이 코드를 쓰기만 하고 실행하지 않아요(루트 CLAUDE.md 3절 2번).
+
+확인한 곳 (12/6)
+    - 공식 안내(openapi.kiwoom.com/guide/apiguide): 주소 https://api.kiwoom.com(실전)·https://mockapi.kiwoom.com(모의),
+      접근토큰 발급 POST /oauth2/token, 몸통 grant_type=client_credentials·appkey·secretkey,
+      응답 token·token_type·expires_dt·return_code·return_msg, 토큰 발급은 초당 5회까지
+    - 공식 Postman을 옮긴 글(AlgoLab, 2026): TR 호출 머리글 authorization: Bearer <token>, api-id,
+      연속조회는 응답 머리글 cont-yn='Y'와 next-key를 다음 요청 머리글로 다시 보냄
+    - 확인하지 못함: TR 전체의 초당 한도. 그래서 기본 간격을 넉넉히(0.25초) 두고, 429를 받으면 기다려요.
+
+값 (저장소 맨 위 .env. 값은 석이만 넣어요. 이 코드는 값을 화면에 찍지 않아요)
+    KIWOOM_APP_KEY, KIWOOM_SECRET_KEY, KIWOOM_MOCK(=1이면 모의투자 주소)
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
+
+REAL = "https://api.kiwoom.com"
+MOCK = "https://mockapi.kiwoom.com"
+
+
+@dataclass
+class Reply:
+    status: int
+    body: dict
+    headers: Dict[str, str]
+
+
+Transport = Callable[[str, Dict[str, str], bytes], Reply]
+
+
+def urllib_transport(url: str, headers: Dict[str, str], data: bytes) -> Reply:
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+            return Reply(r.status, json.loads(raw) if raw else {}, {k.lower(): v for k, v in r.headers.items()})
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            body = json.loads(raw) if raw else {}
+        except ValueError:
+            body = {}
+        return Reply(e.code, body, {k.lower(): v for k, v in e.headers.items()})
+
+
+class KiwoomError(RuntimeError):
+    pass
+
+
+class Kiwoom:
+    def __init__(
+        self,
+        app_key: str,
+        secret_key: str,
+        mock: bool = False,
+        transport: Transport = urllib_transport,
+        min_interval: float = 0.25,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self._keys = (app_key, secret_key)
+        self.base = MOCK if mock else REAL
+        self._send = transport
+        self._min_interval = min_interval
+        self._sleep = sleep
+        self._clock = clock
+        self._last = -1e9
+        self._token: Optional[str] = None
+        self.calls = 0
+
+    @classmethod
+    def from_env(cls, **kw) -> "Kiwoom":
+        app, secret = os.environ.get("KIWOOM_APP_KEY"), os.environ.get("KIWOOM_SECRET_KEY")
+        if not app or not secret:
+            raise SystemExit("KIWOOM_APP_KEY·KIWOOM_SECRET_KEY 값이 없어요. 석이가 저장소 맨 위 .env에 넣어요.")
+        return cls(app, secret, mock=os.environ.get("KIWOOM_MOCK") == "1", **kw)
+
+    # ── 속도 맞추기 ──
+    def _wait_turn(self) -> None:
+        gap = self._clock() - self._last
+        if gap < self._min_interval:
+            self._sleep(self._min_interval - gap)
+        self._last = self._clock()
+
+    def _post(self, path: str, headers: Dict[str, str], body: dict) -> Reply:
+        data = json.dumps(body).encode("utf-8")
+        headers = {"content-type": "application/json;charset=UTF-8", **headers}
+        for attempt in range(5):
+            self._wait_turn()
+            reply = self._send(self.base + path, headers, data)
+            self.calls += 1
+            if reply.status == 429:
+                self._sleep(min(30.0, 1.0 * 2**attempt))
+                continue
+            return reply
+        raise KiwoomError("키움 한도 초과(429)가 계속돼요. 간격(min_interval)을 늘려요.")
+
+    # ── 토큰 ──
+    def token(self) -> str:
+        if self._token:
+            return self._token
+        app, secret = self._keys
+        reply = self._post("/oauth2/token", {}, {"grant_type": "client_credentials", "appkey": app, "secretkey": secret})
+        token = reply.body.get("token")
+        if reply.status != 200 or not token:
+            # 응답에 키가 섞이지 않게 코드와 안내문만
+            raise KiwoomError(f"토큰을 받지 못했어요(상태 {reply.status}, 코드 {reply.body.get('return_code')}, {reply.body.get('return_msg', '')})")
+        self._token = token
+        return token
+
+    # ── TR 한 번(연속조회 한 쪽) ──
+    def call(self, api_id: str, path: str, body: dict, next_key: Optional[str] = None) -> Tuple[dict, Optional[str]]:
+        headers = {"authorization": f"Bearer {self.token()}", "api-id": api_id}
+        if next_key:
+            headers.update({"cont-yn": "Y", "next-key": next_key})
+        reply = self._post(path, headers, body)
+        code = reply.body.get("return_code")
+        if reply.status != 200 or (code not in (None, 0, "0")):
+            raise KiwoomError(f"{api_id} 실패(상태 {reply.status}, 코드 {code}, {reply.body.get('return_msg', '')})")
+        more = reply.headers.get("cont-yn") == "Y" and reply.headers.get("next-key")
+        return reply.body, (reply.headers.get("next-key") if more else None)
+
+    def pages(self, api_id: str, path: str, body: dict, max_pages: int = 200) -> Iterator[dict]:
+        """연속조회를 끝까지(또는 max_pages까지) 따라가요."""
+        key: Optional[str] = None
+        for _ in range(max_pages):
+            page, key = self.call(api_id, path, body, key)
+            yield page
+            if not key:
+                return
+
+
+def number(value: object) -> Optional[float]:
+    """키움 숫자 문자열 → 수. 앞의 +/− 부호(등락 표시)와 쉼표를 떼요. 빈 값은 None."""
+    if value is None:
+        return None
+    text = str(value).strip().replace(",", "")
+    if not text:
+        return None
+    text = text.lstrip("+-") or "0"
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def keys_only(obj: object, depth: int = 0) -> object:
+    """응답의 모양(칸 이름과 목록 길이)만. 시험 도구(probe)가 값을 찍지 않으려고 써요."""
+    if isinstance(obj, dict):
+        return {k: keys_only(v, depth + 1) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [f"{len(obj)}개", keys_only(obj[0], depth + 1)] if obj else ["0개"]
+    return type(obj).__name__

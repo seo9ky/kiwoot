@@ -58,6 +58,27 @@ Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모�
 
 코드(12/6): `report/reaction.py`의 `judge()`가 종목 하나를 판정하고, `count_signal()`이 기준일마다 한 건으로 세요(5건 미만이면 `enough=False`). 기준일은 `base_date_for()`(시장의 마감 시각·시간대를 넘겨요). 시험은 `report/tests/test_reaction.py`(지어낸 가격, 손 계산 값), 돌리기: `python3 -m unittest discover -s report/tests -t .` (GitHub 검사에서도 돌아요). 기획서 04의 식(시장모형 α·β, 같은 섹터 판정 날짜를 뺀 추정 구간, σ, ±1.96×√2×σ)을 따랐고, 글이 정하지 않은 곳은 코드 맨 위에 '코드로 정한 해석'으로 적었어요. 팀원2가 확인해요.
 
+## 키움 주가 받기 (`report/kiwoom/`, 12/6)
+
+정한 흐름: (1) 처음 한 번 국내 종목 전체와 지수의 일봉을 2025-06-01부터 받아 `prices_daily`·`index_daily`에 넣고 과거 반응을 계산해요. (2) 새 발언이 오면 DB에 있는 값으로 둥지를 바로 열고, 그 섹터 종목만 키움으로 빠진 날을 채워요(둥지 열기를 막지 않아요). (3) 장 마감 뒤 하루 한 번 새 날짜와, 이틀 창이 끝난 발언의 반응을 채워요.
+
+- 키는 루트 `.env`에 석이가 넣어요: `KIWOOM_APP_KEY`, `KIWOOM_SECRET_KEY`, `KIWOOM_MOCK`(1이면 모의투자 주소). DB 적재에는 `SUPABASE_URL`(또는 `NEXT_PUBLIC_SUPABASE_URL`), `SUPABASE_SECRET_KEY`도 써요.
+- 실행은 석이가 IP를 등록한 컴퓨터에서만 해요. Claude는 부르지 않아요.
+- 파일: `client.py`(토큰, 이어받기 `cont-yn`·`next-key`, 429 다시 시도, 초당 4번 이하), `daily.py`(일봉 모양), `probe.py`(응답 모양만 보기), `load_daily.py`(DB 넣기). 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
+- 확인된 것: 토큰 발급(공식 문서), 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`. 공식 Postman을 옮긴 글 기준).
+- 확인 안 된 것: 지수 일봉(ka20006 추정, 업종코드 001·101 추정), 현재가, 미국 종목. 지수는 코드에서 막아 두었어요(`confirmed=False`). probe로 모양을 본 뒤 풀어요.
+- 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
+
+돌리는 순서(석이):
+
+```bash
+python3 -m report.kiwoom.probe ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261204","upd_stkpc_tp":"1"}' --oldest
+python3 -m report.kiwoom.load_daily --code 005930 --dry-run     # DB에 넣지 않고 건수만
+python3 -m report.kiwoom.load_daily --code 005930               # 한 종목 넣기
+python3 -m report.kiwoom.load_daily                             # 국내 전체(오래 걸려요)
+python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'   # 지수 모양 보기
+```
+
 ## 지킬 것
 
 - **숫자는 테스트로 증명해요.** 반응 판정과 집계에는 손으로 계산한 값과 견주는 테스트를 꼭 둬요(`report/tests/`). 테스트용 가격은 지어낸 숫자열을 써요. 실제 시세는 저장소에 올리지 않아요.
