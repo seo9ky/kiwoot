@@ -86,7 +86,7 @@ CLAUDE.md     Claude가 세션마다 먼저 읽는 약속
 
 ## 7. 주소
 
-- 계획 전체(노션): https://app.notion.com/42d74720974a817eba87d67fc33d5a8d
+- 개발 일지(노션): https://app.notion.com/p/42d74720974a817eba87d67fc33d5a8d
 - 화면 디자인(피그마): https://www.figma.com/design/qsnhg2CUrJ6sUKCxF7qARE/app?node-id=177-38338
 - 작업 지시서 쓰는 법: `docs/task-template.md`
 - 정해진 것과 안 정해진 것: `docs/decisions.md`
