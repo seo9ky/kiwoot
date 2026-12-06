@@ -55,11 +55,22 @@ def urllib_send(method: str, url: str, headers: Dict[str, str], data: Optional[b
             return e.code, None
 
 
+def rest_base(url: str) -> str:
+    """Supabase 주소를 'https://<프로젝트>.supabase.co/rest/v1'로 맞춰요.
+    .env에 '/rest/v1/'까지 적혀 있어도, 끝에 '/'가 있어도 같은 값이 돼요."""
+    parts = urllib.parse.urlsplit(url.strip())
+    if not parts.scheme or not parts.netloc:
+        raise ValueError("Supabase 주소 모양이 이상해요(https://...supabase.co 모양이어야 해요)")
+    if not parts.netloc.endswith(".supabase.co"):
+        raise ValueError("Supabase 주소가 '<프로젝트>.supabase.co'가 아니에요(대시보드 주소를 넣었는지 봐요)")
+    return f"{parts.scheme}://{parts.netloc}/rest/v1"
+
+
 class Rest:
     """Supabase PostgREST. 비밀 키로 불러요(석이 컴퓨터)."""
 
     def __init__(self, url: str, key: str, send: Send = urllib_send):
-        self._base = url.rstrip("/") + "/rest/v1"
+        self._base = rest_base(url)
         self._headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         self._send = send
 
