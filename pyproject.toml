@@ -1,0 +1,21 @@
+# 키웃키웃 파이썬 도구(둥지 리포트 report/, 검사 scripts/)의 설치 목록이에요.
+# 설치: 저장소 맨 위에서 `uv sync`. 실행: `uv run python -m report.build --candidates`처럼 써요.
+# 패키지를 더하면 `uv lock`으로 uv.lock을 다시 만들어 같이 올려요.
+# 둥지 지킴이(keeper/)는 따로예요: 학습은 keeper/train/requirements.txt, 판정 함수는 keeper/serve/requirements.txt(Vercel이 읽어요).
+
+[project]
+name = "kiwoot"
+version = "0.1.0"
+description = "키웃키웃(Kiwoot): 정부 발언 뒤 과거 주가 반응을 건수로 보여 주는 둥지 커뮤니티의 파이썬 도구"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # 발언 분류(Claude API). 석이 컴퓨터에서만 불러요
+    "anthropic>=2.0",
+    # 팀원이 모은 X 수집 파일(엑셀) 읽기
+    "openpyxl>=3.1",
+]
+
+[tool.uv]
+# 설치할 패키지(라이브러리)가 아니라 돌리는 도구 모음이라 프로젝트 자신은 깔지 않아요.
+package = false

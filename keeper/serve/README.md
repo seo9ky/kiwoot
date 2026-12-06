@@ -52,13 +52,13 @@ keeper/serve/README.md를 읽고 '①~③ 한 번에'를 해 줘.
 python3 keeper/serve/run_local_test.py
 ```
 
-- 저장소 맨 위에 `.venv`(가상 환경)를 만들고 필요한 것을 깔아요. 처음 한 번은 몇 분 걸려요. `.venv`는 저장소에 올라가지 않아요.
+- `keeper/.venv`(가상 환경)를 만들고 필요한 것을 깔아요. 처음 한 번은 몇 분 걸려요. `.venv`는 저장소에 올라가지 않아요. 맨 위 `.venv`는 uv(둥지 리포트)가 쓰고, `uv sync`가 목록에 없는 torch 등을 지우기 때문에 따로 둬요(12/6).
 - 학습 전의 작은 모델(`beomi/KcELECTRA-small-v2022`)을 내려받아 ONNX로 바꾸고 8비트로 줄여요. 점수에는 뜻이 없고 크기와 속도만 봐요.
 - 단위 시험을 돌리고, 판정 함수를 내 컴퓨터에 띄워 `measure.py`로 100번 재요. 이때 쓰는 토큰은 스크립트가 만들어 메모리에만 둬요.
 - 결과는 `keeper/results/keeper-local-<날짜-시각>.md`와 `.json`에 써요.
 - 이미 깔았으면 `--skip-install`, 내보낸 파일로 다시 재기만 하려면 `--skip-export`를 붙여요.
 
-손으로 하나씩 하려면: `python3 -m venv .venv && source .venv/bin/activate` → `pip install -r keeper/train/requirements.txt -r keeper/serve/requirements.txt` → `python3 keeper/train/export_onnx.py` → `cd keeper/serve && python3 -m unittest discover -s tests` → 한 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 -m flask --app app run -p 8787`, 다른 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 measure.py http://127.0.0.1:8787`
+손으로 하나씩 하려면: `python3 -m venv keeper/.venv && source keeper/.venv/bin/activate` → `pip install -r keeper/train/requirements.txt -r keeper/serve/requirements.txt` → `python3 keeper/train/export_onnx.py` → `cd keeper/serve && python3 -m unittest discover -s tests` → 한 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 -m flask --app app run -p 8787`, 다른 터미널에서 `KEEPER_ENDPOINT_TOKEN=local-test-only python3 measure.py http://127.0.0.1:8787`
 
 ### ④ Vercel에 올리기 (명령줄, 15분)
 
@@ -130,7 +130,7 @@ curl -X POST https://<배포 주소>/warm -H "Authorization: Bearer $(cat ../../
 | 이런 일이 생기면 | 이렇게 해요 |
 | - | - |
 | 파이썬이 옛것이라고 나와요 | 3.10 이상이 필요해요. conda나 python.org의 3.12로 다시 돌려요 |
-| 모델을 올리다 'torch.load … v2.6' 오류 | torch가 2.6보다 옛것이에요. `.venv`를 지우고 다시 돌리거나 `pip install -U "torch>=2.6"` |
+| 모델을 올리다 'torch.load … v2.6' 오류 | torch가 2.6보다 옛것이에요. `keeper/.venv`를 지우고 다시 돌리거나 `pip install -U "torch>=2.6"` |
 | ONNX로 내보내다 오류 | `export_onnx.py`가 옛 방식이 안 되면 새 방식(dynamo=True)으로 저절로 다시 해요. 둘 다 안 되면 오류 두 줄이 같이 나와요. Claude Code에 붙여 고치게 해요 |
 | 토큰 나누기가 다르다고 나와요 | 판정 함수가 학습 때와 다르게 글을 나누는 것이에요. 그대로 올리지 말고 석이에게 알려요 |
 | 줄이기(양자화) 오류 | `export_onnx.py --float`로 줄이지 않은 모델부터 재요 |
