@@ -30,6 +30,7 @@ import html
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -179,6 +180,18 @@ def is_own_words(post: dict) -> bool:
     return "retweeted" not in kinds and "replied_to" not in kinds
 
 
+_URL = re.compile(r"https?://\S+")
+
+
+def has_words(text: str) -> bool:
+    """주소만 있고 글자가 없는 게시물은 빼요(엑셀 넣기 x_file.py와 같은 규칙)."""
+    return bool(_URL.sub("", html.unescape(text or "")).strip())
+
+
+def post_text(post: dict) -> str:
+    return (post.get("note_tweet") or {}).get("text") or post.get("text") or ""
+
+
 def to_statement(post: dict, account: Account, collected_at: str) -> dict:
     note = (post.get("note_tweet") or {}).get("text")
     return {
@@ -263,7 +276,7 @@ def collect_once(
         else:
             since_id = store.latest_id(account) if store else None
             start = None if since_id else iso(clock() - dt.timedelta(hours=since_hours))
-        posts = [p for p in x.new_posts(ids[account.handle], since_id, start) if is_own_words(p)]
+        posts = [p for p in x.new_posts(ids[account.handle], since_id, start) if is_own_words(p) and has_words(post_text(p))]
         collected = clock()
         rows = [to_statement(p, account, iso(collected)) for p in posts]
         added = store.insert(rows) if store else 0

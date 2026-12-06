@@ -34,11 +34,10 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from report.collect.x_live import ACCOUNTS, BASE_UNTIL_KST, KST, ROOT, Account, Store, load_env_file, need  # noqa: E402
+from report.collect.x_live import ACCOUNTS, BASE_UNTIL_KST, KST, ROOT, Account, Store, has_words, load_env_file, need  # noqa: E402
 
 # KST와 BASE_UNTIL_KST(근거/점검을 가르는 시각)는 x_live.py에서 가져와요. 두 수집기가 같은 규칙을 써요.
 KEEP_TYPES = {"원글", "인용글"}
-URL = re.compile(r"https?://\S+")
 STATUS = re.compile(r"/status/(\d+)")
 
 
@@ -62,8 +61,7 @@ def as_utc(value: object) -> dt.datetime:
     return t.replace(tzinfo=dt.timezone.utc) if t.tzinfo is None else t.astimezone(dt.timezone.utc)
 
 
-def has_words(text: str) -> bool:
-    return bool(URL.sub("", text).strip())
+# has_words(주소만 있는 글 빼기)는 x_live.py에서 가져와요. 두 수집기가 같은 규칙을 써요.
 
 
 def to_row(raw: Dict[str, object], accounts: Dict[str, Account]) -> Tuple[Optional[dict], str]:
