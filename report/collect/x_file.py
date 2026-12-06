@@ -34,10 +34,9 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from report.collect.x_live import ACCOUNTS, ROOT, Account, Store, load_env_file, need  # noqa: E402
+from report.collect.x_live import ACCOUNTS, BASE_UNTIL_KST, KST, ROOT, Account, Store, load_env_file, need  # noqa: E402
 
-KST = dt.timezone(dt.timedelta(hours=9))
-BASE_UNTIL_KST = dt.datetime(2026, 10, 1, 0, 0, tzinfo=KST)  # 이 시각 전은 근거(base), 뒤는 점검·시연(replay)
+# KST와 BASE_UNTIL_KST(근거/점검을 가르는 시각)는 x_live.py에서 가져와요. 두 수집기가 같은 규칙을 써요.
 KEEP_TYPES = {"원글", "인용글"}
 URL = re.compile(r"https?://\S+")
 STATUS = re.compile(r"/status/(\d+)")

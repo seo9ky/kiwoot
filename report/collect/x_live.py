@@ -169,6 +169,17 @@ class XClient:
 
 # ── 게시물 → statements 한 줄 ─────────────────────────────────────
 
+# 근거(base)와 점검·시연(replay)을 가르는 시각. 엑셀 파일 넣기(x_file.py)와 같은 규칙이에요.
+# 9월 30일(한국시간)까지 → base(근거 계산), 10월 1일부터 → replay(백테스트 점검과 시연, 근거에 섞지 않음)
+KST = dt.timezone(dt.timedelta(hours=9))
+BASE_UNTIL_KST = dt.datetime(2026, 10, 1, 0, 0, tzinfo=KST)
+
+
+def role_for(published_at: str) -> str:
+    t = dt.datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+    return "base" if t < BASE_UNTIL_KST else "replay"
+
+
 def is_own_words(post: dict) -> bool:
     """리트윗·답글이 섞여 와도 빼요(X가 exclude로 빼 주지만 한 번 더)."""
     kinds = {r.get("type") for r in post.get("referenced_tweets") or []}
@@ -185,7 +196,7 @@ def to_statement(post: dict, account: Account, collected_at: str) -> dict:
         "published_at": post["created_at"],
         "original_text": html.unescape(note or post["text"]),  # X의 &lt; &amp; 를 되돌려요
         "url": f"https://x.com/{account.handle}/status/{post['id']}",
-        "role": "base",
+        "role": role_for(post["created_at"]),
         "collected_at": collected_at,
     }
 
@@ -248,11 +259,17 @@ def collect_once(
     clock: Callable[[], dt.datetime] = now_utc,
     log: Callable[[str], None] = print,
     accounts: Tuple[Account, ...] = ACCOUNTS,
+    backfill_from: Optional[dt.datetime] = None,
 ) -> int:
+    """backfill_from이 있으면 DB의 마지막 글을 보지 않고 그 시각부터 다시 받아요(빈 기간 채우기).
+    이미 있는 글은 DB가 건너뛰어요(같은 글 번호는 한 번만)."""
     total = 0
     for account in accounts:
-        since_id = store.latest_id(account) if store else None
-        start = None if since_id else iso(clock() - dt.timedelta(hours=since_hours))
+        if backfill_from:
+            since_id, start = None, iso(backfill_from)
+        else:
+            since_id = store.latest_id(account) if store else None
+            start = None if since_id else iso(clock() - dt.timedelta(hours=since_hours))
         posts = [p for p in x.new_posts(ids[account.handle], since_id, start) if is_own_words(p)]
         collected = clock()
         rows = [to_statement(p, account, iso(collected)) for p in posts]
@@ -275,7 +292,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--every", type=int, metavar="초", help="이 간격으로 계속 가져오기(60 이상)")
     parser.add_argument("--dry-run", action="store_true", help="DB에 넣지 않고 건수만")
     parser.add_argument("--since-hours", type=float, default=24.0, help="DB에 없을 때 몇 시간 전 것부터")
+    parser.add_argument("--from", dest="backfill_from", type=dt.date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="이 날(한국시간 0시)부터 다시 받아 빈 기간 채우기. --once와 같이 써요")
     args = parser.parse_args(argv)
+    backfill = dt.datetime.combine(args.backfill_from, dt.time(0), tzinfo=KST) if args.backfill_from else None
+    if backfill and not args.once:
+        parser.error("--from은 --once와 같이 써요")
 
     load_env_file(ROOT / ".env")  # 키는 저장소 맨 위의 .env 하나에 모아요(12/6 석이)
     x = XClient(need("X_BEARER_TOKEN"))
@@ -295,7 +317,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.once:
         try:
-            collect_once(x, store, ids, args.since_hours)
+            collect_once(x, store, ids, args.since_hours, backfill_from=backfill)
         except RateLimited as e:
             print(f"X 한도를 다 썼어요. 한도가 풀리는 시각(유닉스 초): {e.reset_at or '알 수 없음'}")
             return 1
@@ -306,7 +328,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     while True:
         started = time.monotonic()
         try:
-            collect_once(x, store, ids, args.since_hours)
+            collect_once(x, store, ids, args.since_hours, backfill_from=backfill)
         except RateLimited as e:
             wait = max(interval, (e.reset_at or 0) - int(time.time()) + 1)
             print(f"X 한도를 다 썼어요. {wait}초 기다려요.")
