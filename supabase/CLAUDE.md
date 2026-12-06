@@ -13,6 +13,8 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 1. `migrations/20261206090000_reference_tables.sql` — 기준 데이터 테이블 5개
 2. `migrations/20261206090100_statements_nests_votes.sql` — 발언·둥지·참여 테이블 10개
 3. `seed/reference_data.sql` — 섹터 62 · 시장 9 · 종목 1,505 (다시 돌려도 돼요)
+4. `migrations/20261206100000_fk_indexes_and_revoke.sql` — 연결 칸 색인 8개, `rls_auto_enable()` 실행 권한 거두기(Supabase 점검 경고 정리)
+5. `seed/demo_nest.sql` — (고르기) 화면 확인용 '시연용' 가짜 둥지 1개. 건수는 지어낸 값이라 화면에 '시연용'이 붙어요. 다시 돌려도 돼요
 
 섹터 DB 파일(`report/data/reference/`)이 바뀌면 `python3 supabase/seed/build_reference_sql.py`로 3번 파일을 다시 만들어요.
 
