@@ -5,7 +5,7 @@
     python3 keeper/serve/run_local_test.py
 
 하는 일
-    ① 준비   저장소 맨 위에 .venv(가상 환경)를 만들고 필요한 것을 깔아요. 처음 한 번은 몇 분 걸려요.
+    ① 준비   keeper/.venv(가상 환경)를 만들고 필요한 것을 깔아요. 처음 한 번은 몇 분 걸려요.
     ② 변환   keeper/train/export_onnx.py → keeper/serve/model/ 에 올릴 파일 4개
     ③ 시험   keeper/serve 단위 시험 → 판정 함수를 내 컴퓨터에 띄워 measure.py로 재기
     ④ 기록   keeper/results/keeper-local-<날짜-시각>.md 와 .json
@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SERVE = ROOT / "keeper" / "serve"
 TRAIN = ROOT / "keeper" / "train"
 RESULTS = ROOT / "keeper" / "results"
-VENV = ROOT / ".venv"
+VENV = ROOT / "keeper" / ".venv"  # 맨 위 .venv는 uv(둥지 리포트)가 써요. uv sync가 torch 등을 지우지 않게 따로 둬요(12/6)
 MIN_PY = (3, 10)
 SERVER_PASS_MS = 150.0   # measure.py와 같은 기준(가안)
 

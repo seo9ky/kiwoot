@@ -2,8 +2,8 @@
 """백테스트 점검: 10·11월 발언(role='replay')에 대해, 화면이 보여 줬을 과거 건수와 그 발언 뒤 실제 판정을 견줘요.
 기획서 06 Validation의 '일치율'(인물별·주제별)에 쓰는 숫자예요. 화면에는 쓰지 않고 DB에도 쓰지 않아요.
 
-    python3 -m report.backtest
-    python3 -m report.backtest --csv report/data/cache/backtest.csv
+    uv run python -m report.backtest
+    uv run python -m report.backtest --csv report/data/cache/backtest.csv
 
 무엇을 세나
     - 대상: replay 발언마다, 근거가 있는 섹터(find_similar가 0~3단계에서 기준일 5개를 찾은 섹터)의 국내 종목 중

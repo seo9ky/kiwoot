@@ -10,9 +10,9 @@
 - 키(ANTHROPIC_API_KEY, SUPABASE_SECRET_KEY)는 맨 위 .env. 실행은 석이.
 
 돌리기:
-  python3 -m report.classify --limit 20 --dry-run   # DB에 안 쓰고 건수만(Claude는 불러요, 비용 조금)
-  python3 -m report.classify --limit 20             # 20건만 써 보기
-  python3 -m report.classify                        # 남은 것 모두
+  uv run python -m report.classify --limit 20 --dry-run   # DB에 안 쓰고 건수만(Claude는 불러요, 비용 조금)
+  uv run python -m report.classify --limit 20             # 20건만 써 보기
+  uv run python -m report.classify                        # 남은 것 모두
 """
 from __future__ import annotations
 
@@ -410,7 +410,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         import anthropic
     except ImportError:
-        sys.exit("anthropic 패키지가 없어요: pip install -r report/requirements.txt")
+        sys.exit("anthropic 패키지가 없어요: 저장소 맨 위에서 uv sync")
     load_root_env()
     rest = Rest.from_env()
     sectors = read_sectors()

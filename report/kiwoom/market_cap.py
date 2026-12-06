@@ -10,9 +10,9 @@
     - 미국 종목은 요청 형식을 확인하기 전이라 건너뛰어요.
 
 돌리기(석이)
-    python3 -m report.kiwoom.market_cap --code 005930 --dry-run
-    python3 -m report.kiwoom.market_cap --code 005930
-    python3 -m report.kiwoom.market_cap
+    uv run python -m report.kiwoom.market_cap --code 005930 --dry-run
+    uv run python -m report.kiwoom.market_cap --code 005930
+    uv run python -m report.kiwoom.market_cap
 키: 맨 위 .env의 KIWOOM_APP_KEY·KIWOOM_SECRET_KEY(·KIWOOM_MOCK), SUPABASE_URL(또는 NEXT_PUBLIC_SUPABASE_URL)·SUPABASE_SECRET_KEY.
 DB 변경 17번(stocks의 두 칸 고치기 권한)이 먼저 적용돼 있어야 해요.
 """
