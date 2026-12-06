@@ -64,3 +64,4 @@ jobs:
         run: |
           npm run lint --if-present
           npm run typecheck --if-present
+          npm test --if-present
