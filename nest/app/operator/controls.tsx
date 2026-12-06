@@ -9,6 +9,7 @@ import {
   operatorLogin,
   operatorLogout,
   reopenNest,
+  reviewAppeal,
   reviewChat,
   reviewHeldVotes,
   reviewReportedChat,
@@ -23,7 +24,9 @@ type Action =
   | "confirm"
   | "overturn"
   | "reportHide"
-  | "reportKeep";
+  | "reportKeep"
+  | "appealAccept"
+  | "appealReject";
 
 const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   open: openNest,
@@ -34,6 +37,8 @@ const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   overturn: (id) => reviewChat(id, "overturned"),
   reportHide: (id) => reviewReportedChat(id, "hidden"),
   reportKeep: (id) => reviewReportedChat(id, "kept"),
+  appealAccept: (id) => reviewAppeal(id, "accepted"),
+  appealReject: (id) => reviewAppeal(id, "rejected"),
 };
 
 export function ActionButton({
