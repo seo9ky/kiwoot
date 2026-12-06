@@ -232,6 +232,12 @@ uv run python -m report.build --open 1234
 uv run python -m report.update
 ```
 
+맥에서 평일 16:30에 저절로 돌게 하려면 예약을 겁니다(관리자 컴퓨터, 한 번만). 풀 때는 `--uninstall`입니다.
+
+```bash
+uv run python -m report.schedule --install
+```
+
 ## 부록 A: `.env` 만들기
 
 키를 가진 관리자만 합니다. 저장소 맨 위에서 [`.env.example`](.env.example)을 복사합니다.
