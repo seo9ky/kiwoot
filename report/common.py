@@ -98,3 +98,18 @@ class Rest:
                 code = body.get("code") if isinstance(body, dict) else None
                 raise RuntimeError(f"{table} 넣기 실패({status} {code or ''})")
         return len(rows)
+
+    def update(self, table: str, filters: Dict[str, str], values: dict) -> None:
+        """filters에 맞는 줄의 칸을 고쳐요. 조건 없이 부르면 멈춰요(모든 줄을 고치지 않게)."""
+        if not filters:
+            raise ValueError("조건 없는 고치기는 하지 않아요")
+        headers = dict(self._headers, Prefer="return=minimal")
+        status, body = self._send(
+            "PATCH",
+            f"{self._base}/{table}?{urllib.parse.urlencode(filters)}",
+            headers,
+            json.dumps(values, ensure_ascii=False, default=str).encode("utf-8"),
+        )
+        if status not in (200, 204):
+            code = body.get("code") if isinstance(body, dict) else None
+            raise RuntimeError(f"{table} 고치기 실패({status} {code or ''})")
