@@ -26,6 +26,7 @@ export type SignalRow = {
   name: string;
   sectorId: string;
   marketCap: number | null;
+  domestic: boolean; // 국내 종목이면 화면에 한국 국기 배지
   cases: number;
   up: number;
   down: number;
@@ -34,6 +35,8 @@ export type SignalRow = {
 
 export type NestDetail = NestSummary & {
   postBody: string | null;
+  sourceUrl: string | null; // 발언 원문 주소(X 게시물). 게시물의 '출처 · 원문 보기'
+
   sectors: NestSector[];
   signals: SignalRow[];
 };
@@ -49,12 +52,12 @@ type NestRow = {
   closes_at: string;
   closed_at: string | null;
   post_body?: string | null;
-  statements: { source_ref: string } | null;
+  statements: { source_ref: string; url?: string | null } | null;
 };
 
 // nests와 statements는 두 길(nests.statement_id, nest_similar)로 이어져 있어서
 // 어느 길로 읽을지 외래 키 이름으로 적어 줘요. 안 적으면 Supabase가 300(모호함)을 돌려줘요.
-const NEST_STATEMENT = "statements!nests_statement_id_fkey(source_ref)";
+const NEST_STATEMENT = "statements!nests_statement_id_fkey(source_ref, url)";
 
 // '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
 function toSummary(row: NestRow): NestSummary {
@@ -78,7 +81,10 @@ export type NestCard = NestSummary & {
 };
 
 // 나라는 발언의 유형 '인물'(statements.actor)에서 읽어요.
-const ACTOR_COUNTRY: Record<string, "KR" | "US"> = { kr_gov: "KR", us_gov: "US" };
+const ACTOR_COUNTRY: Record<string, "KR" | "US"> = {
+  kr_gov: "KR",
+  us_gov: "US",
+};
 
 type NestCardRow = NestRow & {
   thumbnail_svg?: string | null;
@@ -150,7 +156,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     db
       .from("nest_signals")
       .select(
-        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap)",
+        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap, market)",
       )
       .eq("nest_id", id)
       .returns<
@@ -164,6 +170,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
             name: string;
             sector_id: string;
             market_cap: number | null;
+            market: string;
           } | null;
         }[]
       >(),
@@ -178,6 +185,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     name: r.stocks?.name ?? r.stock_id,
     sectorId: r.stocks?.sector_id ?? "",
     marketCap: r.stocks?.market_cap ?? null,
+    domestic: r.stocks?.market === "국내",
     cases: r.cases,
     up: r.up_count,
     down: r.down_count,
@@ -199,6 +207,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     data: {
       ...toSummary(nestRes.data),
       postBody: nestRes.data.post_body ?? null,
+      sourceUrl: safeUrl(nestRes.data.statements?.url ?? null),
       sectors: (sectorRes.data ?? []).map((s) => ({
         sectorId: s.sector_id,
         name: s.sectors?.name ?? s.sector_id,
@@ -207,4 +216,14 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
       signals,
     },
   };
+}
+
+// 원문 주소는 https 주소만 링크로 걸어요(그 밖의 값은 링크를 만들지 않아요).
+function safeUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
 }

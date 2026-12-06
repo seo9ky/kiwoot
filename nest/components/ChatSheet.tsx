@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { explainChat, sendChat } from "@/app/nest/[id]/chat-actions";
 import {
@@ -10,10 +18,18 @@ import {
   type SendResult,
 } from "@/lib/chat-types";
 import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
+import { birdAvatar, chatTime, leftLabel } from "@/lib/room";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
-// 06 실시간 채팅(간단판). 화면은 채팅 테이블을 직접 읽지 않아요:
-// 지난 글은 recent_chat()으로, 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
+// 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바).
+// 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로,
+// 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
+// 참여 인원·모이 수·채팅 수는 DB에 세는 곳이 없어 넣지 않았어요(지어낸 숫자를 쓰지 않아요).
+
+export type SheetMode = "mini" | "half" | "full";
+
+// 시트 높이(홈 막대 자리 safe-area는 빼고). 피그마 05: 손잡이 16 + 머리 40 + 목록 178 + 입력창 52
+export const SHEET_HEIGHT = { mini: 56, half: 286 } as const;
 
 type Status = "loading" | "ready" | "no_config" | "auth_error";
 
@@ -42,6 +58,8 @@ function leftText(endsAt: string | null, now: number): string | null {
 
 const PAGE_SIZE = 50;
 const LONG_PRESS_MS = 500;
+const DRAG_STEP = 40;
+const NAVY = "#001e5a";
 
 // 신고 결과(report_chat의 code). 가안이에요.
 const REPORT_TEXT: Record<string, string> = {
@@ -78,7 +96,35 @@ function mergeLine(lines: ChatLine[], line: ChatLine): ChatLine[] {
   return [...lines, line].sort((a, b) => a.id - b.id);
 }
 
-export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
+const UP: Record<SheetMode, SheetMode> = {
+  mini: "half",
+  half: "full",
+  full: "full",
+};
+const DOWN: Record<SheetMode, SheetMode> = {
+  mini: "mini",
+  half: "mini",
+  full: "half",
+};
+const TAP: Record<SheetMode, SheetMode> = {
+  mini: "half",
+  half: "full",
+  full: "half",
+};
+
+export function ChatSheet({
+  nestId,
+  open,
+  closesAt,
+  mode,
+  onMode,
+}: {
+  nestId: number;
+  open: boolean;
+  closesAt: string;
+  mode: SheetMode;
+  onMode: (m: SheetMode) => void;
+}) {
   const [status, setStatus] = useState<Status>("loading");
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -100,7 +146,12 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
   const [now, setNow] = useState(0);
   const [pending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
-  const [reportTarget, setReportTarget] = useState<ChatLine | null>(null);
+  const atBottom = useRef(true);
+  const [newBar, setNewBar] = useState<ChatLine | null>(null);
+  const [menuFor, setMenuFor] = useState<ChatLine | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const drag = useRef<{ y: number } | null>(null);
   // '이유 보기'로 받은 까닭(글 id → 문장). 받는 중이면 null
   const [reasons, setReasons] = useState<Record<number, string | null>>({});
 
@@ -128,14 +179,13 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
       : "까닭을 불러오지 못했어요.";
     setReasons((r) => ({ ...r, [line.id]: text }));
   }
-  const [reporting, setReporting] = useState(false);
-  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 남의 채팅을 길게 누르면(또는 오른쪽 클릭) 신고 확인 줄이 떠요. 열린 둥지에서만.
+  // 남의 채팅을 길게 누르면(또는 오른쪽 클릭) '신고' 메뉴가 떠요(피그마 06). 열린 둥지에서만.
+  // '모이 주기'는 아직 만들지 않았어요.
   function pressStart(line: ChatLine) {
     if (!open || line.state === "hidden") return;
     pressTimer.current = setTimeout(() => {
-      setReportTarget(line);
+      setMenuFor(line);
       setNotice(null);
     }, LONG_PRESS_MS);
   }
@@ -146,13 +196,13 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
 
   async function sendReport() {
     const db = getSupabaseBrowser();
-    if (!db || !reportTarget || reporting) return;
+    if (!db || !menuFor || reporting) return;
     setReporting(true);
     const { data, error } = await db.rpc("report_chat", {
-      p_message_id: reportTarget.id,
+      p_message_id: menuFor.id,
     });
     setReporting(false);
-    setReportTarget(null);
+    setMenuFor(null);
     const answer = data as { ok: boolean; already?: boolean; code?: string };
     if (error || !answer) {
       setNotice("신고하지 못했어요. 잠시 뒤 다시 해 주세요.");
@@ -259,7 +309,10 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
       channel = db
         .channel(`nest:${nestId}`, { config: { private: true } })
         .on("broadcast", { event: CHANNEL_EVENTS.message }, ({ payload }) => {
-          setLines((prev) => mergeLine(prev, payload as ChatLine));
+          const line = payload as ChatLine;
+          setLines((prev) => mergeLine(prev, line));
+          // 06-1: 위 채팅을 보는 중이면 입력창 위에 새 채팅 바를 띄워요.
+          if (!atBottom.current) setNewBar(line);
         })
         .on("broadcast", { event: CHANNEL_EVENTS.hide }, ({ payload }) => {
           const { id } = payload as { id: number };
@@ -315,11 +368,27 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
     await loadMine();
   }
 
-  // 새 글이 아래에 붙으면 맨 아래로(지난 글을 위에 더 불러올 때는 그대로)
+  function toBottom() {
+    const el = listRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight });
+    atBottom.current = true;
+    setNewBar(null);
+  }
+
+  // 맨 아래를 보고 있을 때만 새 글을 따라 내려가요(지난 글을 위에 더 불러올 때는 그대로).
   const lastId = lines.length > 0 ? lines[lines.length - 1].id : 0;
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [lastId]);
+    if (!atBottom.current) return;
+    const el = listRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight });
+  }, [lastId, mode]);
+
+  function onScroll() {
+    const el = listRef.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    if (atBottom.current && newBar) setNewBar(null);
+  }
 
   async function loadOlder() {
     const db = getSupabaseBrowser();
@@ -370,6 +439,7 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
       });
       if (result.ok) {
         setText("");
+        atBottom.current = true;
         setLines((prev) => mergeLine(prev, result.line));
         if (!nickLocked && result.line.nickname) {
           saveNickname(result.line.nickname);
@@ -387,191 +457,539 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
     });
   }
 
+  // 손잡이·머리를 위아래로 끌면 시트가 한 칸씩 올라가고 내려가요. 누르면 05 ↔ 06.
+  function dragStart(e: ReactPointerEvent) {
+    drag.current = { y: e.clientY };
+  }
+  function dragEnd(e: ReactPointerEvent) {
+    if (!drag.current) return;
+    const dy = e.clientY - drag.current.y;
+    drag.current = null;
+    if (dy < -DRAG_STEP) onMode(UP[mode]);
+    else if (dy > DRAG_STEP) onMode(DOWN[mode]);
+    else if (Math.abs(dy) < 8) onMode(TAP[mode]);
+  }
+
+  const left = open && now > 0 ? leftLabel(closesAt, now) : null;
+  const sheetHeight =
+    mode === "full"
+      ? "calc(100dvh - env(safe-area-inset-top))"
+      : `calc(${SHEET_HEIGHT[mode]}px + env(safe-area-inset-bottom))`;
+
   return (
-    <section className="flex flex-col gap-2 rounded-2xl border border-zinc-200 p-3">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="font-semibold">{open ? "실시간 채팅" : "채팅 기록"}</h2>
-        <span className="text-[11px] text-zinc-400">
-          둥지 지킴이 키무새가 투자 권유·리딩, 허위정보, 개인정보, 욕설을
-          가려요.
-        </span>
+    <section
+      aria-label={open ? "실시간 채팅" : "채팅 기록"}
+      className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-[440px] -translate-x-1/2 flex-col overflow-hidden rounded-t-[24px] bg-white pb-[env(safe-area-inset-bottom)] tracking-[-0.02em] shadow-[0_-4px_16px_rgba(34,20,90,0.06)] transition-[height] duration-300 ease-out"
+      style={{ height: sheetHeight }}
+    >
+      {/* 손잡이 + 머리(끌거나 누르는 곳) */}
+      <div
+        onPointerDown={dragStart}
+        onPointerUp={dragEnd}
+        onPointerCancel={() => (drag.current = null)}
+        className="shrink-0 cursor-grab touch-none select-none"
+        role="button"
+        tabIndex={0}
+        aria-label={mode === "full" ? "채팅 줄이기" : "채팅 펼치기"}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") onMode(TAP[mode]);
+        }}
+      >
+        <div className="flex h-[16px] items-center justify-center">
+          <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
+        </div>
+        <div className="flex h-[40px] items-center justify-between px-[25px]">
+          <div className="flex items-center gap-[10px]">
+            <h2 className="text-[18px] leading-[22px] font-bold text-[#222]">
+              {open ? "실시간 채팅" : "채팅 기록"}
+            </h2>
+            {left && (
+              <span className="flex items-center gap-[4px] text-[14px] leading-[18px] text-[#666]">
+                <svg viewBox="0 0 14 14" className="size-[14px]" aria-hidden>
+                  <circle
+                    cx="7"
+                    cy="7.5"
+                    r="5.3"
+                    fill="none"
+                    stroke="#f04452"
+                    strokeWidth="1.3"
+                  />
+                  <path
+                    d="M7 4.8v2.9l1.6 1"
+                    fill="none"
+                    stroke="#f04452"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                {left}
+              </span>
+            )}
+            {!open && (
+              <span className="text-[14px] leading-[18px] text-[#999]">
+                닫힌 둥지
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {status === "no_config" && (
-        <p className="text-sm text-zinc-500">채팅 서버 설정 전이에요.</p>
-      )}
-      {status === "auth_error" && (
-        <p className="text-sm text-zinc-500">
-          채팅에 들어가지 못했어요. 잠시 뒤 화면을 새로 열어 주세요.
+      {mode === "full" && (
+        <p
+          className="flex h-[34px] shrink-0 items-center gap-[6px] bg-[#f3f4f8] px-[16px] text-[14px] leading-[17px]"
+          style={{ color: NAVY }}
+        >
+          <svg viewBox="0 0 14 14" className="size-[14px] shrink-0" aria-hidden>
+            <path
+              d="M7 1.5 13 12.5H1z"
+              fill="none"
+              stroke={NAVY}
+              strokeWidth="1.3"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M7 5.6v3.2"
+              stroke={NAVY}
+              strokeWidth="1.3"
+              strokeLinecap="round"
+            />
+            <circle cx="7" cy="10.6" r="0.75" fill={NAVY} />
+          </svg>
+          <span className="truncate">
+            둥지 지킴이 키무새가 투자 권유·리딩, 허위정보, 개인정보, 욕설을
+            가려요
+          </span>
         </p>
       )}
 
-      <div
-        ref={listRef}
-        className="flex max-h-80 min-h-32 flex-col gap-1.5 overflow-y-auto"
-      >
-        {hasMore && (
-          <button
-            type="button"
-            onClick={() => void loadOlder()}
-            disabled={loadingOlder}
-            className="self-center text-xs text-zinc-500 underline disabled:text-zinc-300"
-          >
-            {loadingOlder ? "불러오는 중…" : "이전 글 더 보기"}
-          </button>
-        )}
-        {status === "loading" && (
-          <p className="text-sm text-zinc-400">채팅을 불러오는 중…</p>
-        )}
-        {status === "ready" && lines.length === 0 && (
-          <p className="text-sm text-zinc-400">
-            {open ? "아직 채팅이 없어요." : "채팅 기록이 없어요."}
-          </p>
-        )}
-        {lines.map((l) =>
-          l.state === "hidden" ? (
-            <div key={l.id} className="text-sm text-zinc-400">
-              <p>
-                <span className="mr-1.5 font-medium">가린 이용자</span>가린
-                채팅이에요.
-                <ReasonButton
-                  opened={l.id in reasons}
-                  onClick={() => showReason(l)}
-                />
-              </p>
-              {l.id in reasons && <ReasonText text={reasons[l.id]} />}
-            </div>
-          ) : (
-            <p
-              key={l.id}
-              onPointerDown={() => pressStart(l)}
-              onPointerUp={pressEnd}
-              onPointerLeave={pressEnd}
-              onPointerCancel={pressEnd}
-              onContextMenu={(e) => {
-                if (!open) return;
-                e.preventDefault();
-                setReportTarget(l);
-                setNotice(null);
-              }}
-              className={`text-sm break-words text-zinc-800 ${open ? "select-none" : ""} ${reportTarget?.id === l.id ? "rounded bg-zinc-100" : ""}`}
+      {mode !== "mini" && (
+        <>
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={listRef}
+              onScroll={onScroll}
+              onClick={() => menuFor && setMenuFor(null)}
+              className="h-full overflow-y-auto overscroll-contain pb-[6px]"
             >
-              <span className="mr-1.5 font-medium text-zinc-500">
-                {l.nickname}
-              </span>
-              {l.shownBody}
-              {l.state === "partly_masked" && (
-                <ReasonButton
-                  opened={l.id in reasons}
-                  onClick={() => showReason(l)}
+              {hasMore && (
+                <button
+                  type="button"
+                  onClick={() => void loadOlder()}
+                  disabled={loadingOlder}
+                  className="mx-auto block py-2 text-[12px] text-[#999] underline disabled:text-zinc-300"
+                >
+                  {loadingOlder ? "불러오는 중…" : "이전 채팅 더 보기"}
+                </button>
+              )}
+              {status === "no_config" && (
+                <Empty text="채팅 서버 설정 전이에요." />
+              )}
+              {status === "auth_error" && (
+                <Empty text="채팅에 들어가지 못했어요. 잠시 뒤 화면을 새로 열어 주세요." />
+              )}
+              {status === "loading" && <Empty text="채팅을 불러오는 중…" />}
+              {status === "ready" && lines.length === 0 && (
+                <Empty
+                  text={
+                    open
+                      ? "아직 채팅이 없어요. 첫 채팅을 남겨 보세요."
+                      : "채팅 기록이 없어요."
+                  }
                 />
               )}
-              {l.id in reasons && <ReasonText text={reasons[l.id]} />}
-            </p>
-          ),
-        )}
-      </div>
+              {lines.map((l) =>
+                l.state === "hidden" ? (
+                  <div key={l.id} className="flex gap-[8px] px-[16px] py-[5px]">
+                    <HiddenAvatar />
+                    <span className="w-[94px] shrink-0 pt-[5px] text-[14px] leading-[20px] text-[#999]">
+                      가린 이용자
+                    </span>
+                    <p className="min-w-0 flex-1 py-[6px] text-[12px] leading-[22px] text-[#999]">
+                      키무새가 가린 채팅이에요 ·{" "}
+                      <ReasonButton
+                        opened={l.id in reasons}
+                        onClick={() => showReason(l)}
+                      />
+                      <Time iso={l.createdAt} />
+                      {l.id in reasons && <ReasonText text={reasons[l.id]} />}
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    key={l.id}
+                    onPointerDown={() => pressStart(l)}
+                    onPointerUp={pressEnd}
+                    onPointerLeave={pressEnd}
+                    onPointerCancel={pressEnd}
+                    onContextMenu={(e) => {
+                      if (!open) return;
+                      e.preventDefault();
+                      setMenuFor(l);
+                      setNotice(null);
+                    }}
+                    className={`relative flex gap-[8px] px-[16px] py-[5px] ${open ? "select-none" : ""} ${menuFor?.id === l.id ? "bg-[#fff8e6]" : ""}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={birdAvatar(l.nickname ?? "")}
+                      alt=""
+                      className="size-[30px] shrink-0 rounded-full object-cover"
+                    />
+                    <span className="w-[94px] shrink-0 truncate pt-[5px] text-[14px] leading-[20px] text-[#666]">
+                      {l.nickname}
+                    </span>
+                    <p className="min-w-0 flex-1 py-[6px] text-[16px] leading-[22px] break-words whitespace-pre-line text-[#222]">
+                      {l.shownBody}
+                      {l.state === "partly_masked" && (
+                        <span className="text-[12px] text-[#999]">
+                          {" "}
+                          ·{" "}
+                          <ReasonButton
+                            opened={l.id in reasons}
+                            onClick={() => showReason(l)}
+                          />
+                        </span>
+                      )}
+                      <Time iso={l.createdAt} />
+                      {l.id in reasons && <ReasonText text={reasons[l.id]} />}
+                    </p>
+                    {menuFor?.id === l.id && (
+                      <span className="absolute top-full right-[10px] z-10 -mt-[8px] flex items-center gap-[10px] rounded-[18px] bg-[#222] py-[8px] pr-[14px] pl-[14px] text-[14px] leading-[18px]">
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void sendReport();
+                          }}
+                          disabled={reporting}
+                          className="text-[#ddd] disabled:text-[#777]"
+                        >
+                          {reporting ? "신고 중…" : "신고"}
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                ),
+              )}
+              {freezeLeft && (
+                <KimusaeLine tag="얼리기" icon="freeze">
+                  채팅창을 얼렸어요 · {freezeLeft} 남았어요
+                </KimusaeLine>
+              )}
+            </div>
 
-      {reportTarget && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2">
-          <span className="text-xs text-zinc-600">
-            {reportTarget.nickname}님의 채팅을 신고할까요? 운영자가 확인해요.
-          </span>
-          <span className="flex shrink-0 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setReportTarget(null)}
-              className="rounded-lg px-2 py-1 text-xs text-zinc-500"
-            >
-              취소
-            </button>
-            <button
-              type="button"
-              onClick={() => void sendReport()}
-              disabled={reporting}
-              className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white disabled:bg-zinc-300"
-            >
-              {reporting ? "신고 중…" : "신고하기"}
-            </button>
-          </span>
-        </div>
-      )}
-      {notice && (
-        <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">
-          {notice}
-        </p>
-      )}
-      {blockedBy && (
-        <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">
-          {blockedBy}
-        </p>
-      )}
+            {newBar && (
+              <button
+                type="button"
+                onClick={toBottom}
+                className="absolute right-[16px] bottom-[8px] left-[16px] flex h-[44px] items-center gap-[8px] rounded-[22px] bg-[#222]/[.88] pr-[12px] pl-[10px] text-left text-[14px]"
+              >
+                <span className="shrink-0 font-bold text-white/70">
+                  {newBar.nickname ?? "가린 이용자"}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-white">
+                  {newBar.shownBody ?? "키무새가 가린 채팅이에요"}
+                </span>
+                <svg
+                  viewBox="0 0 20 20"
+                  className="size-[20px] shrink-0"
+                  aria-hidden
+                >
+                  <path
+                    d="M5 8l5 5 5-5"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
 
-      {open && sanction && sanctionLeft && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-xs text-zinc-600">
-          <span>
-            사유: {sanction.reason}
-            {sanction.appealState === "requested" &&
-              " · 이의제기를 보냈어요. 운영자가 확인해요."}
-            {sanction.appealState === "rejected" &&
-              " · 운영자가 확인했고 조치는 그대로예요."}
-          </span>
-          {sanction.appealState === "none" && (
-            <button
-              type="button"
-              onClick={() => void sendAppeal()}
-              disabled={appealing}
-              className="shrink-0 rounded-lg border border-zinc-300 px-2.5 py-1 font-medium disabled:text-zinc-300"
-            >
-              {appealing ? "보내는 중…" : "이의제기"}
-            </button>
+          {(notice || (blockedBy && open)) && (
+            <div className="flex shrink-0 flex-col gap-px">
+              {blockedBy && open && (
+                <KimusaeLine
+                  tag={
+                    sanctionLeft
+                      ? sanction?.kind === "stop"
+                        ? "채팅 정지"
+                        : "채팅 금지"
+                      : "얼리기"
+                  }
+                  icon={sanctionLeft ? "ban" : "freeze"}
+                >
+                  {blockedBy}
+                  {sanction && sanctionLeft && (
+                    <span className="mt-[2px] block text-[12px] font-normal text-[#4a5a7d]">
+                      사유: {sanction.reason}
+                      {sanction.appealState === "requested" &&
+                        " · 이의제기를 보냈어요. 운영자가 확인해요."}
+                      {sanction.appealState === "rejected" &&
+                        " · 운영자가 확인했고 조치는 그대로예요."}
+                      {sanction.appealState === "none" && (
+                        <button
+                          type="button"
+                          onClick={() => void sendAppeal()}
+                          disabled={appealing}
+                          className="ml-[6px] rounded-[8px] border border-[#c9cfdd] bg-white px-[8px] py-[1px] text-[12px] font-medium disabled:text-zinc-300"
+                          style={{ color: NAVY }}
+                        >
+                          {appealing ? "보내는 중…" : "이의제기"}
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </KimusaeLine>
+              )}
+              {notice && (
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  className="bg-[#f3f4f8] px-[16px] py-[8px] text-left text-[13px] leading-[18px] text-[#444]"
+                >
+                  {notice}
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      )}
 
-      {open && status === "ready" && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-[11px] text-zinc-400">
-            남의 채팅을 길게 누르면 신고할 수 있어요.
-          </p>
-          {!nickLocked && (
-            <label className="flex items-center gap-2 text-xs text-zinc-500">
-              닉네임
-              <input
-                value={nickname}
-                maxLength={12}
-                onChange={(e) => setNickname(e.target.value)}
-                className="flex-1 rounded-lg border border-zinc-200 px-2 py-1 text-sm text-zinc-800"
-              />
-            </label>
-          )}
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <input
-              value={text}
-              maxLength={CHAT_MAX_CHARS}
-              onChange={(e) => setText(e.target.value)}
-              disabled={Boolean(blockedBy)}
-              placeholder={blockedBy ? "지금은 보낼 수 없어요" : "채팅 보내기"}
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm disabled:bg-zinc-50"
+          {open ? (
+            <InputBar
+              tall={mode === "full"}
+              nickname={nickname}
+              nickLocked={nickLocked}
+              onNickname={setNickname}
+              text={text}
+              onText={setText}
+              disabled={Boolean(blockedBy) || status !== "ready"}
+              blocked={Boolean(blockedBy)}
+              pending={pending}
+              onSubmit={submit}
             />
-            <button
-              type="submit"
-              disabled={pending || !text.trim() || Boolean(blockedBy)}
-              className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:bg-zinc-300"
-            >
-              보내기
-            </button>
-          </form>
-        </div>
+          ) : (
+            <p className="flex h-[52px] shrink-0 items-center justify-center gap-[6px] border-t border-[#eeeef2] text-[14px] text-[#999]">
+              <svg viewBox="0 0 16 16" className="size-[16px]" aria-hidden>
+                <rect
+                  x="3"
+                  y="7"
+                  width="10"
+                  height="7"
+                  rx="1.5"
+                  fill="none"
+                  stroke="#999"
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
+                  fill="none"
+                  stroke="#999"
+                  strokeWidth="1.3"
+                />
+              </svg>
+              닫힌 둥지예요. 채팅은 읽기만 돼요.
+            </p>
+          )}
+        </>
       )}
     </section>
   );
+}
+
+function InputBar({
+  tall,
+  nickname,
+  nickLocked,
+  onNickname,
+  text,
+  onText,
+  disabled,
+  blocked,
+  pending,
+  onSubmit,
+}: {
+  tall: boolean;
+  nickname: string;
+  nickLocked: boolean;
+  onNickname: (v: string) => void;
+  text: string;
+  onText: (v: string) => void;
+  disabled: boolean;
+  blocked: boolean;
+  pending: boolean;
+  onSubmit: () => void;
+}) {
+  const [editNick, setEditNick] = useState(false);
+  return (
+    <div className="shrink-0 border-t border-[#eeeef2] bg-white">
+      {!nickLocked && editNick && (
+        <label className="flex items-center gap-[8px] px-[19px] pt-[8px] text-[13px] text-[#666]">
+          닉네임
+          <input
+            value={nickname}
+            maxLength={12}
+            onChange={(e) => onNickname(e.target.value)}
+            className="flex-1 rounded-[10px] bg-[#f5f5f5] px-[10px] py-[4px] text-[14px] text-[#222]"
+          />
+        </label>
+      )}
+      <form
+        className={`flex items-center gap-[10px] px-[16px] ${tall ? "h-[56px]" : "h-[52px]"}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit();
+        }}
+      >
+        <button
+          type="button"
+          aria-label={nickLocked ? "더하기" : "닉네임 정하기"}
+          onClick={() => !nickLocked && setEditNick((v) => !v)}
+          className="flex size-[32px] shrink-0 items-center justify-center rounded-full bg-[#f5f5f5]"
+        >
+          <svg viewBox="0 0 20 20" className="size-[19px]" aria-hidden>
+            <path
+              d="M10 3.5v13M3.5 10h13"
+              stroke="#444"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+        <span className="flex h-[38px] min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f5f5f5] pr-[12px] pl-[6px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={birdAvatar(nickname)}
+            alt=""
+            className="size-[26px] shrink-0 rounded-full object-cover"
+          />
+          <input
+            value={text}
+            maxLength={CHAT_MAX_CHARS}
+            onChange={(e) => onText(e.target.value)}
+            disabled={disabled}
+            enterKeyHint="send"
+            aria-label="메시지 입력"
+            placeholder={blocked ? "지금은 보낼 수 없어요" : "메시지 입력"}
+            className="min-w-0 flex-1 bg-transparent text-[16px] leading-[23px] text-[#222] outline-none placeholder:text-[#bbb] disabled:text-[#bbb]"
+          />
+          {text.trim() && !disabled ? (
+            <button
+              type="submit"
+              disabled={pending}
+              aria-label="보내기"
+              className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#6a42de] disabled:bg-[#c9bdf2]"
+            >
+              <svg viewBox="0 0 16 16" className="size-[14px]" aria-hidden>
+                <path
+                  d="M8 13V3.5M3.8 7.6 8 3.4l4.2 4.2"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          ) : (
+            <span
+              aria-hidden
+              className="w-[18px] shrink-0 text-center text-[18px] leading-[22px] font-medium text-[#666]"
+            >
+              #
+            </span>
+          )}
+        </span>
+      </form>
+    </div>
+  );
+}
+
+// 키무새 안내 줄(피그마 06: 네이비·회색 한 가지 모양, 종류는 아이콘과 태그로 구분)
+function KimusaeLine({
+  tag,
+  icon,
+  children,
+}: {
+  tag: string;
+  icon: "freeze" | "ban";
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-[8px] bg-[#f3f4f8] py-[8px] pr-[10px] pl-[16px]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/figma/06/kimusae.svg"
+        alt=""
+        className="size-[30px] shrink-0 rounded-full"
+      />
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[8px] gap-y-[2px] pt-[5px]">
+        <span className="text-[14px] leading-[18px] font-bold text-[#222]">
+          키무새
+        </span>
+        <span
+          className="flex items-center gap-[3px] rounded-[8px] bg-[#e3e7f0] py-[3px] pr-[8px] pl-[6px] text-[12px] leading-[14px] font-medium"
+          style={{ color: NAVY }}
+        >
+          {icon === "freeze" ? (
+            <svg viewBox="0 0 14 14" className="size-[13px]" aria-hidden>
+              <path
+                d="M7 1.5v11M2.2 4.2l9.6 5.6M2.2 9.8l9.6-5.6"
+                stroke={NAVY}
+                strokeWidth="1.3"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 14 14" className="size-[13px]" aria-hidden>
+              <circle
+                cx="7"
+                cy="7"
+                r="5.2"
+                fill="none"
+                stroke={NAVY}
+                strokeWidth="1.3"
+              />
+              <path d="M3.4 3.4l7.2 7.2" stroke={NAVY} strokeWidth="1.3" />
+            </svg>
+          )}
+          {tag}
+        </span>
+        <span
+          className="basis-full text-[14px] leading-[18px] font-medium"
+          style={{ color: NAVY }}
+        >
+          {children}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function HiddenAvatar() {
+  return (
+    <span
+      aria-hidden
+      className="relative size-[30px] shrink-0 overflow-hidden rounded-full bg-[#ececf1]"
+    >
+      <i className="absolute top-[7px] left-[10px] size-[10px] rounded-full bg-[#c5c7d0]" />
+      <i className="absolute top-[19px] left-[4px] h-[20px] w-[22px] rounded-full bg-[#c5c7d0]" />
+    </span>
+  );
+}
+
+function Time({ iso }: { iso: string }) {
+  return (
+    <span className="ml-[8px] align-baseline text-[12px] leading-[22px] whitespace-nowrap text-[#999]">
+      {chatTime(iso)}
+    </span>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <p className="px-[25px] py-[10px] text-[14px] text-[#999]">{text}</p>;
 }
 
 function ReasonButton({
@@ -589,7 +1007,7 @@ function ReasonButton({
         e.stopPropagation();
         onClick();
       }}
-      className="ml-1.5 text-[11px] text-zinc-400 underline"
+      className="text-[12px] text-[#6e5cff]"
     >
       {opened ? "닫기" : "이유 보기"}
     </button>
@@ -598,7 +1016,7 @@ function ReasonButton({
 
 function ReasonText({ text }: { text: string | null }) {
   return (
-    <span className="mt-0.5 block text-[11px] text-zinc-500">
+    <span className="mt-0.5 block text-[12px] leading-[18px] text-[#666]">
       {text ?? "불러오는 중…"}
     </span>
   );
