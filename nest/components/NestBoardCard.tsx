@@ -20,6 +20,7 @@ export function NestBoardCard({
   left,
   ring,
   ratio,
+  grid = false,
 }: {
   nest: NestBoardItem;
   open: boolean;
@@ -27,12 +28,13 @@ export function NestBoardCard({
   left: string | null; // 남은 시간("23시간 31분"), 열린 둥지만
   ring: StoryRing;
   ratio: number;
+  grid?: boolean; // 14 닫힌 둥지 전체의 두 칸 격자(192×316)
 }) {
   return (
     <Link
       href={`/nest/${nest.id}`}
       aria-label={`${nest.sectorNames.join(", ")} 둥지${open ? ", 열림" : ", 닫힘"} · ${nest.title}`}
-      className="flex h-[338px] w-[186px] shrink-0 snap-start flex-col items-center gap-[10px] overflow-clip rounded-[22px] bg-white px-[10px] pt-[14px] pb-[12px] tracking-[-0.02em]"
+      className={`flex ${grid ? "h-[316px] w-[192px]" : "h-[338px] w-[186px] snap-start"} shrink-0 flex-col items-center gap-[10px] overflow-clip rounded-[22px] bg-white px-[10px] pt-[14px] pb-[12px] tracking-[-0.02em]`}
     >
       <div className="flex w-full items-center gap-[8px]">
         <div className="flex shrink-0 flex-col items-center gap-[6px]">
@@ -104,7 +106,9 @@ export function NestBoardCard({
         ))}
       </div>
 
-      <div className="flex min-h-0 w-full flex-1 flex-col justify-between rounded-[14px] bg-[#fafafc] px-[10px] py-[9px]">
+      <div
+        className={`flex min-h-0 w-full flex-1 flex-col justify-between bg-[#fafafc] px-[10px] ${grid ? "rounded-[12px] py-[7px]" : "rounded-[14px] py-[9px]"}`}
+      >
         <div className="flex items-center justify-between whitespace-nowrap">
           <span className="text-[13px] leading-[1.2] font-bold text-[#222]">
             과거 신호

@@ -94,3 +94,24 @@ export function passesFilter(
   if (f.day !== null && nest.day !== f.day) return false;
   return true;
 }
+
+// 14 닫힌 둥지 전체: 한 페이지에 4개(2칸 × 2줄)
+export const PAGE_SIZE = 4;
+
+export function pageCount(total: number): number {
+  return Math.max(1, Math.ceil(total / PAGE_SIZE));
+}
+
+// 페이지 번호 줄(피그마 14 "1 2 3 4 5 … 32"): 지금 쪽 둘레 5개 + 처음 · 끝. 건너뛴 곳은 "…".
+export function pageList(current: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const start = Math.max(1, Math.min(current - 2, total - 4));
+  const end = Math.min(total, start + 4);
+  const out: (number | "…")[] = [];
+  if (start > 1) out.push(1);
+  if (start > 2) out.push("…");
+  for (let p = start; p <= end; p++) out.push(p);
+  if (end < total - 1) out.push("…");
+  if (end < total) out.push(total);
+  return out;
+}

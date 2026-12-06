@@ -6,6 +6,8 @@ import {
   filterCount,
   monthGrid,
   NO_FILTER,
+  pageCount,
+  pageList,
   passesFilter,
   sectorSummary,
   seoulDay,
@@ -78,4 +80,13 @@ test("passesFilter", () => {
     filterCount({ ...NO_FILTER, sectors: ["AI"], day: "2026-12-01" }),
     2,
   );
+});
+
+test("pageList: 피그마 14처럼 1쪽이면 1 2 3 4 5 … 32", () => {
+  assert.deepEqual(pageList(1, 32), [1, 2, 3, 4, 5, "…", 32]);
+  assert.deepEqual(pageList(10, 32), [1, "…", 8, 9, 10, 11, 12, "…", 32]);
+  assert.deepEqual(pageList(32, 32), [1, "…", 28, 29, 30, 31, 32]);
+  assert.deepEqual(pageList(2, 3), [1, 2, 3]);
+  assert.equal(pageCount(0), 1);
+  assert.equal(pageCount(5), 2);
 });

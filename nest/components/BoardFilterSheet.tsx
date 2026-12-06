@@ -14,6 +14,7 @@ import {
 // 09에서 고친 값은 '적용'을 눌러야 목록에 걸려요. 10 · 11의 '적용'은 09로 돌아가요.
 
 const GRADIENT = "bg-linear-to-r from-[#6e5cff] to-[#c643fe]";
+export type SheetPage = "main" | "sector" | "date";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 export function BoardFilterSheet({
@@ -21,6 +22,7 @@ export function BoardFilterSheet({
   sectors,
   nestDays,
   today,
+  start = "main",
   onApply,
   onClose,
 }: {
@@ -28,11 +30,12 @@ export function BoardFilterSheet({
   sectors: string[]; // 섹터 이름 62개(정렬된 것)
   nestDays: ReadonlySet<string>; // 둥지가 열린 날(서울 날짜)
   today: string; // 서비스의 오늘(서울 날짜)
+  start?: SheetPage; // 08 '전체 보기' 카드의 섹터로 찾기 · 날짜로 찾기는 10 · 11부터 열어요
   onApply: (f: BoardFilter) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<BoardFilter>(value);
-  const [page, setPage] = useState<"main" | "sector" | "date">("main");
+  const [page, setPage] = useState<SheetPage>(start);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
