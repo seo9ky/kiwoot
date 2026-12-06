@@ -113,3 +113,13 @@ class Rest:
         if status not in (200, 204):
             code = body.get("code") if isinstance(body, dict) else None
             raise RuntimeError(f"{table} 고치기 실패({status} {code or ''})")
+
+    def delete(self, table: str, filters: Dict[str, str]) -> None:
+        """filters에 맞는 줄만 지워요. 조건이 없거나 'eq.'/'in.' 조건이 하나도 없으면 멈춰요(모든 줄을 지우지 않게)."""
+        if not filters or not any(v.startswith(("eq.", "in.")) for v in filters.values()):
+            raise ValueError("조건 없는 지우기는 하지 않아요")
+        headers = dict(self._headers, Prefer="return=minimal")
+        status, body = self._send("DELETE", f"{self._base}/{table}?{urllib.parse.urlencode(filters)}", headers, None)
+        if status not in (200, 204):
+            code = body.get("code") if isinstance(body, dict) else None
+            raise RuntimeError(f"{table} 지우기 실패({status} {code or ''})")
