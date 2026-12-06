@@ -40,6 +40,10 @@ export type SendResult =
         | "frozen"
         | "too_fast"
         | "blocked"
+        | "nickname_empty"
+        | "nickname_too_long"
+        | "nickname_chars"
+        | "nickname_not_allowed"
         | "error";
       endsAt?: string;
     };
@@ -50,6 +54,20 @@ export const CHANNEL_EVENTS = {
   hide: "hide",
   freeze: "freeze",
   restore: "restore", // 운영자가 되돌린 글
+  feed: "feed", // 모이 수(give_feed가 DB에서 보내요)
+  sanction: "sanction", // 누군가 채팅 금지·정지를 받음(누구인지는 보내지 않아요)
+  closed: "closed", // 운영자가 둥지를 닫음
 } as const;
+
+// 알림마다 오가는 값
+export type FreezeEvent = {
+  endsAt: string;
+  minutes?: number; // 1·2·3분
+  reasons?: string[]; // 자동: speed_3x · hidden_15pct · same_text_20pct · reports_5, 운영자: '운영자'
+  auto?: boolean;
+};
+export type FeedEvent = { id: number; feeds: number };
+export type SanctionEvent = { kind: "mute" | "stop"; minutes: number | null };
+export type ClosedEvent = { closedAt: string };
 
 export const CHAT_MAX_CHARS = 500;

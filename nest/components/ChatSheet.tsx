@@ -20,6 +20,7 @@ import {
 import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
 import { markJoined } from "@/lib/marks";
 import { birdAvatar, chatTime, leftLabel } from "@/lib/room";
+import { NICKNAME_TEXT } from "@/lib/nickname-text";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바).
@@ -46,6 +47,7 @@ const FAIL_TEXT: Record<Exclude<SendResult, { ok: true }>["code"], string> = {
   frozen: "채팅창이 얼어 있어요. 잠시 뒤에 보내 주세요.",
   too_fast: "너무 빨리 보내고 있어요. 1초 뒤에 다시 보내 주세요.",
   blocked: "보낼 수 없는 내용이라 전송을 막았어요.",
+  ...NICKNAME_TEXT,
   error: "보내지 못했어요. 잠시 뒤 다시 보내 주세요.",
 };
 

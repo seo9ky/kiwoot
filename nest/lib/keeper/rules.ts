@@ -9,6 +9,7 @@
 // - 이 파일의 낱말 사전은 탐지용이라 화면에 나오지 않아요(wording-ok 표시가 붙은 줄).
 
 import type { ChatState } from "../chat-types";
+import type { NicknameCode } from "../nickname-text";
 
 // 다루는 것(고도화 페이지 3절 ①~⑤를 이용자가 알아보기 쉬운 이름으로 나눔)
 export type RuleCategory =
@@ -659,4 +660,45 @@ export function applyRules(raw: string): RuleResult {
     points: Math.max(...hits.map((h) => h.points)),
     reason: worst.reason,
   };
+}
+
+// ── 닉네임 보기(12/7, 가안) ──────────────────────────────────────
+// 닉네임은 모든 채팅 줄에 보여요. 그래서 채팅과 같은 규칙에 걸리면 쓰지 못하고, 운영·공식 이름(사칭)도 막아요.
+// 쓸 수 있는 글자: 한글·영문·숫자·띄어쓰기·밑줄(_)·점(.)·붙임표(-), 1~12자.
+// 서버(프로필 만들기)만 불러요. 화면 안내 문구는 lib/nickname-text.ts에 있어요.
+export const NICKNAME_MAX = 12; // lib/nickname-text.ts의 NICKNAME_MAX와 같게
+const NICK_ALLOWED = /^[\p{Script=Hangul}A-Za-z0-9 _.-]+$/u;
+// 한글 채움 문자는 한글로 분류되지만 보이지 않아요.
+const NICK_FILLER = /[\u115F\u1160\u3164\uFFA0]/u;
+// 운영·공식으로 보이는 이름(사칭 막기). 탐지용 낱말이라 화면에 나오지 않아요.
+const NICK_RESERVED = [
+  "키무새",
+  "운영자",
+  "운영진",
+  "관리자",
+  "관리팀",
+  "공식",
+  "키움",
+  "kiwoom",
+  "admin",
+  "operator",
+];
+
+export type NicknameCheck =
+  | { ok: true; nickname: string }
+  | { ok: false; code: NicknameCode };
+
+export function checkNickname(raw: string): NicknameCheck {
+  const nickname = raw.replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
+  if (nickname.length === 0) return { ok: false, code: "nickname_empty" };
+  if ([...nickname].length > NICKNAME_MAX)
+    return { ok: false, code: "nickname_too_long" };
+  if (!NICK_ALLOWED.test(nickname) || NICK_FILLER.test(nickname))
+    return { ok: false, code: "nickname_chars" };
+  const flat = compact(normalize(nickname));
+  if (NICK_RESERVED.some((w) => flat.includes(w)))
+    return { ok: false, code: "nickname_not_allowed" };
+  if (applyRules(nickname).hits.length > 0)
+    return { ok: false, code: "nickname_not_allowed" };
+  return { ok: true, nickname };
 }
