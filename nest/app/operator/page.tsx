@@ -3,7 +3,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { isOperator, operatorConfigured } from "@/lib/operator";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { isOpen, remainingText } from "@/lib/clock";
+import { hoursAgoIso, isOpen, remainingText } from "@/lib/clock";
+import { CATEGORY_TEXT } from "@/lib/keeper/rules";
+import {
+  categoriesFromHits,
+  summarizeJudgements,
+  type JudgedRow,
+} from "@/lib/keeper/reasons";
 import {
   LoginForm,
   LogoutButton,
@@ -134,13 +140,24 @@ async function OperatorBody() {
       </p>
     );
   }
-  const [stmts, reviews, held, reported, appeals] = await Promise.all([
+  // 판정 현황: 최근 24시간 채팅의 상태·걸린 규칙·판정 시간만 읽어요(원문은 읽지 않아요).
+  const since = hoursAgoIso(24);
+  const [stmts, reviews, held, reported, appeals, judged] = await Promise.all([
     admin.rpc("operator_statements", { p_limit: 50 }),
     admin.rpc("operator_review_list", { p_only_open: true, p_limit: 50 }),
     admin.rpc("operator_held_votes"),
     admin.rpc("operator_reported_chat", { p_limit: 50 }),
     admin.rpc("operator_appeals"),
+    admin
+      .from("chat_messages")
+      .select("state, rule_hits, judge_ms")
+      .gte("created_at", since)
+      .order("id", { ascending: false })
+      .limit(5000),
   ]);
+  const summary = judged.error
+    ? null
+    : summarizeJudgements((judged.data ?? []) as JudgedRow[]);
   const statements = (stmts.data ?? []) as StatementRow[];
   const reviewRows = (reviews.data ?? []) as ReviewRow[];
   const heldRows = (held.data ?? []) as HeldRow[];
@@ -236,6 +253,55 @@ async function OperatorBody() {
       </section>
 
       <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">둥지 지킴이 판정 현황</h2>
+        <p className="text-[11px] text-zinc-400">
+          최근 24시간 모든 둥지의 채팅이에요(최근 5,000건까지). 한 글이 여러
+          구분에 걸리면 구분마다 세요.
+        </p>
+        {!summary ? (
+          <p className="text-sm text-zinc-500">
+            판정 현황을 불러오지 못했어요.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 px-4 py-3 text-sm">
+            <p>
+              채팅 {summary.total}건 · 그대로 {summary.states.shown} · 일부 가림{" "}
+              {summary.states.partly_masked} · 가린 채팅 {summary.states.hidden}{" "}
+              · 전송 차단 {summary.states.blocked}
+            </p>
+            {summary.categories.length === 0 ? (
+              <p className="text-xs text-zinc-400">걸린 글이 없어요.</p>
+            ) : (
+              <table className="text-xs">
+                <thead className="text-zinc-400">
+                  <tr>
+                    <th className="py-0.5 text-left font-normal">구분</th>
+                    <th className="py-0.5 text-right font-normal">규칙</th>
+                    <th className="py-0.5 text-right font-normal">분류 모델</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.categories.map((c) => (
+                    <tr key={c.category}>
+                      <td className="py-0.5">{CATEGORY_TEXT[c.category]}</td>
+                      <td className="py-0.5 text-right">{c.rule}</td>
+                      <td className="py-0.5 text-right">{c.model}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="text-xs text-zinc-500">
+              모델 판정이 온 글 {summary.judged}건
+              {summary.p50 !== null &&
+                ` · 판정 시간 가운데값 ${summary.p50}ms · 느린 쪽(95%) ${summary.p95}ms`}{" "}
+              · 0.3초보다 늦음 {summary.late}건
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h2 className="font-semibold">검토 목록</h2>
         <p className="text-[11px] text-zinc-400">
           둥지 지킴이가 가린 글이에요. 원문은 이 화면에만 보여요. 되돌리면 글이
@@ -258,7 +324,12 @@ async function OperatorBody() {
               <span className="text-[11px] text-zinc-400">
                 둥지 {r.nest_id} · {r.nickname} ·{" "}
                 {STATE_TEXT[r.state] ?? r.state} ·{" "}
-                {r.rule_hits.join(", ") || "규칙 없음"}
+                {categoriesFromHits(r.rule_hits)
+                  .map(
+                    (c) =>
+                      `${CATEGORY_TEXT[c.category]}${c.source === "model" ? "(모델)" : ""}`,
+                  )
+                  .join(", ") || "규칙 없음"}
                 {r.judge_ms !== null && ` · 판정 ${r.judge_ms}ms`}
               </span>
               <p className="text-sm break-words">{r.body}</p>
