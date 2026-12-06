@@ -1,0 +1,114 @@
+"""키움 받기 시험. 키움을 부르지 않고 가짜 응답으로만 해요. 가격은 지어낸 숫자예요."""
+import datetime as dt
+import json
+import unittest
+
+from report.kiwoom.client import Kiwoom, KiwoomError, Reply, keys_only, number
+from report.kiwoom.daily import INDEX_SPEC, STOCK_SPEC, fetch_daily, parse_row
+from report.kiwoom.load_daily import needs_full_reload, pick
+
+
+def days(n, end=dt.date(2026, 11, 30)):
+    out, d = [], end
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d)
+        d -= dt.timedelta(days=1)
+    return out  # 최근 날부터
+
+
+class FakeKiwoom:
+    """토큰 발급과 ka10081을 흉내. 한 쪽에 page줄, 최근 날부터 과거로."""
+
+    def __init__(self, n=25, page=10, fail_429=0):
+        self.dates, self.page, self.fail_429, self.seen = days(n), page, fail_429, []
+
+    def __call__(self, url, headers, data):
+        body = json.loads(data)
+        self.seen.append((url, dict(headers), body))
+        if url.endswith("/oauth2/token"):
+            assert body == {"grant_type": "client_credentials", "appkey": "APP", "secretkey": "SECRET"}
+            return Reply(200, {"token": "TKN", "token_type": "bearer", "expires_dt": "20261207000000", "return_code": 0}, {})
+        if self.fail_429:
+            self.fail_429 -= 1
+            return Reply(429, {}, {})
+        assert headers["authorization"] == "Bearer TKN" and headers["api-id"] == "ka10081"
+        assert body["upd_stkpc_tp"] == "1"
+        start = int(headers.get("next-key", "0"))
+        chunk = self.dates[start:start + self.page]
+        rows = [{"dt": d.strftime("%Y%m%d"), "cur_prc": f"{1000 + i}", "open_pric": "+990", "high_pric": "1010",
+                 "low_pric": "-980", "trde_qty": "12345"} for i, d in enumerate(chunk, start)]
+        more = start + self.page < len(self.dates)
+        hdr = {"cont-yn": "Y", "next-key": str(start + self.page)} if more else {"cont-yn": "N"}
+        return Reply(200, {"stk_dt_pole_chart_qry": rows, "return_code": 0}, hdr)
+
+
+def client(fake):
+    return Kiwoom("APP", "SECRET", transport=fake, sleep=lambda s: None)
+
+
+class KiwoomTest(unittest.TestCase):
+    def test_number(self):
+        self.assertEqual(number("+1,234"), 1234.0)
+        self.assertEqual(number("-980"), 980.0)
+        self.assertIsNone(number(""))
+        self.assertIsNone(number(None))
+
+    def test_parse_row(self):
+        r = parse_row({"dt": "20261130", "cur_prc": "1000", "open_pric": "+990", "trde_qty": "5"})
+        self.assertEqual((r["trade_date"], r["close"], r["open"], r["volume"]), (dt.date(2026, 11, 30), 1000.0, 990.0, 5))
+        self.assertIsNone(parse_row({"dt": "", "cur_prc": "1"}))
+
+    def test_paging_until_since(self):
+        fake = FakeKiwoom(n=25, page=10)
+        dates = fake.dates
+        rows = fetch_daily(client(fake), STOCK_SPEC, "005930", since=dates[14], until=dates[0])
+        self.assertEqual([r["trade_date"] for r in rows], sorted(dates[:15]))
+        calls = [s for s in fake.seen if not s[0].endswith("/oauth2/token")]
+        self.assertEqual(len(calls), 2)  # 15일이 넘어간 둘째 쪽에서 멈춤
+        self.assertEqual(calls[0][2]["base_dt"], dates[0].strftime("%Y%m%d"))
+        self.assertNotIn("next-key", calls[0][1])
+        self.assertEqual(calls[1][1]["next-key"], "10")
+        self.assertEqual(len([s for s in fake.seen if s[0].endswith("/oauth2/token")]), 1)  # 토큰은 한 번
+
+    def test_retry_on_429(self):
+        fake = FakeKiwoom(n=5, page=10, fail_429=2)
+        rows = fetch_daily(client(fake), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
+        self.assertEqual(len(rows), 5)
+
+    def test_unconfirmed_index_refused(self):
+        with self.assertRaises(KiwoomError):
+            fetch_daily(client(FakeKiwoom()), INDEX_SPEC, "001", dt.date(2026, 1, 1), dt.date(2026, 2, 1))
+
+    def test_token_error_hides_keys(self):
+        def bad(url, headers, data):
+            return Reply(401, {"return_code": 3, "return_msg": "인증 실패"}, {})
+        with self.assertRaises(KiwoomError) as e:
+            client(bad).token()
+        self.assertNotIn("SECRET", str(e.exception))
+        self.assertNotIn("APP", str(e.exception))
+
+    def test_keys_only(self):
+        shape = keys_only({"a": [{"dt": "20261130", "cur_prc": "1"}], "return_code": 0})
+        self.assertEqual(shape, {"a": ["1개", {"dt": "str", "cur_prc": "str"}], "return_code": "int"})
+
+
+class LoadTest(unittest.TestCase):
+    def test_reload_when_adjusted_close_changes(self):
+        d = dt.date(2026, 11, 27)
+        self.assertFalse(needs_full_reload({d: 1000.0}, [{"trade_date": d, "close": 1004.0}]))
+        self.assertTrue(needs_full_reload({d: 1000.0}, [{"trade_date": d, "close": 500.0}]))  # 2:1 분할
+
+    def test_pick_domestic(self):
+        stocks = [
+            {"id": "K1", "market": "국내", "kiwoom_code": "000001", "sector_id": "N01"},
+            {"id": "K2", "market": "국내", "kiwoom_code": "000002", "sector_id": "N02"},
+            {"id": "U1", "market": "해외", "kiwoom_code": "AAA", "sector_id": "N01"},
+        ]
+        self.assertEqual([s["id"] for s in pick(stocks, None, None)], ["K1", "K2"])
+        self.assertEqual([s["id"] for s in pick(stocks, ["N01"], None)], ["K1"])
+        self.assertEqual([s["id"] for s in pick(stocks, None, ["000002"])], ["K2"])
+
+
+if __name__ == "__main__":
+    unittest.main()
