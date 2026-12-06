@@ -35,6 +35,18 @@ jobs:
         working-directory: keeper/serve
         run: python3 -m unittest discover -s tests
 
+  report:
+    name: 둥지 리포트 계산
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 시험 (지어낸 가격)
+        run: python3 -m unittest discover -s report/tests -t .
+
   nest:
     name: 웹 (앱이 생긴 뒤부터)
     runs-on: ubuntu-latest
