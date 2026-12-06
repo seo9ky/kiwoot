@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
+# ---
+# api_id: ka10001
+# api_name: 주식기본정보요청
+# api_url: /api/dostk/stkinfo
+# menu_path: 국내주식 > 종목정보 > 주식기본정보요청(ka10001)
+# official_example: examples/국내주식/종목정보/get_domestic_stock_info.py
+# checked: 2026-12-06, 키움 공식 저장소 Kiwoom-REST-API 9234fda(2026-12-03 판)의 예제·스펙과 대조(mac = 시가총액, 단위 억원)
+# ---
 """키움 시가총액을 받아 stocks.market_cap에 넣어요(석이 컴퓨터. 키·IP 등록 필요).
 
 둥지 화면의 종목 줄은 시가총액순이 기본이에요(루트 CLAUDE.md 4절). 화면은 값을 보여 주지 않고 정렬에만 써요.
 
 요청 형식 (12/6 석이가 005930으로 확인: mac 칸에 값이 나옴)
     - 주식기본정보 ka10001: POST /api/dostk/stkinfo, 몸통 stk_cd. 응답의 mac(시가총액)을 써요.
-      (공개된 안내 글 기준. 공식 화면은 읽지 못했어요.) 단위는 억원으로 추정해요. 정렬에만 쓰니 단위가 달라도 순서는 같아요.
+      (키움 공식 예제·스펙과 같음.) 단위는 억원이에요(공식 스펙 '단위: 억원'). 화면은 정렬에만 써요.
     - 처음엔 --code 005930 --dry-run 으로 값과 응답 칸 이름을 봐요. mac 칸이 없으면 칸 이름만 찍고 멈춰요.
     - 미국 종목은 요청 형식을 확인하기 전이라 건너뛰어요.
 
@@ -38,6 +46,18 @@ class ShapeError(KiwoomError):
 
 
 def market_cap(kiwoom: Kiwoom, code: str) -> Optional[float]:
+    """종목 하나의 시가총액(억원)을 받아요.
+
+    Args:
+        kiwoom: 키움 연결
+        code: 종목코드. 예: '005930'
+
+    Returns:
+        시가총액(억원). 값이 비었거나 0이면 None.
+
+    Raises:
+        ShapeError: 응답에 mac 칸이 없을 때(요청 형식이 다를 때). 부르는 쪽이 전체를 멈춰요.
+    """
     page, _ = kiwoom.call(API_ID, PATH, {"stk_cd": code})
     if FIELD not in page:
         raise ShapeError(f"{API_ID} 응답에 '{FIELD}' 칸이 없어요. 응답 모양: {keys_only(page)}")

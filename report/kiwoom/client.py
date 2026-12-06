@@ -1,3 +1,11 @@
+# ---
+# api_id: au10001
+# api_name: 접근토큰 발급
+# api_url: /oauth2/token
+# menu_path: OAuth 인증 > 접근토큰발급 > 접근토큰 발급(au10001)
+# official_example: examples/OAuth 인증/접근토큰발급/create_access_token.py
+# checked: 2026-12-06, 키움 공식 저장소 Kiwoom-REST-API 9234fda(2026-12-03 판)의 스펙(kiwoom/_data/kiwoom_api_spec.json)과 대조
+# ---
 """둥지 리포트 · 키움 REST API 부르기 (석이 컴퓨터에서만. 키와 IP 등록이 필요해요)
 
 Claude는 이 코드를 쓰기만 하고 실행하지 않아요(루트 CLAUDE.md 3절 2번).
@@ -6,8 +14,9 @@ Claude는 이 코드를 쓰기만 하고 실행하지 않아요(루트 CLAUDE.md
     - 공식 안내(openapi.kiwoom.com/guide/apiguide): 주소 https://api.kiwoom.com(실전)·https://mockapi.kiwoom.com(모의),
       접근토큰 발급 POST /oauth2/token, 몸통 grant_type=client_credentials·appkey·secretkey,
       응답 token·token_type·expires_dt·return_code·return_msg, 토큰 발급은 초당 5회까지
-    - 공식 Postman을 옮긴 글(AlgoLab, 2026): TR 호출 머리글 authorization: Bearer <token>, api-id,
-      연속조회는 응답 머리글 cont-yn='Y'와 next-key를 다음 요청 머리글로 다시 보냄
+    - 키움 공식 저장소(Kiwoom-REST-API 9234fda(2026-12-03 판), 12/6 대조): 토큰 au10001의 몸통·응답 칸이 위와 같고,
+      TR 호출 머리글 authorization: Bearer <token>·api-id, 연속조회는 응답 머리글 cont-yn='Y'와
+      next-key를 다음 요청 머리글로 다시 보냄(공식 런타임 kiwoom/core/client.py와 같음)
     - 확인하지 못함: TR 전체의 초당 한도. 그래서 기본 간격을 넉넉히(0.25초) 두고, 429를 받으면 기다려요.
 
 값 (저장소 맨 위 .env. 값은 석이만 넣어요. 이 코드는 값을 화면에 찍지 않아요)
@@ -114,6 +123,14 @@ class Kiwoom:
 
     # ── 토큰 ──
     def token(self) -> str:
+        """접근토큰(au10001)을 받아 두고 다시 써요.
+
+        Returns:
+            토큰 문자열. 한 번 받으면 이 객체가 사는 동안 다시 받지 않아요.
+
+        Raises:
+            KiwoomError: 상태가 200이 아니거나 응답에 token이 없을 때. 메시지에 키는 넣지 않아요.
+        """
         if self._token:
             return self._token
         app, secret = self._keys
@@ -127,6 +144,20 @@ class Kiwoom:
 
     # ── TR 한 번(연속조회 한 쪽) ──
     def call(self, api_id: str, path: str, body: dict, next_key: Optional[str] = None) -> Tuple[dict, Optional[str]]:
+        """TR 한 번(연속조회의 한 쪽)을 불러요.
+
+        Args:
+            api_id: 키움 API ID. 예: 'ka10081'
+            path: 주소 뒤쪽. 예: '/api/dostk/chart'
+            body: 요청 몸통(공식 스펙의 요청 칸 이름 그대로)
+            next_key: 앞 쪽 응답의 next-key. 있으면 cont-yn='Y'와 함께 보내요
+
+        Returns:
+            (응답 몸통, 다음 쪽 next-key). 다음 쪽이 없으면 next-key는 None이에요.
+
+        Raises:
+            KiwoomError: 상태가 200이 아니거나 return_code가 0이 아닐 때, 429·네트워크 오류가 5번 계속될 때.
+        """
         headers = {"authorization": f"Bearer {self.token()}", "api-id": api_id}
         if next_key:
             headers.update({"cont-yn": "Y", "next-key": next_key})
