@@ -65,10 +65,11 @@ function CardShell({ children }: { children: React.ReactNode }) {
             className="block h-[18.398px] w-[73.541px]"
           />
         </h2>
-        {/* 목록 아이콘: 08 둥지 목록을 만들면 /nests 링크로 바꿔요(지금은 누를 곳이 없어요) */}
-        <span
+        {/* 목록 아이콘: 08 둥지 목록으로 가요 */}
+        <Link
+          href="/nests"
+          aria-label="둥지 목록"
           className="absolute left-[358px] top-[17px] flex items-center overflow-clip"
-          aria-hidden
         >
           <Img
             src="/figma/04/icon-list.svg"
@@ -76,7 +77,7 @@ function CardShell({ children }: { children: React.ReactNode }) {
             height={24}
             className="block size-[24px]"
           />
-        </span>
+        </Link>
       </div>
       <div className="flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pb-[18px] pl-[12px] pt-[10px]">
         {children}
@@ -254,7 +255,7 @@ function Story({
 }
 
 // 원 68px: 테두리(굵기 3) · 흰 여백 3 · 그림 56
-function StoryIcon({
+export function StoryIcon({
   id,
   thumbnailSvg,
   ring,
