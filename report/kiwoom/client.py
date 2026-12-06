@@ -94,15 +94,23 @@ class Kiwoom:
     def _post(self, path: str, headers: Dict[str, str], body: dict) -> Reply:
         data = json.dumps(body).encode("utf-8")
         headers = {"content-type": "application/json;charset=UTF-8", **headers}
+        last = "한도 초과(429)"
         for attempt in range(5):
             self._wait_turn()
-            reply = self._send(self.base + path, headers, data)
+            try:
+                reply = self._send(self.base + path, headers, data)
+            except OSError as e:  # 응답 시간 초과·연결 끊김(TimeoutError, URLError 등): 잠깐 쉬고 다시
+                self.calls += 1
+                last = f"네트워크 오류({type(e).__name__})"
+                self._sleep(min(30.0, 2.0 * 2**attempt))
+                continue
             self.calls += 1
             if reply.status == 429:
+                last = "한도 초과(429)"
                 self._sleep(min(30.0, 1.0 * 2**attempt))
                 continue
             return reply
-        raise KiwoomError("키움 한도 초과(429)가 계속돼요. 간격(min_interval)을 늘려요.")
+        raise KiwoomError(f"키움 {last}가 5번 계속돼요. 잠시 뒤 다시 돌리면 빈 날짜만 이어 받아요.")
 
     # ── 토큰 ──
     def token(self) -> str:

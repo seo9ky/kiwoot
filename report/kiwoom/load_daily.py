@@ -110,7 +110,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for i, stock in enumerate(stocks, 1):
         try:
             print(f"[{i}/{len(stocks)}] " + load_stock(kiwoom, rest, stock, a.since, a.until))
-        except (KiwoomError, RuntimeError) as e:
+        except (KiwoomError, RuntimeError, OSError) as e:  # 한 종목이 실패해도 다음 종목으로
             failed += 1
             print(f"[{i}/{len(stocks)}] {stock['id']} 실패: {e}")
     print(f"끝. 실패 {failed}개, 키움 요청 {kiwoom.calls}번")
