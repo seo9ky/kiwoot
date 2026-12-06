@@ -20,8 +20,9 @@
 | `npm run lint` | 코드 검사(ESLint) |
 | `npm run typecheck` | 타입 검사(경로 타입을 만든 뒤 `tsc`) |
 | `npm run build` | 배포용으로 묶어 보기 |
+| `npm test` | 둥지 지킴이 0·1단계 규칙 시험(`lib/keeper/rules.test.mjs`) |
 
-GitHub 검사는 `npm ci` → `lint` → `typecheck`를 돌려요.
+GitHub 검사는 `npm ci` → `lint` → `typecheck` → `test`를 돌려요.
 
 ## 만드는 화면 (시연 동선만)
 
@@ -54,6 +55,7 @@ GitHub 검사는 `npm ci` → `lint` → `typecheck`를 돌려요.
   - 만든 곳(12/6): 화면 `components/ChatSheet.tsx`, 서버 함수 `app/nest/[id]/chat-actions.ts`, 규칙(0·1단계, 가안) `lib/keeper/rules.ts`, 모델 부르기 `lib/keeper/judge.ts`, DB 함수 `post_chat()`·`recent_chat()`(`supabase/migrations/20261206120000_chat.sql`).
   - 로그인은 시연용 익명 로그인(Supabase Anonymous Sign-ins)이에요. 처음 보낼 때 닉네임으로 프로필을 만들어요.
   - 운영자 화면(12/6): `/operator`. 암호(`OPERATOR_PASSCODE`)로 들어와요. 둥지 열기·닫기·다시 열기(리허설용), 채팅창 얼리기, 검토 목록(원문은 이 화면에만), 이의제기, 신고된 채팅, 이상 투표 확인. 시연용 시계는 확정 전이라 닫기·다시 열기 버튼으로 대신해요.
+  - 규칙(0·1단계, 12/6 넓힘, 가안): 노션 '키무새 관리·감독 기능 고도화' 3절의 다섯 가지(개인정보, 리딩·외부 유도·사칭·불법 광고, 투자 권유·매매 선동·허위정보 의심, 욕설·혐오, 도배)와 우회 표기(자모 분리, 기호 끼우기, 한글 숫자, 보이지 않는 문자). 허위정보 의심은 벌점 없이 가리고 운영자가 봐요.
   - 신고(12/6, 가안): 남의 채팅을 길게 눌러 신고해요. 화면은 `report_chat()`만 불러요. 신고 건수는 화면에 보이지 않아요.
   - 이의제기(12/6, 가안): 조치를 받은 본인에게만 사유와 버튼이 보여요. 화면은 `appeal_sanction()`만 불러요.
   - 모델 점수는 늘 기록하지만, 실제로 가리는 것은 `KEEPER_MODEL_ACTS=on`일 때만이에요(학습한 모델이 오기 전에는 규칙만 가려요).

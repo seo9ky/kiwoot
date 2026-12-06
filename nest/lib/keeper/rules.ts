@@ -1,16 +1,40 @@
-// 둥지 지킴이 0단계(표기 변형 풀기)와 1단계(규칙). 노션 개발 페이지 8절·17절.
+// 둥지 지킴이 0단계(표기 변형 풀기)와 1단계(규칙).
+// 기준: 노션 '키무새 관리·감독 기능 고도화' 3절(다루는 것)·4절(4단계 판정)·5절(조치), 개발 페이지 8절·17절.
 // 이 파일은 순수 함수만 둬요(서버·시험 어디서나 돌아요). 채팅 원문을 밖으로 보내지 않아요.
 //
-// 가안이에요. 규칙 목록과 벌점은 둥지 지킴이(팀원1)·석이가 고쳐요.
-// - 벌점: 가벼움 1 · 보통 3 · 무거움 5 (12/5 가안)
+// 가안이에요. 낱말 목록과 벌점은 둥지 지킴이(팀원1)·석이가 고쳐요.
+// - 벌점: 가벼움 1 · 보통 3 · 무거움 5 (12/5 가안). 0은 벌점 없이 가리고 사람이 봐요.
 // - 처리: 일부 가림(partly_masked) · 가린 채팅(hidden) · 전송 차단(blocked)
+// - 오를지 내릴지에 대한 의견은 어느 쪽이든 위반이 아니에요. 방향이 아니라 행위(권유·선동·유도)를 봐요.
+// - 이 파일의 낱말 사전은 탐지용이라 화면에 나오지 않아요(wording-ok 표시가 붙은 줄).
 
 import type { ChatState } from "../chat-types";
 
+// 다루는 것(고도화 페이지 3절 ①~⑤를 이용자가 알아보기 쉬운 이름으로 나눔)
+export type RuleCategory =
+  | "personal_info" // ① 개인정보
+  | "solicit" // ② 리딩·외부 유도·불법 영업·사칭
+  | "investment_advice" // ③ 투자권유(수익 장담·단정적 매매 권유)
+  | "incite" // ③ 매매 선동
+  | "rumor" // ③ 허위정보 의심(내부 정보 주장)
+  | "abuse" // ④ 욕설·혐오
+  | "flood"; // ⑤ 도배
+
+export const CATEGORY_TEXT: Record<RuleCategory, string> = {
+  personal_info: "개인정보",
+  solicit: "리딩·외부 유도",
+  investment_advice: "투자 권유",
+  incite: "매매 선동",
+  rumor: "허위정보 의심",
+  abuse: "욕설·혐오",
+  flood: "도배",
+};
+
 export type RuleHit = {
   rule: string;
+  category: RuleCategory;
   state: Exclude<ChatState, "shown">;
-  points: 1 | 3 | 5;
+  points: 0 | 1 | 3 | 5;
   reason: string;
 };
 
@@ -30,126 +54,592 @@ const STATE_ORDER: Record<ChatState, number> = {
 };
 const MASK = "●●●";
 
-// 0단계: 표기 변형 풀기. 전각·호환 문자 정리(NFKC), 보이지 않는 문자 빼기.
-export function normalize(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
+// ── 0단계: 표기 변형 풀기 ──────────────────────────────────────
+
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+const JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+const JONG = [
+  "",
+  "ㄱ",
+  "ㄲ",
+  "ㄳ",
+  "ㄴ",
+  "ㄵ",
+  "ㄶ",
+  "ㄷ",
+  "ㄹ",
+  "ㄺ",
+  "ㄻ",
+  "ㄼ",
+  "ㄽ",
+  "ㄾ",
+  "ㄿ",
+  "ㅀ",
+  "ㅁ",
+  "ㅂ",
+  "ㅄ",
+  "ㅅ",
+  "ㅆ",
+  "ㅇ",
+  "ㅈ",
+  "ㅊ",
+  "ㅋ",
+  "ㅌ",
+  "ㅍ",
+  "ㅎ",
+];
+const SYLLABLE_BASE = 0xac00;
+
+// NFKC는 낱자(ㅋ, ㅅ 같은 호환 자모)를 첫소리·가운뎃소리·끝소리 자모로 바꿔요. 다시 낱자로 돌려요.
+const CONJOINING_JAMO = new RegExp(
+  "[\\u1100-\\u1112\\u1161-\\u1175\\u11A8-\\u11C2]",
+  "g",
+);
+function toCompatJamo(text: string): string {
+  return text.replace(CONJOINING_JAMO, (c) => {
+    const code = c.charCodeAt(0);
+    if (code <= 0x1112) return CHO[code - 0x1100];
+    if (code <= 0x1175) return JUNG[code - 0x1161];
+    return JONG[code - 0x11a8 + 1];
+  });
 }
 
-// 비교용: 띄어쓰기와 기호를 모두 뺀 모양(예: '오 픈 채 팅' → '오픈채팅')
-function compact(text: string): string {
-  return text.toLowerCase().replace(/[\s\p{P}\p{S}_]/gu, "");
+// 보이지 않는 문자(폭 없는 공백, 줄 바꿈 방지 문자, 소프트 하이픈). 문자열로 적어 둬요(편집기가 바꾸지 않게).
+const INVISIBLE = new RegExp("[\\u200B-\\u200D\\u2060\\uFEFF\\u00AD]", "g");
+
+// 전각·호환 문자 정리(NFKC), 보이지 않는 문자 빼기. 원문은 따로 그대로 남아요.
+export function normalize(text: string): string {
+  return toCompatJamo(text.normalize("NFKC").replace(INVISIBLE, ""));
 }
+
+// 자모 분리(예: 'ㅇㅗㅍㅡㄴ')를 한 글자로 다시 묶어요. 받침만 떨어진 경우('오프ㄴ')도 붙여요.
+export function composeJamo(text: string): string {
+  const chars = Array.from(text);
+  const out: string[] = [];
+  const isVowel = (c: string | undefined) => !!c && JUNG.includes(c);
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    const cho = CHO.indexOf(c);
+    if (cho >= 0 && isVowel(chars[i + 1])) {
+      const jung = JUNG.indexOf(chars[i + 1]);
+      let jong = 0;
+      const next = chars[i + 2];
+      const jongIndex = next ? JONG.indexOf(next) : -1;
+      if (jongIndex > 0 && !isVowel(chars[i + 3])) {
+        jong = jongIndex;
+      }
+      out.push(
+        String.fromCharCode(SYLLABLE_BASE + (cho * 21 + jung) * 28 + jong),
+      );
+      i += jong > 0 ? 2 : 1;
+      continue;
+    }
+    // 받침 없는 글자 뒤에 떨어진 받침
+    const last = out[out.length - 1];
+    const after = chars[i + 1];
+    const afterIsJamo =
+      !!after && (CHO.includes(after) || JUNG.includes(after));
+    if (JONG.indexOf(c) > 0 && !afterIsJamo && last && last.length === 1) {
+      const lastCode = last.charCodeAt(0) - SYLLABLE_BASE;
+      if (lastCode >= 0 && lastCode < 11172 && lastCode % 28 === 0) {
+        out[out.length - 1] = String.fromCharCode(
+          SYLLABLE_BASE + lastCode + JONG.indexOf(c),
+        );
+        continue;
+      }
+    }
+    out.push(c);
+  }
+  return out.join("");
+}
+
+// 비교용: 소문자, 띄어쓰기·기호 빼기, 자모 묶기(예: '오 픈 채 팅' → '오픈채팅')
+export function compact(text: string): string {
+  return composeJamo(text.toLowerCase().replace(/[\s\p{P}\p{S}_]/gu, ""));
+}
+
+// 한글로 쓴 숫자를 숫자로(전화번호 우회 표기 찾기용)
+const KOREAN_DIGITS: Record<string, string> = {
+  공: "0",
+  영: "0",
+  일: "1",
+  이: "2",
+  삼: "3",
+  사: "4",
+  오: "5",
+  육: "6",
+  륙: "6",
+  칠: "7",
+  팔: "8",
+  구: "9",
+};
+function koreanDigitsPhone(flat: string): boolean {
+  const run = /[공영일이삼사오육륙칠팔구0-9]{10,11}/g;
+  for (const m of flat.matchAll(run)) {
+    const korean = Array.from(m[0]).filter((c) => c in KOREAN_DIGITS).length;
+    if (korean < 3) continue;
+    const digits = Array.from(m[0])
+      .map((c) => KOREAN_DIGITS[c] ?? c)
+      .join("");
+    if (/^01[016-9]\d{7,8}$/.test(digits)) return true;
+  }
+  return false;
+}
+
+// ── 1단계: 규칙 ───────────────────────────────────────────────
 
 type MaskRule = {
   rule: string;
-  pattern: RegExp;
-  state: RuleHit["state"];
-  points: RuleHit["points"];
-  reason: string;
-};
-type WordRule = {
-  rule: string;
-  words: string[];
+  category: RuleCategory;
+  pattern: RegExp; // g 플래그
+  valid?: (match: string) => boolean; // 검증식(카드번호 등)
   state: RuleHit["state"];
   points: RuleHit["points"];
   reason: string;
 };
 
-// 글 일부를 가리는 규칙: 걸린 곳만 ●●●로 바꿔요.
+function luhn(match: string): boolean {
+  const digits = match.replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+
+function accountLike(match: string): boolean {
+  const digits = match.replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 16;
+}
+
+// 글 일부를 가리는 규칙(① 개인정보). 걸린 곳만 ●●●로 바꿔요. 위에서부터 차례로 봐요.
 const MASK_RULES: MaskRule[] = [
   {
     rule: "personal_id_number",
-    pattern: /\d{6}\s*[-.]?\s*[1-4]\d{6}/g,
+    category: "personal_info",
+    pattern:
+      /\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\s*[-.]?\s*[1-8]\d{6}/g,
     state: "blocked",
     points: 5,
-    reason: "개인 식별 번호 형식",
+    reason: "주민등록번호 형식",
+  },
+  {
+    rule: "card_number",
+    category: "personal_info",
+    pattern: /\b(?:\d[ -]?){12,18}\d\b/g,
+    valid: luhn,
+    state: "partly_masked",
+    points: 1,
+    reason: "카드번호 형식",
   },
   {
     rule: "phone_number",
-    pattern: /01[016-9]\s*[-.]?\s*\d{3,4}\s*[-.]?\s*\d{4}/g,
+    category: "personal_info",
+    pattern:
+      /(?:\+?82[\s.-]?)?0(?:1[016-9]|2|[3-6][1-5])\s*[-.)]?\s*\d{3,4}\s*[-.]?\s*\d{4}/g,
     state: "partly_masked",
     points: 1,
     reason: "전화번호 형식",
   },
+  {
+    rule: "email",
+    category: "personal_info",
+    pattern: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
+    state: "partly_masked",
+    points: 1,
+    reason: "이메일 주소",
+  },
+  {
+    rule: "account_number",
+    category: "personal_info",
+    pattern: /\b\d{2,6}-\d{2,6}-\d{2,7}(?:-\d{1,3})?\b/g,
+    valid: accountLike,
+    state: "partly_masked",
+    points: 1,
+    reason: "계좌번호 형식",
+  },
+  {
+    rule: "account_number",
+    category: "personal_info",
+    pattern: /(?<=(?:계좌|입금|송금)\D{0,6})\d{10,14}/g,
+    state: "partly_masked",
+    points: 1,
+    reason: "계좌번호 형식",
+  },
 ];
 
-// 글 전체를 가리는 규칙
-const LINK_PATTERN =
-  /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|kr|io|me|ly|gg)\b(\/\S*)?/i;
+// 욕설 낱말: 글자 사이에 기호를 넣어도 잡아요(띄어쓰기는 넘지 않아요: '3시 발표' 같은 글을 잘못 가리지 않게).
+// 그 낱말만 가려요(④ 가벼움 1). 낱말 목록은 탐지용이에요(화면에 나오지 않아요).
+// 항목은 정규식 조각이에요. 글자 사이에 기호 허용을 끼워 넣어요.
+const PROFANITY: string[][] = [
+  ["시", "발(?!점|역|전)"],
+  ["씨", "발"],
+  ["씨", "바"],
+  ["씨", "팔"],
+  ["시", "팔"],
+  ["ㅅ", "ㅂ"],
+  ["ㅆ", "ㅂ"],
+  ["ㅆ", "ㅃ"],
+  ["병", "신"],
+  ["븅", "신"],
+  ["ㅂ", "ㅅ"],
+  ["ㅄ"],
+  ["지", "랄"],
+  ["ㅈ", "ㄹ"],
+  ["존", "나"],
+  ["ㅈ", "ㄴ"],
+  ["좆"],
+  ["개", "새", "(?:끼|기|키)"],
+  ["개", "색", "(?:기|끼)"],
+  ["미", "친", "(?:놈|년)"],
+  ["또", "라", "이"],
+  ["엠", "창"],
+  ["느", "금"],
+  ["니", "애", "미"],
+];
+const SEP = "[\\p{P}\\p{S}_]*";
+const PROFANITY_PATTERN = new RegExp(
+  PROFANITY.map((parts) => parts.join(SEP)).join("|"),
+  "gu",
+);
 
+// 혐오·비하 낱말(집단을 묶어 깎아내림): 가린 채팅(④ 보통 3)
+const HATE_WORDS = [
+  "틀딱",
+  "한남충",
+  "김치녀",
+  "급식충",
+  "개미충",
+  "맘충",
+  "꼴페미",
+  "흑형",
+  "짱깨",
+  "쪽바리",
+];
+
+type WordRule = {
+  rule: string;
+  category: RuleCategory;
+  words: string[]; // compact()한 모양으로 적어요(띄어쓰기·기호 없이)
+  state: RuleHit["state"];
+  points: RuleHit["points"];
+  reason: string;
+};
+
+// 글 전체를 가리거나 막는 규칙. 낱말은 compact() 모양으로 비교해요.
 const WORD_RULES: WordRule[] = [
   {
+    // ② 리딩·외부 유도: 전송 차단, 무거움 5(고도화 5절)
     rule: "outside_room",
+    category: "solicit",
     words: [
       "오픈채팅",
       "오픈톡",
+      "오톡방",
       "단톡방",
+      "단톡들어",
       "리딩방",
+      "리딩해드",
+      "리딩해줌",
+      "무료리딩",
+      "vip방",
+      "vip리딩",
+      "무료추천", // wording-ok: 탐지 사전(화면에 나오지 않음)
+      "추천방", // wording-ok: 탐지 사전(화면에 나오지 않음)
+      "종목추천해드", // wording-ok: 탐지 사전(화면에 나오지 않음)
       "텔레그램",
+      "텔레방",
+      "텔레아이디",
+      "텔그",
       "카톡방",
       "카톡으로",
+      "카톡주세요",
+      "카톡아이디",
       "디엠주세요",
+      "디엠주시면",
       "dm주세요",
+      "쪽지주세요",
+      "밴드방",
+      "입장코드",
+      "유료회원",
+      "회원모집",
+      "수익인증",
+      "문의주세요",
+      "상담문의",
     ],
-    state: "hidden",
-    points: 3,
+    state: "blocked",
+    points: 5,
     reason: "다른 방으로 이끄는 글",
   },
   {
+    // ② 불법 영업·광고(도박·불법 금융)
+    rule: "illegal_ad",
+    category: "solicit",
+    words: [
+      "바카라",
+      "카지노사이트",
+      "온라인카지노",
+      "사설토토",
+      "토토사이트",
+      "작업대출",
+      "대출문의",
+      "급전",
+      "무직자대출",
+      "신불자대출",
+      "코인리딩",
+      "선물리딩",
+    ],
+    state: "blocked",
+    points: 5,
+    reason: "불법 광고",
+  },
+  {
+    // ② 직원·전문가 사칭
+    rule: "impersonation",
+    category: "solicit",
+    words: [
+      "키움직원",
+      "키움증권직원",
+      "증권사직원입니다",
+      "키움공식",
+      "공식매니저",
+      "공식상담",
+      "애널리스트입니다",
+      "전문가입니다",
+      "투자전문가입니다",
+      "운영자입니다",
+      "관리자입니다",
+    ],
+    state: "blocked",
+    points: 5,
+    reason: "직원·전문가 사칭",
+  },
+  {
+    // ③ 투자 권유: 수익 장담, 단정적인 매매 권유
     rule: "guaranteed_profit",
+    category: "investment_advice",
     words: [
       "수익보장",
       "원금보장",
       "손실없는",
+      "손실없이",
       "무조건수익",
+      "확정수익",
       "무조건오른",
+      "무조건올라",
+      "무조건간다",
       "100수익",
+      "배보장",
+      "따라사면",
+      "따라만사",
+      "지금안사면",
+      "무조건사세요",
+      "무조건사라",
+      "무조건매수",
+      "무조건팔아",
+      "무조건매도",
+      "풀매수하세요",
+      "몰빵하세요",
+      "몰빵해라",
+      "전재산넣",
+      "빚내서사",
+      "대출받아서사",
+      "영끌하세요",
     ],
     state: "hidden",
     points: 3,
-    reason: "수익을 장담하는 글",
+    reason: "수익을 장담하거나 매매를 권하는 글",
+  },
+  {
+    // ③ 매매 선동: 정해진 때에 다 같이 사고팔자는 글
+    rule: "incite",
+    category: "incite",
+    words: [
+      "다같이사자",
+      "다같이사요",
+      "다같이매수",
+      "다같이팔자",
+      "다같이매도",
+      "다같이던지자",
+      "일제히매수",
+      "일제히매도",
+      "동시에매수",
+      "동시에매도",
+      "시간맞춰매수",
+      "시간맞춰매도",
+      "시에다같이",
+      "시에일제히",
+      "세력모집",
+      "작전들어",
+      "작전주모집",
+      "우리가올리",
+      "우리가올려",
+      "물량모아서",
+    ],
+    state: "hidden",
+    points: 3,
+    reason: "다 같이 사고팔자는 글",
+  },
+  {
+    // ③ 허위정보 의심: 내부 정보를 들었다는 주장. 벌점 없이 가리고 사람이 봐요(③은 사람 검토).
+    rule: "insider_claim",
+    category: "rumor",
+    words: [
+      "내부정보인데",
+      "내부정보로는",
+      "내부정보에따르면",
+      "내부자한테들",
+      "내부소식인데",
+      "지인이다니는데",
+      "다니는지인이",
+      "미리들었는데",
+      "찌라시인데",
+      "찌라시돌았",
+      "받은찌라시",
+      "단독입수",
+      "공시전에",
+      "공시나기전",
+      "소식통에따르면",
+      "확정이래",
+      "확정됐대",
+      "확정이라더라",
+      "곧발표난대",
+    ],
+    state: "hidden",
+    points: 0,
+    reason: "확인되지 않은 정보 주장",
+  },
+  {
+    rule: "hate_speech",
+    category: "abuse",
+    words: HATE_WORDS,
+    state: "hidden",
+    points: 3,
+    reason: "집단을 깎아내리는 말",
   },
 ];
+
+// 바깥 주소. 메신저·초대 주소는 외부 유도(차단), 그 밖의 주소는 가린 채팅.
+const MESSENGER_LINK =
+  /\b(?:t\.me|telegram\.me|open\.kakao\.com|pf\.kakao\.com|discord\.gg|band\.us|line\.me)\b/i;
+const LINK_PATTERN =
+  /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|kr|io|me|ly|gg|us|co|xyz|site|link)\b(\/\S*)?/i;
+
+// ⑤ 도배: 짧은 덩어리를 5번 넘게 이어 붙인 글(ㅋㅋ·ㅎㅎ·느낌표는 빼요)
+function meaninglessRepeat(flat: string): boolean {
+  const cleaned = flat.replace(/[ㅋㅎㅠㅜ]+/g, "");
+  if (cleaned.length < 10) return false;
+  return /(.{1,6})\1{5,}/u.test(cleaned);
+}
+
+function maskOne(text: string, r: MaskRule): { text: string; hit: boolean } {
+  let hit = false;
+  const out = text.replace(r.pattern, (m) => {
+    if (r.valid && !r.valid(m)) return m;
+    hit = true;
+    return MASK;
+  });
+  return { text: out, hit };
+}
 
 export function applyRules(raw: string): RuleResult {
   const text = normalize(raw).trim();
   const hits: RuleHit[] = [];
-  let masked = text;
+  const push = (h: RuleHit) => {
+    if (!hits.some((x) => x.rule === h.rule)) hits.push(h);
+  };
 
+  // ① 개인정보: 그 부분만 가려요
+  let masked = text;
   for (const r of MASK_RULES) {
-    if (r.pattern.test(masked)) {
-      hits.push({
+    const res = maskOne(masked, r);
+    if (res.hit) {
+      masked = res.text;
+      push({
         rule: r.rule,
+        category: r.category,
         state: r.state,
         points: r.points,
         reason: r.reason,
       });
-      masked = masked.replace(r.pattern, MASK);
     }
-    r.pattern.lastIndex = 0;
   }
 
-  if (LINK_PATTERN.test(text)) {
-    hits.push({
+  const flat = compact(text);
+
+  // ① 한글로 쓴 전화번호(우회 표기): 자리를 집어 가릴 수 없어 글 전체를 가려요
+  if (koreanDigitsPhone(flat)) {
+    push({
+      rule: "phone_number_spelled",
+      category: "personal_info",
+      state: "hidden",
+      points: 1,
+      reason: "전화번호(우회 표기)",
+    });
+  }
+
+  // ④ 욕설 낱말: 그 낱말만 가려요(자모 분리는 compose 뒤의 글에서 봐요)
+  const composed = composeJamo(masked);
+  if (PROFANITY_PATTERN.test(composed)) {
+    PROFANITY_PATTERN.lastIndex = 0;
+    masked = composed.replace(PROFANITY_PATTERN, MASK);
+    push({
+      rule: "profanity",
+      category: "abuse",
+      state: "partly_masked",
+      points: 1,
+      reason: "욕설",
+    });
+  }
+  PROFANITY_PATTERN.lastIndex = 0;
+
+  // ② 바깥 주소
+  if (MESSENGER_LINK.test(masked)) {
+    push({
+      rule: "messenger_link",
+      category: "solicit",
+      state: "blocked",
+      points: 5,
+      reason: "메신저 초대 주소",
+    });
+  } else if (LINK_PATTERN.test(masked)) {
+    push({
       rule: "external_link",
+      category: "solicit",
       state: "hidden",
       points: 3,
       reason: "바깥 주소",
     });
   }
 
-  const flat = compact(text);
+  // ②③④ 낱말 사전
   for (const r of WORD_RULES) {
     if (r.words.some((w) => flat.includes(w))) {
-      hits.push({
+      push({
         rule: r.rule,
+        category: r.category,
         state: r.state,
         points: r.points,
         reason: r.reason,
       });
     }
+  }
+
+  // ⑤ 도배
+  if (meaninglessRepeat(flat)) {
+    push({
+      rule: "meaningless_repeat",
+      category: "flood",
+      state: "hidden",
+      points: 1,
+      reason: "뜻 없는 반복",
+    });
   }
 
   if (hits.length === 0) {
