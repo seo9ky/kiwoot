@@ -1,0 +1,147 @@
+import "server-only";
+import { getSupabase } from "./supabase";
+
+// 근거가 충분하다고 보는 사례 수(12/6 확정: 5건 미만이면 '근거 부족')
+export const MIN_CASES = 5;
+
+export type NestSummary = {
+  id: number;
+  title: string;
+  oneLine: string | null;
+  openedAt: string;
+  closesAt: string;
+  closedAt: string | null;
+  isDemo: boolean;
+};
+
+export type NestSector = {
+  sectorId: string;
+  name: string;
+  matchLevel: number | null; // 0 같은 유형 · 1 단계를 넓힘 · 2 인물까지 넓힘 · null 근거 부족
+};
+
+export type SignalRow = {
+  stockId: string;
+  name: string;
+  sectorId: string;
+  marketCap: number | null;
+  cases: number;
+  up: number;
+  down: number;
+  none: number;
+};
+
+export type NestDetail = NestSummary & {
+  postBody: string | null;
+  sectors: NestSector[];
+  signals: SignalRow[];
+};
+
+export type Result<T> = { ok: true; data: T } | { ok: false; reason: "no-config" | "error" };
+
+type NestRow = {
+  id: number;
+  title: string;
+  one_line: string | null;
+  opened_at: string;
+  closes_at: string;
+  closed_at: string | null;
+  post_body?: string | null;
+  statements: { source_ref: string } | null;
+};
+
+// '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
+function toSummary(row: NestRow): NestSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    oneLine: row.one_line,
+    openedAt: row.opened_at,
+    closesAt: row.closes_at,
+    closedAt: row.closed_at,
+    isDemo: row.statements?.source_ref.startsWith("demo-") ?? false,
+  };
+}
+
+export async function listNests(): Promise<Result<NestSummary[]>> {
+  const db = getSupabase();
+  if (!db) return { ok: false, reason: "no-config" };
+  const { data, error } = await db
+    .from("nests")
+    .select("id, title, one_line, opened_at, closes_at, closed_at, statements(source_ref)")
+    .order("opened_at", { ascending: false })
+    .returns<NestRow[]>();
+  if (error || !data) return { ok: false, reason: "error" };
+  return { ok: true, data: data.map(toSummary) };
+}
+
+export async function getNest(id: number): Promise<Result<NestDetail | null>> {
+  const db = getSupabase();
+  if (!db) return { ok: false, reason: "no-config" };
+
+  const [nestRes, sectorRes, signalRes] = await Promise.all([
+    db
+      .from("nests")
+      .select("id, title, one_line, opened_at, closes_at, closed_at, post_body, statements(source_ref)")
+      .eq("id", id)
+      .maybeSingle<NestRow>(),
+    db
+      .from("nest_sectors")
+      .select("sector_id, sort_no, match_level, sectors(name)")
+      .eq("nest_id", id)
+      .order("sort_no")
+      .returns<{ sector_id: string; match_level: number | null; sectors: { name: string } | null }[]>(),
+    db
+      .from("nest_signals")
+      .select("stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap)")
+      .eq("nest_id", id)
+      .returns<
+        {
+          stock_id: string;
+          cases: number;
+          up_count: number;
+          down_count: number;
+          none_count: number;
+          stocks: { name: string; sector_id: string; market_cap: number | null } | null;
+        }[]
+      >(),
+  ]);
+
+  if (nestRes.error || sectorRes.error || signalRes.error) return { ok: false, reason: "error" };
+  if (!nestRes.data) return { ok: true, data: null };
+
+  const signals: SignalRow[] = (signalRes.data ?? []).map((r) => ({
+    stockId: r.stock_id,
+    name: r.stocks?.name ?? r.stock_id,
+    sectorId: r.stocks?.sector_id ?? "",
+    marketCap: r.stocks?.market_cap ?? null,
+    cases: r.cases,
+    up: r.up_count,
+    down: r.down_count,
+    none: r.none_count,
+  }));
+
+  // 정렬은 시가총액순(기본). 시가총액을 아직 받지 않은 종목은 뒤로, 그다음 종목 ID순.
+  signals.sort((a, b) => {
+    if (a.marketCap !== b.marketCap) {
+      if (a.marketCap === null) return 1;
+      if (b.marketCap === null) return -1;
+      return b.marketCap - a.marketCap;
+    }
+    return a.stockId.localeCompare(b.stockId);
+  });
+
+  return {
+    ok: true,
+    data: {
+      ...toSummary(nestRes.data),
+      postBody: nestRes.data.post_body ?? null,
+      sectors: (sectorRes.data ?? []).map((s) => ({
+        sectorId: s.sector_id,
+        name: s.sectors?.name ?? s.sector_id,
+        matchLevel: s.match_level,
+      })),
+      signals,
+    },
+  };
+}
