@@ -24,6 +24,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 12. `migrations/20261206170000_chat_reports.sql` — 채팅 신고: `chat_reports` 테이블, 신고하기 `report_chat()`(한 글에 1번, 10분에 10번), 운영자 '신고된 채팅' 목록과 가리기·문제없음, 자동 얼리기 조건 4(최근 1분 신고 5건)를 `check_auto_freeze()`에 더함. 지우는 SQL 없어요
 13. `migrations/20261206180000_sanction_appeals.sql` — 이의제기: 채팅 금지·정지를 받은 본인이 `appeal_sanction()`으로 한 번 보내고, 운영자가 `review_appeal()`로 조치 풀기·그대로 두기. **조치 풀기는 그 사람·그 둥지의 벌점 줄을 지워요(조건 있는 delete)**
 14. `migrations/20261206190000_statements_collected_at.sql` — X 실시간 수집: `statements.collected_at`(가져온 시각) 칸과 계정별 최신 글 찾기 색인. 지우는 SQL 없어요
+15. `migrations/20261206200000_report_service_grants.sql` — 둥지 리포트 적재 권한: 비밀 키(`service_role`)에 기준 데이터 읽기, 발언·주가·반응·둥지 신호 테이블 읽기·넣기·고치기. 지우기 권한은 주지 않아요. 지우는 SQL 없어요
 
 그때그때 쓰는 파일:
 
