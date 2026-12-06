@@ -11,7 +11,7 @@ const notoSansKr = Noto_Sans_KR({
 
 export const metadata: Metadata = {
   title: "키웃키웃",
-  description: "정부 발언이 나오면 열리는 둥지 커뮤니티",
+  description: "정부 발언이 나오면 열리는 둥지",
 };
 
 export const viewport: Viewport = {

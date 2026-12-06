@@ -6,7 +6,7 @@
 [project]
 name = "kiwoot"
 version = "0.1.0"
-description = "키웃키웃(Kiwoot): 정부 발언 뒤 과거 주가 반응을 건수로 보여 주는 둥지 커뮤니티의 파이썬 도구"
+description = "키웃키웃(Kiwoot): 정부 발언 뒤 과거 주가 반응을 건수로 보여 주는 서비스의 파이썬 도구(둥지 리포트)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -14,7 +14,7 @@ body:
     attributes:
       label: 문제가 생긴 곳
       options:
-        - 둥지 커뮤니티 (웹 nest/)
+        - 둥지 (웹 nest/)
         - 둥지 리포트 (report/)
         - 둥지 지킴이 (keeper/)
         - DB (supabase/)

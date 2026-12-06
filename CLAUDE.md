@@ -14,7 +14,7 @@
 
 | 축 | 하는 일 | 폴더 | 맡은 사람 |
 | - | - | - | - |
-| 1. 둥지 커뮤니티 | 화면, 투표, 실시간 채팅, 운영자 화면 | `nest/` | 석이 |
+| 1. 둥지 | 화면, 투표, 실시간 채팅, 운영자 화면 | `nest/` | 석이 |
 | 2. 둥지 리포트 | 발언 → 번역·요약·섹터 분류 → 비슷한 과거 발언 → 종목별 건수 | `report/` | 석이 |
 | 3. 둥지 지킴이 | 증권 채팅에 특화된 관리·감독 모델(규칙 + 분류 모델) | `keeper/` | 석이 |
 | 공통 | DB 구조 | `supabase/` | 석이 |
@@ -94,7 +94,9 @@ python3 scripts/check_all.py
 
 ## 8. 이름 (화면의 말 ↔ 코드의 말)
 
-서비스 이름(12/6 07:52 확정): 프로젝트 **Kiwoot**(`kiwoot`), 둥지 커뮤니티 **Nest**(`kiwoot-nest`, 폴더 `nest/`), 둥지 리포트 **Nest Report**(`kiwoot-report`, 폴더 `report/`), 둥지 지킴이 **Nest Keeper**(`kiwoot-keeper`, 폴더 `keeper/`). 저장소·Vercel·Supabase·Figma 이름도 이걸 따라요.
+서비스 이름(12/6 07:52 확정): 프로젝트 **Kiwoot**(`kiwoot`), 둥지 **Nest**(`kiwoot-nest`, 폴더 `nest/`), 둥지 리포트 **Nest Report**(`kiwoot-report`, 폴더 `report/`), 둥지 지킴이 **Nest Keeper**(`kiwoot-keeper`, 폴더 `keeper/`). 저장소·Vercel·Supabase·Figma 이름도 이걸 따라요.
+
+세 서비스의 한국어 이름은 **둥지 · 둥지 리포트 · 둥지 지킴이**예요(12/6 석이. 처음 이름은 '둥지 커뮤니티'). 둥지가 중심 서비스이고, 리포트와 지킴이는 둥지를 받쳐요. 발언 하나마다 열리는 방도 '둥지'라고 불러요.
 
 공식 서비스 이름(12/6): 한국어 **키웃키웃**, 영어 **Kiwoot**(첫 글자만 대문자). 사람들에게 알리는 대표 주소는 **https://kiwoot.vercel.app** 이에요(웹 `kiwoot-nest`에 연결).
 
