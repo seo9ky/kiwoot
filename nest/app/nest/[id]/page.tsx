@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChatSheet } from "@/components/ChatSheet";
 import { SignalBoard, type SectorBoard } from "@/components/SignalBoard";
+import { MarkSeen } from "@/components/MarkSeen";
 import { DbNotice, DemoBadge } from "@/components/Notice";
 import { isOpen, koreanTime, remainingText } from "@/lib/clock";
 import {
@@ -57,6 +58,7 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <MarkSeen nestId={nest.id} />
       <header className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           {nest.isDemo && <DemoBadge />}
