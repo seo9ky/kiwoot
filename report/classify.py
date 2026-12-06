@@ -19,13 +19,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import html
 import json
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from report.common import ROOT, Rest, load_root_env
+from scripts.check_wording import BANNED  # 화면에 쓰지 않는 말: 목록은 한 곳(석이가 관리)
 
 MODEL = "claude-opus-5-5"
 TOPICS = ["trade", "subsidy_tax", "reg_tighten", "reg_ease", "public_invest", "finance", "security", "other"]
@@ -33,6 +36,19 @@ STAGES = ["mention", "plan", "confirmed", "in_effect"]
 DIRECTIONS = ["support", "burden", "neutral"]
 MAX_SECTORS = 3
 SECTORS_CSV = ROOT / "report" / "data" / "reference" / "sectors.csv"
+BANNED_RE = [(label, re.compile(pattern)) for label, pattern, _ in BANNED]
+
+
+def clean(text: str) -> str:
+    """X가 보내는 HTML 기호(&lt; &gt; &amp;)를 되돌려요. 글 내용은 바꾸지 않아요."""
+    return html.unescape(text or "")
+
+
+def banned_word(text: str) -> Optional[str]:
+    for label, rx in BANNED_RE:
+        if rx.search(text):
+            return label
+    return None
 
 
 @dataclass(frozen=True)
@@ -73,6 +89,8 @@ def system_prompt(sectors: List[Sector]) -> str:
      주가가 오를지 내릴지를 묻는 게 아니야. 정책 내용이 그 산업에 주는 방향만 봐.
 
 예측, 추천, 점수, 확률은 어디에도 적지 마.
+title과 one_line에는 다음 말을 쓰지 마: {", ".join(label for label, _, _ in BANNED)}.
+사람을 직함으로 부르지 말고 '한국 정부', '미국 정부'처럼 쓰거나 주어를 빼.
 
 섹터 표 (id | 묶음 | 이름 | 설명):
 {lines}
@@ -110,7 +128,7 @@ def user_message(statement: dict) -> str:
     who = {"kr_gov": "한국 정부", "us_gov": "미국 정부"}.get(statement.get("actor") or "", "정부")
     return (
         f"말한 쪽: {who} 계정\n게시 시각(UTC): {statement['published_at']}\n"
-        f"<post>{statement['original_text']}</post>"
+        f"<post>{clean(statement['original_text'])}</post>"
     )
 
 
@@ -138,6 +156,8 @@ def check_answer(statement: dict, answer: object, sector_ids: set) -> Tuple[Opti
         return None, "빈 요약"
     if topic not in TOPICS or stage not in STAGES:
         return None, "유형 값"
+    if banned_word(title) or banned_word(one_line):
+        return None, "쓰지 않는 말"
     raw = answer.get("sectors")
     if not isinstance(raw, list) or len(raw) > MAX_SECTORS:
         return None, "섹터 수"
@@ -155,7 +175,7 @@ def check_answer(statement: dict, answer: object, sector_ids: set) -> Tuple[Opti
         pairs.append((sid, direction))
     # 한국 정부 게시물은 원문이 곧 한국어. 모델의 번역을 쓰지 않아요.
     if statement.get("actor") == "kr_gov":
-        korean = statement["original_text"]
+        korean = clean(statement["original_text"])
     else:
         korean = str(answer.get("korean_text") or "").strip()
         if not korean:
@@ -226,14 +246,24 @@ async def classify_all(statements: List[dict], sectors: List[Sector], client, mo
 
 # ── DB ───────────────────────────────────────────────────────────
 
+def by_ids(rest: Rest, ids: List[int]) -> List[dict]:
+    """--redo: 정한 발언만 다시(이미 분류했어도)."""
+    return rest.select("statements", {
+        "select": "id,actor,published_at,original_text",
+        "id": f"in.({','.join(str(i) for i in ids)})", "actor": "not.is.null", "order": "id",
+    })
+
+
 def unclassified(rest: Rest, limit: Optional[int], role: Optional[str]) -> List[dict]:
-    """topic이 빈 발언을 id 순서로. PostgREST는 한 번에 1000줄까지라 나눠 읽어요."""
+    """topic이 빈 발언을 id 순서로. 계정이 빈 발언('시연용')은 빼요.
+    PostgREST는 한 번에 1000줄까지라 나눠 읽어요."""
     out: List[dict] = []
     last = 0
     while limit is None or len(out) < limit:
         query = {
             "select": "id,actor,published_at,original_text",
             "topic": "is.null",
+            "actor": "not.is.null",
             "id": f"gt.{last}",
             "order": "id",
             "limit": str(min(1000, (limit - len(out)) if limit else 1000)),
@@ -262,6 +292,15 @@ def save(rest: Rest, labels: List[Label]) -> None:
         })
 
 
+def old_sectors_not_chosen(rest: Rest, labels: List[Label]) -> List[Tuple[int, str]]:
+    if not labels:
+        return []
+    ids = ",".join(str(lb.statement_id) for lb in labels)
+    rows = rest.select("statement_sectors", {"select": "statement_id,sector_id", "statement_id": f"in.({ids})"})
+    chosen = {(lb.statement_id, sid) for lb in labels for sid, _ in lb.sectors}
+    return sorted((r["statement_id"], r["sector_id"]) for r in rows if (r["statement_id"], r["sector_id"]) not in chosen)
+
+
 def summary(labels: List[Label]) -> List[str]:
     """건수만. 원문·요약은 찍지 않아요."""
     no_sector = sum(1 for lb in labels if not lb.sectors)
@@ -281,6 +320,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--dry-run", action="store_true", help="Claude는 부르지만 DB에 안 써요")
+    p.add_argument("--redo", help="이 발언 id들만 다시 분류(쉼표로). 예: --redo 7,12")
     args = p.parse_args(argv)
 
     try:
@@ -290,7 +330,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     load_root_env()
     rest = Rest.from_env()
     sectors = read_sectors()
-    todo = unclassified(rest, args.limit, args.role)
+    if args.redo:
+        todo = by_ids(rest, [int(x) for x in args.redo.split(",") if x.strip()])
+    else:
+        todo = unclassified(rest, args.limit, args.role)
     print(f"분류할 발언 {len(todo)}건 (모델 {args.model}, effort {args.effort})")
     if not todo:
         return 0
@@ -306,6 +349,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.dry_run:
         print("DB에 쓰지 않았어요(--dry-run)")
         return 0
+    if args.redo:
+        stale = old_sectors_not_chosen(rest, labels)
+        if stale:
+            print(f"  알림: 예전 섹터 {len(stale)}줄이 새 답에 없어요(지우기 권한이 없어 남아 있어요): "
+                  + ", ".join(f"{sid}→{sec}" for sid, sec in stale))
     save(rest, labels)
     print(f"DB에 썼어요: 발언 {len(labels)}건. 버린 것과 오류 난 것은 비어 있어 다음에 다시 해요")
     return 0

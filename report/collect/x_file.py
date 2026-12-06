@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import argparse
+import html
 import datetime as dt
 import re
 import sys
@@ -87,7 +88,7 @@ def to_row(raw: Dict[str, object], accounts: Dict[str, Account]) -> Tuple[Option
         "speaker": f"@{account.handle}",
         "actor": account.actor,
         "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "original_text": text,
+        "original_text": html.unescape(text),  # X의 &lt; &amp; 를 되돌려요
         "url": f"https://x.com/{account.handle}/status/{match.group(1)}",
         "role": "base" if published < BASE_UNTIL_KST else "replay",
         "collected_at": None,  # 파일로 넣은 것은 수집 지연을 재지 않아요

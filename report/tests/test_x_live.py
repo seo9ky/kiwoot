@@ -81,6 +81,10 @@ class XLiveTest(unittest.TestCase):
         self.assertFalse(is_own_words(post(1, kinds=["retweeted"])))
         self.assertFalse(is_own_words(post(1, kinds=["replied_to"])))
 
+    def test_statement_row_restores_html_marks(self):
+        row = to_statement(post(8, note="&lt;자리표시&gt; &amp;"), ACC[0], "t")
+        self.assertEqual(row["original_text"], "<자리표시> &")
+
     def test_statement_row_keeps_original(self):
         row = to_statement(post(7, note="자리표시 긴 글 전문"), ACC[0], "2026-12-06T03:00:00Z")
         self.assertEqual(row["original_text"], "자리표시 긴 글 전문")
