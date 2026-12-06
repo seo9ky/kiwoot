@@ -32,7 +32,9 @@ const MASK = "●●●";
 
 // 0단계: 표기 변형 풀기. 전각·호환 문자 정리(NFKC), 보이지 않는 문자 빼기.
 export function normalize(text: string): string {
-  return text.normalize("NFKC").replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
+  return text
+    .normalize("NFKC")
+    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
 }
 
 // 비교용: 띄어쓰기와 기호를 모두 뺀 모양(예: '오 픈 채 팅' → '오픈채팅')

@@ -40,6 +40,26 @@ function leftText(endsAt: string | null, now: number): string | null {
   return m > 0 ? `${m}분 ${s % 60}초` : `${s}초`;
 }
 
+const PAGE_SIZE = 50;
+
+type RecentRow = {
+  id: number;
+  nickname: string | null;
+  shown_body: string | null;
+  state: ChatLine["state"];
+  created_at: string;
+};
+
+function toLines(data: unknown): ChatLine[] {
+  return ((data ?? []) as RecentRow[]).map((r) => ({
+    id: r.id,
+    nickname: r.nickname,
+    shownBody: r.shown_body,
+    state: r.state,
+    createdAt: r.created_at,
+  }));
+}
+
 function mergeLine(lines: ChatLine[], line: ChatLine): ChatLine[] {
   if (lines.some((l) => l.id === line.id)) return lines;
   return [...lines, line].sort((a, b) => a.id - b.id);
@@ -47,6 +67,8 @@ function mergeLine(lines: ChatLine[], line: ChatLine): ChatLine[] {
 
 export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
   const [status, setStatus] = useState<Status>("loading");
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [text, setText] = useState("");
   const [nickname, setNickname] = useState("");
@@ -116,37 +138,29 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
       setNickname(saved ?? defaultNickname());
       setNickLocked(Boolean(saved));
 
-      const token = await ensureSignedIn(db);
-      if (cancelled) return;
-      if (!token) {
-        setStatus("auth_error");
-        return;
+      // 닫힌 둥지는 읽기만: 로그인과 실시간 연결을 하지 않아요.
+      if (open) {
+        const token = await ensureSignedIn(db);
+        if (cancelled) return;
+        if (!token) {
+          setStatus("auth_error");
+          return;
+        }
+        await db.realtime.setAuth(token);
       }
-      await db.realtime.setAuth(token);
 
       const { data } = await db.rpc("recent_chat", {
         p_nest_id: nestId,
-        p_limit: 50,
+        p_limit: PAGE_SIZE,
       });
       if (cancelled) return;
-      const recent = (
-        (data ?? []) as {
-          id: number;
-          nickname: string | null;
-          shown_body: string | null;
-          state: ChatLine["state"];
-          created_at: string;
-        }[]
-      )
-        .map((r) => ({
-          id: r.id,
-          nickname: r.nickname,
-          shownBody: r.shown_body,
-          state: r.state,
-          createdAt: r.created_at,
-        }))
-        .reverse();
+      setHasMore((data ?? []).length === PAGE_SIZE);
+      const recent = toLines(data).reverse();
       setLines(recent);
+      if (!open) {
+        setStatus("ready");
+        return;
+      }
       await loadMine();
 
       channel = db
@@ -179,12 +193,31 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
       cancelled = true;
       if (db && channel) void db.removeChannel(channel);
     };
-  }, [nestId, loadMine]);
+  }, [nestId, open, loadMine]);
 
-  // 새 글이 오면 맨 아래로
+  // 새 글이 아래에 붙으면 맨 아래로(지난 글을 위에 더 불러올 때는 그대로)
+  const lastId = lines.length > 0 ? lines[lines.length - 1].id : 0;
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [lines]);
+  }, [lastId]);
+
+  async function loadOlder() {
+    const db = getSupabaseBrowser();
+    if (!db || lines.length === 0 || loadingOlder) return;
+    setLoadingOlder(true);
+    const { data } = await db.rpc("recent_chat", {
+      p_nest_id: nestId,
+      p_before_id: lines[0].id,
+      p_limit: PAGE_SIZE,
+    });
+    const older = toLines(data).reverse();
+    setLines((prev) => [
+      ...older,
+      ...prev.filter((l) => !older.some((o) => o.id === l.id)),
+    ]);
+    setHasMore(older.length === PAGE_SIZE);
+    setLoadingOlder(false);
+  }
 
   const freezeLeft = leftText(freezeUntil, now);
   const sanctionLeft = sanction ? leftText(sanction.endsAt, now) : null;
@@ -237,7 +270,7 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
   return (
     <section className="flex flex-col gap-2 rounded-2xl border border-zinc-200 p-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">실시간 채팅</h2>
+        <h2 className="font-semibold">{open ? "실시간 채팅" : "채팅 기록"}</h2>
         <span className="text-[11px] text-zinc-400">
           둥지 지킴이가 함께 봐요
         </span>
@@ -256,11 +289,23 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         ref={listRef}
         className="flex max-h-80 min-h-32 flex-col gap-1.5 overflow-y-auto"
       >
+        {hasMore && (
+          <button
+            type="button"
+            onClick={() => void loadOlder()}
+            disabled={loadingOlder}
+            className="self-center text-xs text-zinc-500 underline disabled:text-zinc-300"
+          >
+            {loadingOlder ? "불러오는 중…" : "이전 글 더 보기"}
+          </button>
+        )}
         {status === "loading" && (
           <p className="text-sm text-zinc-400">채팅을 불러오는 중…</p>
         )}
         {status === "ready" && lines.length === 0 && (
-          <p className="text-sm text-zinc-400">아직 채팅이 없어요.</p>
+          <p className="text-sm text-zinc-400">
+            {open ? "아직 채팅이 없어요." : "채팅 기록이 없어요."}
+          </p>
         )}
         {lines.map((l) =>
           l.state === "hidden" ? (
