@@ -12,6 +12,9 @@
     - 실제 쪽: 그 발언의 기준일에 그 종목의 판정(up · down · none). 근거 부족·제외는 따로 세고 표에서 빼요.
     - 같은 종목·같은 기준일은 한 번만 세요(같은 날의 같은 움직임을 여러 발언이 겹쳐 세지 않게).
       겹치면 가장 좁은 단계(match_level이 작은 것)에서 찾은 발언의 과거 건수를 써요.
+    - 날짜 단위(⑤): 같은 날·같은 섹터의 종목들은 함께 움직이기 쉬워 서로 독립된 사례가 아니에요.
+      그래서 (기준일, 섹터)를 한 묶음으로 다시 세요. 묶음의 과거 쏠림은 종목들의 상승·하락 건수 합으로,
+      실제 쪽은 그날 오른 종목이 더 많으면 상승, 내린 종목이 더 많으면 하락, 같으면 엇갈림, 움직인 종목이 없으면 무반응이에요.
 
 지키는 것
     - 숫자는 모두 코드가 계산해요(reaction.judge, count_signal). 언어 모델은 쓰지 않아요.
@@ -109,6 +112,44 @@ def same_way(rows: Sequence[dict]) -> Tuple[int, int]:
     return same, len(moved)
 
 
+def day_groups(rows: Sequence[dict]) -> List[dict]:
+    """(기준일, 섹터) 묶음마다 하나. 종목 수, 실제 상승·하락·무반응 종목 수, 과거 쏠림, 실제 쪽."""
+    groups: Dict[Tuple[dt.date, str], List[dict]] = {}
+    for r in rows:
+        groups.setdefault((r["base_date"], r["sector_id"]), []).append(r)
+    out = []
+    for (day, sid), g in sorted(groups.items()):
+        c = Counter(r["actual"] for r in g)
+        actual = "none" if c["up"] + c["down"] == 0 else "up" if c["up"] > c["down"] else "down" if c["down"] > c["up"] else "mixed"
+        out.append({
+            "base_date": day, "sector_id": sid, "stocks": len(g), "up": c["up"], "down": c["down"], "none": c["none"],
+            "lean": lean_of(sum(r["up_count"] for r in g), sum(r["down_count"] for r in g)), "actual": actual,
+        })
+    return out
+
+
+def day_lines(rows: Sequence[dict]) -> List[str]:
+    groups = day_groups(rows)
+    moved_rows = sum(g["up"] + g["down"] for g in groups)
+    moved = [g for g in groups if g["up"] + g["down"]]
+    lines = [f"⑤ 날짜 단위(기준일·섹터 묶음): 묶음 {len(groups)}개 · 기준일 {len({g['base_date'] for g in groups})}개 · "
+             f"섹터 {len({g['sector_id'] for g in groups})}개"]
+    lines.append(f"   움직인 종목이 있던 묶음 {len(moved)}개가 움직인 줄 {moved_rows}개를 모두 만들었어요")
+    top = sorted(moved, key=lambda g: -(g["up"] + g["down"]))[:3]
+    if top and moved_rows:
+        share = sum(g["up"] + g["down"] for g in top)
+        parts = [f"{g['base_date']} {g['sector_id']} 상승{g['up']}·하락{g['down']}" for g in top]
+        lines.append(f"   그중 가장 많이 움직인 묶음 {len(top)}개가 {share}줄 ({', '.join(parts)})")
+    lines.append("   과거 쏠림 \\ 그날 실제   상승   하락   엇갈림   무반응")
+    for lean, name in zip(LEANS, ("상승이 많았음", "하락이 많았음", "같았음")):
+        c = Counter(g["actual"] for g in groups if g["lean"] == lean)
+        lines.append(f"   {name:<12} {c['up']:>6} {c['down']:>6} {c['mixed']:>8} {c['none']:>8}")
+    leaned = [g for g in groups if g["actual"] in ("up", "down") and g["lean"] != "even"]
+    same = sum(1 for g in leaned if g["lean"] == f"{g['actual']}_lean")
+    lines.append(f"   한쪽으로 움직인 묶음 중 과거 쏠림과 방향이 같은 묶음: {same} / {len(leaned)}")
+    return lines
+
+
 def report_lines(rows: Sequence[dict], skipped: Counter) -> List[str]:
     lines = [f"견준 줄 {len(rows)}개(종목·기준일마다 한 줄) · 발언 {len({r['statement_id'] for r in rows})}건 · "
              f"뺀 것(실제 판정이 근거 부족·제외) {sum(skipped.values())}개"]
@@ -136,6 +177,8 @@ def report_lines(rows: Sequence[dict], skipped: Counter) -> List[str]:
             c = Counter(r["actual"] for r in g)
             s, t = same_way(g)
             lines.append(f"   {name}: {len(g)} · {c['up']}/{c['down']}/{c['none']} · {s}/{t}")
+    lines.append("")
+    lines.extend(day_lines(rows))
     lines.append("")
     lines.append("주의: 내부 점검용 건수예요. 화면·발표에서 '맞힌 확률'로 말하지 않아요.")
     return lines
