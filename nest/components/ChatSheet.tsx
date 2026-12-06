@@ -362,10 +362,11 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
 
   return (
     <section className="flex flex-col gap-2 rounded-2xl border border-zinc-200 p-3">
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-col gap-0.5">
         <h2 className="font-semibold">{open ? "실시간 채팅" : "채팅 기록"}</h2>
         <span className="text-[11px] text-zinc-400">
-          둥지 지킴이가 함께 봐요
+          둥지 지킴이 키무새가 투자 권유·리딩, 허위정보, 개인정보, 욕설을
+          가려요.
         </span>
       </div>
 
