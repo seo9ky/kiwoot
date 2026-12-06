@@ -41,6 +41,19 @@ function leftText(endsAt: string | null, now: number): string | null {
 }
 
 const PAGE_SIZE = 50;
+const LONG_PRESS_MS = 500;
+
+// 신고 결과(report_chat의 code). 가안이에요.
+const REPORT_TEXT: Record<string, string> = {
+  done: "신고했어요. 운영자가 확인해요.",
+  already: "이미 신고한 채팅이에요.",
+  own_message: "내 채팅은 신고할 수 없어요.",
+  already_hidden: "이미 가린 채팅이에요.",
+  too_many: "신고를 너무 많이 했어요. 10분 뒤에 다시 해 주세요.",
+  closed: "닫힌 둥지의 채팅은 신고할 수 없어요.",
+  no_message: "채팅을 찾지 못했어요.",
+  not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
+};
 
 type RecentRow = {
   id: number;
@@ -83,6 +96,44 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
   const [now, setNow] = useState(0);
   const [pending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
+  const [reportTarget, setReportTarget] = useState<ChatLine | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 남의 채팅을 길게 누르면(또는 오른쪽 클릭) 신고 확인 줄이 떠요. 열린 둥지에서만.
+  function pressStart(line: ChatLine) {
+    if (!open || line.state === "hidden") return;
+    pressTimer.current = setTimeout(() => {
+      setReportTarget(line);
+      setNotice(null);
+    }, LONG_PRESS_MS);
+  }
+  function pressEnd() {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  }
+
+  async function sendReport() {
+    const db = getSupabaseBrowser();
+    if (!db || !reportTarget || reporting) return;
+    setReporting(true);
+    const { data, error } = await db.rpc("report_chat", {
+      p_message_id: reportTarget.id,
+    });
+    setReporting(false);
+    setReportTarget(null);
+    const answer = data as { ok: boolean; already?: boolean; code?: string };
+    if (error || !answer) {
+      setNotice("신고하지 못했어요. 잠시 뒤 다시 해 주세요.");
+    } else if (answer.ok) {
+      setNotice(answer.already ? REPORT_TEXT.already : REPORT_TEXT.done);
+    } else {
+      setNotice(
+        REPORT_TEXT[answer.code ?? ""] ??
+          "신고하지 못했어요. 잠시 뒤 다시 해 주세요.",
+      );
+    }
+  }
 
   // 남은 시간 표시용 시계(1초마다)
   useEffect(() => {
@@ -314,7 +365,20 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
               채팅이에요.
             </p>
           ) : (
-            <p key={l.id} className="text-sm break-words text-zinc-800">
+            <p
+              key={l.id}
+              onPointerDown={() => pressStart(l)}
+              onPointerUp={pressEnd}
+              onPointerLeave={pressEnd}
+              onPointerCancel={pressEnd}
+              onContextMenu={(e) => {
+                if (!open) return;
+                e.preventDefault();
+                setReportTarget(l);
+                setNotice(null);
+              }}
+              className={`text-sm break-words text-zinc-800 ${open ? "select-none" : ""} ${reportTarget?.id === l.id ? "rounded bg-zinc-100" : ""}`}
+            >
               <span className="mr-1.5 font-medium text-zinc-500">
                 {l.nickname}
               </span>
@@ -324,6 +388,30 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         )}
       </div>
 
+      {reportTarget && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2">
+          <span className="text-xs text-zinc-600">
+            {reportTarget.nickname}님의 채팅을 신고할까요? 운영자가 확인해요.
+          </span>
+          <span className="flex shrink-0 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setReportTarget(null)}
+              className="rounded-lg px-2 py-1 text-xs text-zinc-500"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              onClick={() => void sendReport()}
+              disabled={reporting}
+              className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white disabled:bg-zinc-300"
+            >
+              {reporting ? "신고 중…" : "신고하기"}
+            </button>
+          </span>
+        </div>
+      )}
       {notice && (
         <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">
           {notice}
@@ -337,6 +425,9 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
 
       {open && status === "ready" && (
         <div className="flex flex-col gap-1.5">
+          <p className="text-[11px] text-zinc-400">
+            남의 채팅을 길게 누르면 신고할 수 있어요.
+          </p>
           {!nickLocked && (
             <label className="flex items-center gap-2 text-xs text-zinc-500">
               닉네임

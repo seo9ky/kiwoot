@@ -11,10 +11,19 @@ import {
   reopenNest,
   reviewChat,
   reviewHeldVotes,
+  reviewReportedChat,
   type OperatorResult,
 } from "./actions";
 
-type Action = "open" | "close" | "reopen" | "freeze" | "confirm" | "overturn";
+type Action =
+  | "open"
+  | "close"
+  | "reopen"
+  | "freeze"
+  | "confirm"
+  | "overturn"
+  | "reportHide"
+  | "reportKeep";
 
 const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   open: openNest,
@@ -23,6 +32,8 @@ const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   freeze: freezeNest,
   confirm: (id) => reviewChat(id, "confirmed"),
   overturn: (id) => reviewChat(id, "overturned"),
+  reportHide: (id) => reviewReportedChat(id, "hidden"),
+  reportKeep: (id) => reviewReportedChat(id, "kept"),
 };
 
 export function ActionButton({

@@ -11,7 +11,7 @@ import {
   HeldVoteButton,
 } from "./controls";
 
-// 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록.
+// 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록, 신고된 채팅, 이상 투표.
 // 이용자 화면에서는 이 주소로 가는 길을 두지 않아요. 원문은 이 화면에만 보여요.
 export const metadata = {
   title: "운영자 · 키웃키웃",
@@ -68,6 +68,17 @@ type ReviewRow = {
   created_at: string;
 };
 
+type ReportedRow = {
+  id: number;
+  nest_id: number;
+  nickname: string;
+  body: string;
+  state: string;
+  reports: number;
+  first_at: string;
+  last_at: string;
+};
+
 type HeldRow = {
   nest_id: number;
   stock_id: string;
@@ -112,14 +123,16 @@ async function OperatorBody() {
       </p>
     );
   }
-  const [stmts, reviews, held] = await Promise.all([
+  const [stmts, reviews, held, reported] = await Promise.all([
     admin.rpc("operator_statements", { p_limit: 50 }),
     admin.rpc("operator_review_list", { p_only_open: true, p_limit: 50 }),
     admin.rpc("operator_held_votes"),
+    admin.rpc("operator_reported_chat", { p_limit: 50 }),
   ]);
   const statements = (stmts.data ?? []) as StatementRow[];
   const reviewRows = (reviews.data ?? []) as ReviewRow[];
   const heldRows = (held.data ?? []) as HeldRow[];
+  const reportedRows = (reported.data ?? []) as ReportedRow[];
 
   return (
     <div className="flex flex-col gap-6">
@@ -248,6 +261,45 @@ async function OperatorBody() {
                   label="되돌리기"
                   confirm="글을 다시 보이게 하고 벌점을 지울까요?"
                 />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">신고된 채팅</h2>
+        <p className="text-[11px] text-zinc-400">
+          이용자가 신고한 글이에요. 신고 건수가 많은 순이에요. 가리면 모두의
+          화면에서 가린 채팅으로 바뀌어요(벌점은 주지 않아요. 가안).
+        </p>
+        {reported.error && (
+          <p className="text-sm text-zinc-500">
+            신고 목록을 불러오지 못했어요.
+          </p>
+        )}
+        {reportedRows.length === 0 && !reported.error && (
+          <p className="text-sm text-zinc-400">신고된 채팅이 없어요.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {reportedRows.map((r) => (
+            <li
+              key={r.id}
+              className="flex flex-col gap-1.5 rounded-2xl border border-zinc-200 px-4 py-3"
+            >
+              <span className="text-[11px] text-zinc-400">
+                둥지 {r.nest_id} · {r.nickname} · 신고 {r.reports}건 ·{" "}
+                {STATE_TEXT[r.state] ?? "보이는 글"}
+              </span>
+              <p className="text-sm break-words">{r.body}</p>
+              <div className="flex gap-2">
+                <ActionButton
+                  action="reportHide"
+                  id={r.id}
+                  label="가리기"
+                  confirm="이 글을 가린 채팅으로 바꿀까요?"
+                />
+                <ActionButton action="reportKeep" id={r.id} label="문제없음" />
               </div>
             </li>
           ))}
