@@ -90,6 +90,21 @@ export function NestBoardCard({
               닫힌 둥지
             </span>
           )}
+          {/* 피그마의 참여 인원은 셀 곳이 없어 빼고, 모이 · 채팅 수만(DB nest_activity) */}
+          {nest.activity && (
+            <>
+              <CountLine
+                icon="/figma/08/icon-moi.svg"
+                label="모이"
+                value={nest.activity.feeds}
+              />
+              <CountLine
+                icon="/figma/08/icon-chat.svg"
+                label="채팅"
+                value={nest.activity.chats}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -192,6 +207,27 @@ function StockLine({ stock }: { stock: BoardStock }) {
           근거 부족 · {stock.cases}건
         </span>
       )}
+    </span>
+  );
+}
+
+// 카드 오른쪽의 모이 수 · 채팅 수 한 줄(아이콘 14 · 13px)
+function CountLine({
+  icon,
+  label,
+  value,
+}: {
+  icon: string;
+  label: string;
+  value: number;
+}) {
+  return (
+    <span
+      className="flex items-center gap-[4px] text-[13px] leading-[18px] whitespace-nowrap text-[#666]"
+      aria-label={`${label} ${value.toLocaleString("ko-KR")}`}
+    >
+      <Img src={icon} width={14} height={14} className="size-[14px] shrink-0" />
+      {value.toLocaleString("ko-KR")}
     </span>
   );
 }

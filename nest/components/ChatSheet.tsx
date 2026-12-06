@@ -25,7 +25,7 @@ import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 // 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바).
 // 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로,
 // 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
-// 참여 인원·모이 수·채팅 수는 DB에 세는 곳이 없어 넣지 않았어요(지어낸 숫자를 쓰지 않아요).
+// 머리의 모이 수 · 채팅 수는 nest_activity()가 센 값이에요. 참여 인원은 셀 곳이 없어 빼요.
 
 export type SheetMode = "mini" | "half" | "full";
 
@@ -73,6 +73,19 @@ const REPORT_TEXT: Record<string, string> = {
   no_message: "채팅을 찾지 못했어요.",
   not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
 };
+
+// 모이 주기 결과(give_feed의 code). 가안이에요.
+const FEED_TEXT: Record<string, string> = {
+  done: "모이를 줬어요.",
+  already: "이미 모이를 준 채팅이에요.",
+  own_message: "내 채팅에는 모이를 줄 수 없어요.",
+  hidden: "가린 채팅에는 모이를 줄 수 없어요.",
+  too_many: "모이를 너무 빨리 주고 있어요. 1분 뒤에 다시 해 주세요.",
+  closed: "닫힌 둥지에서는 모이를 줄 수 없어요.",
+  no_message: "채팅을 찾지 못했어요.",
+  not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
+};
+const FEED_FAIL = "모이를 주지 못했어요. 잠시 뒤 다시 해 주세요.";
 
 type RecentRow = {
   id: number;
@@ -153,6 +166,12 @@ export function ChatSheet({
   const [newBar, setNewBar] = useState<ChatLine | null>(null);
   const [menuFor, setMenuFor] = useState<ChatLine | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [feeding, setFeeding] = useState(false);
+  // 머리의 모이 수 · 채팅 수. 못 읽으면(함수가 아직 없는 DB 등) null이라 빼요.
+  const [activity, setActivity] = useState<{
+    feeds: number;
+    chats: number;
+  } | null>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<{ y: number } | null>(null);
   // '이유 보기'로 받은 까닭(글 id → 문장). 받는 중이면 null
@@ -183,8 +202,7 @@ export function ChatSheet({
     setReasons((r) => ({ ...r, [line.id]: text }));
   }
 
-  // 남의 채팅을 길게 누르면(또는 오른쪽 클릭) '신고' 메뉴가 떠요(피그마 06). 열린 둥지에서만.
-  // '모이 주기'는 아직 만들지 않았어요.
+  // 남의 채팅을 길게 누르면(또는 오른쪽 클릭) '모이 주기 | 신고' 메뉴가 떠요(피그마 06). 열린 둥지에서만.
   function pressStart(line: ChatLine) {
     if (!open || line.state === "hidden") return;
     pressTimer.current = setTimeout(() => {
@@ -218,6 +236,49 @@ export function ChatSheet({
       );
     }
   }
+
+  async function loadActivity() {
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    const { data, error } = await db.rpc("nest_activity", {
+      p_nest_ids: [nestId],
+    });
+    const row = (data ?? [])[0] as { feeds: number; chats: number } | undefined;
+    if (error || !row) return;
+    setActivity({ feeds: Number(row.feeds), chats: Number(row.chats) });
+  }
+
+  async function giveFeed() {
+    const db = getSupabaseBrowser();
+    if (!db || !menuFor || feeding) return;
+    setFeeding(true);
+    const { data, error } = await db.rpc("give_feed", {
+      p_message_id: menuFor.id,
+    });
+    setFeeding(false);
+    setMenuFor(null);
+    const answer = data as { ok: boolean; already?: boolean; code?: string };
+    if (error || !answer) {
+      setNotice(FEED_FAIL);
+    } else if (answer.ok) {
+      setNotice(answer.already ? FEED_TEXT.already : FEED_TEXT.done);
+      if (!answer.already) markJoined(nestId);
+      void loadActivity();
+    } else {
+      setNotice(FEED_TEXT[answer.code ?? ""] ?? FEED_FAIL);
+    }
+  }
+
+  // 모이 · 채팅 수: 처음과, 채팅 줄 수가 바뀐 뒤(1초 모아서), 열린 둥지는 30초마다 다시 읽어요.
+  useEffect(() => {
+    const first = setTimeout(() => void loadActivity(), 1000);
+    const every = open ? setInterval(() => void loadActivity(), 30000) : null;
+    return () => {
+      clearTimeout(first);
+      if (every) clearInterval(every);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nestId, open, lines.length]);
 
   // 남은 시간 표시용 시계(1초마다)
   useEffect(() => {
@@ -530,6 +591,20 @@ export function ChatSheet({
               </span>
             )}
           </div>
+          {activity && (
+            <div className="flex items-center gap-[10px] text-[14px] leading-[19px] whitespace-nowrap text-[#666]">
+              <HeadCount
+                icon="/figma/06/icon-moi.svg"
+                label="모이"
+                value={activity.feeds}
+              />
+              <HeadCount
+                icon="/figma/06/icon-chat.svg"
+                label="채팅"
+                value={activity.chats}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -544,7 +619,9 @@ export function ChatSheet({
             alt=""
             className="size-[14px] shrink-0"
           />
-          <span className="truncate">닫힌 둥지예요. 채팅은 읽기만 돼요</span>
+          <span className="truncate">
+            닫힌 둥지예요. 채팅과 모이는 읽기만 돼요
+          </span>
         </p>
       )}
 
@@ -668,7 +745,26 @@ export function ChatSheet({
                       {l.id in reasons && <ReasonText text={reasons[l.id]} />}
                     </p>
                     {menuFor?.id === l.id && (
-                      <span className="absolute top-full right-[10px] z-10 -mt-[8px] flex items-center gap-[10px] rounded-[18px] bg-[#222] py-[8px] pr-[14px] pl-[14px] text-[14px] leading-[18px]">
+                      <span className="absolute top-full right-[10px] z-10 -mt-[8px] flex items-center gap-[10px] rounded-[18px] bg-[#222] py-[8px] pr-[14px] pl-[12px] text-[14px] leading-[18px] shadow-[0px_4px_10px_0px_rgba(0,0,0,0.2)]">
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void giveFeed();
+                          }}
+                          disabled={feeding || reporting}
+                          className="flex items-center gap-[10px] font-medium text-white disabled:text-[#777]"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/figma/06/icon-moi.svg"
+                            alt=""
+                            className="size-[16px] shrink-0"
+                          />
+                          {feeding ? "주는 중…" : "모이 주기"}
+                        </button>
+                        <i className="h-[12px] w-px bg-[#555]" aria-hidden />
                         <button
                           type="button"
                           onPointerDown={(e) => e.stopPropagation()}
@@ -676,7 +772,7 @@ export function ChatSheet({
                             e.stopPropagation();
                             void sendReport();
                           }}
-                          disabled={reporting}
+                          disabled={reporting || feeding}
                           className="text-[#ddd] disabled:text-[#777]"
                         >
                           {reporting ? "신고 중…" : "신고"}
@@ -1041,6 +1137,28 @@ function ReasonText({ text }: { text: string | null }) {
   return (
     <span className="mt-0.5 block text-[12px] leading-[18px] text-[#666]">
       {text ?? "불러오는 중…"}
+    </span>
+  );
+}
+
+// 채팅 시트 머리의 모이 수 · 채팅 수(아이콘 16 · 14px)
+function HeadCount({
+  icon,
+  label,
+  value,
+}: {
+  icon: string;
+  label: string;
+  value: number;
+}) {
+  return (
+    <span
+      className="flex items-center gap-[4px]"
+      aria-label={`${label} ${value.toLocaleString("ko-KR")}`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={icon} alt="" className="size-[16px] shrink-0" />
+      {value.toLocaleString("ko-KR")}
     </span>
   );
 }
