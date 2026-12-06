@@ -89,10 +89,14 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [freezeUntil, setFreezeUntil] = useState<string | null>(null);
   const [sanction, setSanction] = useState<{
+    id: number;
     kind: "mute" | "stop";
     endsAt: string;
     reason: string;
+    appealState: "none" | "requested" | "accepted" | "rejected";
   } | null>(null);
+  const [appealing, setAppealing] = useState(false);
+  const appealWaiting = useRef(false);
   const [now, setNow] = useState(0);
   const [pending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
@@ -160,7 +164,7 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         .limit(1),
       db
         .from("sanctions")
-        .select("kind, ends_at, reason, nest_id")
+        .select("id, kind, ends_at, reason, nest_id, appeal_state")
         .gt("ends_at", nowIso)
         .order("ends_at", { ascending: false }),
     ]);
@@ -170,9 +174,20 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
     );
     setSanction(
       active
-        ? { kind: active.kind, endsAt: active.ends_at, reason: active.reason }
+        ? {
+            id: active.id,
+            kind: active.kind,
+            endsAt: active.ends_at,
+            reason: active.reason,
+            appealState: active.appeal_state,
+          }
         : null,
     );
+    // 이의제기를 기다리다가 조치가 사라지면(운영자가 풀어 줌) 알려요.
+    if (appealWaiting.current && !active) {
+      setNotice("운영자가 확인하고 조치를 풀었어요. 다시 채팅할 수 있어요.");
+    }
+    appealWaiting.current = active?.appeal_state === "requested";
   }, [nestId]);
 
   useEffect(() => {
@@ -245,6 +260,33 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
       if (db && channel) void db.removeChannel(channel);
     };
   }, [nestId, open, loadMine]);
+
+  // 이의제기를 보낸 동안에는 15초마다 조치 상태를 다시 봐요(운영자가 풀면 바로 채팅할 수 있게).
+  const waitingAppeal = sanction?.appealState === "requested";
+  useEffect(() => {
+    if (!waitingAppeal) return;
+    const timer = setInterval(() => void loadMine(), 15000);
+    return () => clearInterval(timer);
+  }, [waitingAppeal, loadMine]);
+
+  async function sendAppeal() {
+    const db = getSupabaseBrowser();
+    if (!db || !sanction || appealing) return;
+    setAppealing(true);
+    const { data, error } = await db.rpc("appeal_sanction", {
+      p_sanction_id: sanction.id,
+    });
+    setAppealing(false);
+    const answer = data as { ok: boolean; code?: string } | null;
+    if (error || !answer?.ok) {
+      setNotice(
+        answer?.code === "ended"
+          ? "이미 끝난 조치예요."
+          : "이의제기를 보내지 못했어요. 잠시 뒤 다시 해 주세요.",
+      );
+    }
+    await loadMine();
+  }
 
   // 새 글이 아래에 붙으면 맨 아래로(지난 글을 위에 더 불러올 때는 그대로)
   const lastId = lines.length > 0 ? lines[lines.length - 1].id : 0;
@@ -421,6 +463,28 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
         <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">
           {blockedBy}
         </p>
+      )}
+
+      {open && sanction && sanctionLeft && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-xs text-zinc-600">
+          <span>
+            사유: {sanction.reason}
+            {sanction.appealState === "requested" &&
+              " · 이의제기를 보냈어요. 운영자가 확인해요."}
+            {sanction.appealState === "rejected" &&
+              " · 운영자가 확인했고 조치는 그대로예요."}
+          </span>
+          {sanction.appealState === "none" && (
+            <button
+              type="button"
+              onClick={() => void sendAppeal()}
+              disabled={appealing}
+              className="shrink-0 rounded-lg border border-zinc-300 px-2.5 py-1 font-medium disabled:text-zinc-300"
+            >
+              {appealing ? "보내는 중…" : "이의제기"}
+            </button>
+          )}
+        </div>
       )}
 
       {open && status === "ready" && (

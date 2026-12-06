@@ -54,6 +54,8 @@ export async function operatorLogout(): Promise<OperatorResult> {
 type RpcAnswer = { ok: boolean; code?: string; nest_id?: number };
 
 const CODE_TEXT: Record<string, string> = {
+  no_sanction: "조치를 찾지 못했어요.",
+  not_requested: "이미 정한 이의제기예요.",
   bad_decision: "고를 수 없는 처리예요.",
   no_statement: "발언을 찾지 못했어요.",
   already_open: "이미 둥지가 있어요.",
@@ -214,4 +216,23 @@ export async function reviewReportedChat(
     return { ok: true, message: "가린 채팅으로 바꿨어요." };
   }
   return { ok: true, message: "문제없음으로 표시했어요." };
+}
+
+// 이의제기: 조치 풀기(accepted: 지금 끝내고 그 둥지의 벌점을 지움) 또는 그대로 두기(rejected)
+export async function reviewAppeal(
+  sanctionId: number,
+  decision: "accepted" | "rejected",
+): Promise<OperatorResult> {
+  const res = await callAdmin("review_appeal", {
+    p_sanction_id: sanctionId,
+    p_decision: decision,
+  });
+  if (!res.ok) return res;
+  return {
+    ok: true,
+    message:
+      decision === "accepted"
+        ? "조치를 풀고 그 둥지의 벌점을 지웠어요."
+        : "조치를 그대로 두었어요.",
+  };
 }
