@@ -6,6 +6,16 @@
 - public 스키마에 테이블이 아직 없어요
 - 무료 요금제: DB 0.5GB, 7일 동안 활동이 적으면 멈춤, 실시간 동시 접속 200·초당 100건
 
+## 적용하는 법 (석이)
+
+Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙여 넣고 Run해요. 이미 적용한 파일은 다시 돌리지 않아요.
+
+1. `migrations/20261206090000_reference_tables.sql` — 기준 데이터 테이블 5개
+2. `migrations/20261206090100_statements_nests_votes.sql` — 발언·둥지·참여 테이블 10개
+3. `seed/reference_data.sql` — 섹터 62 · 시장 9 · 종목 1,505 (다시 돌려도 돼요)
+
+섹터 DB 파일(`report/data/reference/`)이 바뀌면 `python3 supabase/seed/build_reference_sql.py`로 3번 파일을 다시 만들어요.
+
 ## 약속
 
 - 구조를 바꾸는 방법은 하나예요: `supabase/migrations/`에 SQL 파일을 **새로** 더해요. 파일 이름은 `YYYYMMDDHHMMSS_무엇을_하는지.sql`.
