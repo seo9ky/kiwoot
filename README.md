@@ -1,4 +1,9 @@
-# 키웃키웃
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/kiwoot-logo-dark.svg">
+    <img src="docs/assets/kiwoot-logo.svg" alt="키웃키웃" height="56">
+  </picture>
+</h1>
 
 [![Claude API](https://img.shields.io/badge/Claude_API-claude--opus--5--5-d97757?logo=anthropic&logoColor=white)](report/)
 [![python](https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
