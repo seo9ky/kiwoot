@@ -80,17 +80,22 @@ Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모�
   - `--coverage`: 근거 수 점검. 주가가 없어도 돼요. DB에 쓰지 않고 단계별 건수만 찍어요.
   - `--reactions`: 분류된 발언 × 그 섹터의 **국내** 종목마다 `judge()`로 판정해 `reactions`에 넣어요. 키움 일봉·지수 일봉이 DB에 있어야 해요.
   - `--nest <둥지 id>`: 그 둥지의 `nest_sectors`(match_level), `nest_similar`(최근 20개), `nest_signals`(종목마다 건수)를 채워요. 근거 부족 섹터는 종목 줄을 만들지 않아요.
+  - `--candidates`: 둥지를 열 만한 발언 목록(백테스트 발언). 발언 번호, 게시일, 근거 있는 섹터 수, 사례 5건 이상인 종목 수만 찍어요. DB에 쓰지 않아요.
+  - `--open <발언 id>`: DB 함수 `open_nest`로 그 발언의 둥지를 24시간 열고, 바로 `--nest`처럼 채워요. 이미 둥지가 있으면 그 둥지를 다시 채워요. 열린 둥지는 웹(kiwoot.vercel.app)에 바로 보여요.
 - 거래일 달력은 KOSPI 지수 일봉의 날짜예요. 지수 자료가 없는 날(앞으로의 날)은 평일로 어림하고, 그날의 반응은 계산하지 않아요.
 - 미국 종목은 아직 계산하지 않아요(기준일 규칙, 시세 요청 형식 미정).
 - 시험: `report/tests/test_similar.py`, `report/tests/test_build.py`.
 
-순서(석이): DB 변경 16번 적용 → 근거 수 점검 → (키움 일봉·지수를 받은 뒤) 반응 계산 → 둥지 채우기.
+순서(석이): DB 변경 16번 적용 → 근거 수 점검 → (키움 일봉·지수를 받은 뒤) 반응 계산 → 후보 보기 → 둥지 열고 채우기.
 
 ```bash
 python3 -m report.build --coverage
 python3 -m report.build --reactions
-python3 -m report.build --nest 1
+python3 -m report.build --candidates
+python3 -m report.build --open 1234
 ```
+
+12/6 실행 결과: 국내 957종목 일봉(2025-06-02~2026-12-04)과 코스피·코스닥 지수를 넣고 반응을 계산했어요. 판정 none 8,381 · up 470 · down 468 · excluded 345 · insufficient 171.
 
 ## 과거 반응 판정 규칙 (기획서 04가 기준)
 

@@ -35,6 +35,21 @@ class DeleteGuardTest(unittest.TestCase):
         self.assertEqual(calls, [("DELETE", "https://db.supabase.co/rest/v1/nest_similar?nest_id=eq.7")])
 
 
+class RpcTest(unittest.TestCase):
+    def test_call_and_error(self):
+        calls = []
+
+        def send(m, u, h, d):
+            calls.append((m, u, d))
+            return (200, {"ok": True, "nest_id": 5}) if "open_nest" in u else (404, {"code": "PGRST202"})
+
+        rest = Rest("https://db.supabase.co", "KEY", send)
+        self.assertEqual(rest.rpc("open_nest", {"p_statement_id": 3}), {"ok": True, "nest_id": 5})
+        self.assertEqual(calls[0][:2], ("POST", "https://db.supabase.co/rest/v1/rpc/open_nest"))
+        with self.assertRaises(RuntimeError):
+            rest.rpc("nope", {})
+
+
 class EnvFileTest(unittest.TestCase):
     def test_comments_quotes_and_existing(self):
         path = Path(tempfile.mkdtemp()) / ".env"
