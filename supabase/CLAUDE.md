@@ -25,6 +25,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 13. `migrations/20261206180000_sanction_appeals.sql` — 이의제기: 채팅 금지·정지를 받은 본인이 `appeal_sanction()`으로 한 번 보내고, 운영자가 `review_appeal()`로 조치 풀기·그대로 두기. **조치 풀기는 그 사람·그 둥지의 벌점 줄을 지워요(조건 있는 delete)**
 14. `migrations/20261206190000_statements_collected_at.sql` — X 실시간 수집: `statements.collected_at`(가져온 시각) 칸과 계정별 최신 글 찾기 색인. 지우는 SQL 없어요
 15. `migrations/20261206200000_report_service_grants.sql` — 둥지 리포트 적재 권한: 비밀 키(`service_role`)에 기준 데이터 읽기, 발언·주가·반응·둥지 신호 테이블 읽기·넣기·고치기. 지우기 권한은 주지 않아요. 지우는 SQL 없어요
+16. `migrations/20261206210000_report_level3_and_deletes.sql` — 비슷한 발언 찾기 3단계(`match_level` 3 = 섹터·방향만 같음)와, 리포트가 다시 계산할 때 `statement_sectors`·`nest_similar`의 지난 줄을 지울 권한(service_role). **제약 조건을 바꿔 끼우려고 `drop constraint`가 있어요(데이터는 안 지움)**
 
 그때그때 쓰는 파일:
 

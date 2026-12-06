@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from report.common import load_root_env, rest_base
+from report.common import Rest, load_root_env, rest_base
 
 WANT = "https://example.supabase.co/rest/v1"
 
@@ -22,6 +22,17 @@ class RestBaseTest(unittest.TestCase):
             rest_base("example.supabase.co")
         with self.assertRaises(ValueError):
             rest_base("https://supabase.com/dashboard/project/example")
+
+
+class DeleteGuardTest(unittest.TestCase):
+    def test_needs_eq_or_in(self):
+        calls = []
+        rest = Rest("https://db.supabase.co", "KEY", lambda m, u, h, d: (calls.append((m, u)) or (204, None)))
+        for bad in ({}, {"id": "gt.0"}, {"id": "not.is.null"}):
+            with self.assertRaises(ValueError):
+                rest.delete("nest_similar", bad)
+        rest.delete("nest_similar", {"nest_id": "eq.7"})
+        self.assertEqual(calls, [("DELETE", "https://db.supabase.co/rest/v1/nest_similar?nest_id=eq.7")])
 
 
 class EnvFileTest(unittest.TestCase):
