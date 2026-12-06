@@ -194,3 +194,24 @@ export async function reviewHeldVotes(
         : `${n}표를 뺐어요.`,
   };
 }
+
+// 신고된 채팅: 가리기(hidden: 가린 채팅으로 바꾸고 모두에게 알림) 또는 문제없음(kept)
+export async function reviewReportedChat(
+  messageId: number,
+  decision: "hidden" | "kept",
+): Promise<OperatorResult> {
+  const res = await callAdmin("review_reported_chat", {
+    p_message_id: messageId,
+    p_decision: decision,
+  });
+  if (!res.ok) return res;
+  const answer = res.data as { hidden: boolean; nest_id: number };
+  if (answer.hidden) {
+    await getSupabaseAdmin()
+      ?.channel(`nest:${answer.nest_id}`, { config: { private: true } })
+      .httpSend(CHANNEL_EVENTS.hide, { id: messageId })
+      .catch(() => undefined);
+    return { ok: true, message: "가린 채팅으로 바꿨어요." };
+  }
+  return { ok: true, message: "문제없음으로 표시했어요." };
+}
