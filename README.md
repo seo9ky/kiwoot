@@ -107,6 +107,6 @@ http://localhost:3000 에서 열려요(Node.js 22). DB를 읽으려면 `nest/.en
 - 버그나 이상한 동작은 [이슈](https://github.com/seo9ky/kiwoot/issues/new/choose)로 남겨 주세요. 키, 권한, DB 적용은 관리자에게 직접 말해요.
 
 <p align="center">
-  <img src="docs/assets/kimusae.svg" alt="키무새" width="160"><br>
+  <img src="docs/assets/kimusae-poses.png" alt="키무새 기본 그림과 동작 8가지: 인사, 걷기, 날기, 둥지에 앉기, 알 들기, 가리키기, 깜짝 점프, 졸기" width="744"><br>
   <sub>키무새 · 키웃키웃의 AI 봇</sub>
 </p>
