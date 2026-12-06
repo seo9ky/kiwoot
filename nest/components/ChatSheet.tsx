@@ -164,6 +164,10 @@ export function ChatSheet({ nestId, open }: { nestId: number; open: boolean }) {
             ),
           );
         })
+        .on("broadcast", { event: CHANNEL_EVENTS.restore }, ({ payload }) => {
+          const line = payload as ChatLine;
+          setLines((prev) => prev.map((l) => (l.id === line.id ? line : l)));
+        })
         .on("broadcast", { event: CHANNEL_EVENTS.freeze }, ({ payload }) => {
           setFreezeUntil((payload as { endsAt: string }).endsAt);
         })
