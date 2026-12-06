@@ -87,6 +87,8 @@ python3 scripts/check_all.py
 
 서비스 이름(12/6 07:52 확정): 프로젝트 **Kiwoot**(`kiwoot`), 둥지 커뮤니티 **Nest**(`kiwoot-nest`, 폴더 `nest/`), 둥지 리포트 **Nest Report**(`kiwoot-report`, 폴더 `report/`), 둥지 지킴이 **Nest Keeper**(`kiwoot-keeper`, 폴더 `keeper/`). 저장소·Vercel·Supabase·Figma 이름도 이걸 따라요.
 
+공식 서비스 이름(12/6): 한국어 **키웃키웃**, 영어 **kiwoot**. 사람들에게 알리는 대표 주소는 **https://kiwoot.vercel.app** 이에요(웹 `kiwoot-nest`에 연결). 발표 자료, 안내 글, 새로 만드는 계정·주소의 대표 이름은 `kiwoot`으로 지어요.
+
 
 | 화면·기획의 말 | 코드·DB의 말 |
 | - | - |
