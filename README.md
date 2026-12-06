@@ -1,6 +1,5 @@
 # 키웃키웃 Kiwoot
 
-[![demo](https://img.shields.io/badge/demo-kiwoot.vercel.app-2ea44f?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
 [![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)](nest/)
 [![React](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)](nest/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-38bdf8?logo=tailwindcss&logoColor=white)](nest/)
