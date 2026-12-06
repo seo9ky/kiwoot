@@ -241,9 +241,35 @@ export type NestBoardItem = NestCard & {
   topStocks: BoardStock[];
   // 닫힌 둥지에서 종목마다 받은 표를 더한 수. 열린 둥지는 남의 표를 보여 주지 않아 null.
   votes: number | null;
+  // 모이 수 · 채팅 수(nest_activity, DB 변경 19번). 함수가 아직 없으면 null이라 카드에서 빼요.
+  activity: NestActivity | null;
 };
 
 export const BOARD_STOCKS = 3;
+
+export type NestActivity = { feeds: number; chats: number };
+
+// 둥지마다 모이 수와 채팅 수. 못 읽으면 빈 Map(화면은 수를 빼요).
+export async function nestActivity(
+  ids: number[],
+): Promise<Map<number, NestActivity>> {
+  const map = new Map<number, NestActivity>();
+  const db = getSupabase();
+  if (!db || ids.length === 0) return map;
+  const { data, error } = await db.rpc("nest_activity", { p_nest_ids: ids });
+  if (error) return map;
+  for (const r of (data ?? []) as {
+    nest_id: number;
+    feeds: number;
+    chats: number;
+  }[]) {
+    map.set(Number(r.nest_id), {
+      feeds: Number(r.feeds),
+      chats: Number(r.chats),
+    });
+  }
+  return map;
+}
 
 export async function listNestBoard(
   isClosed: (n: NestCard) => boolean,
@@ -255,7 +281,7 @@ export async function listNestBoard(
   const ids = base.data.map((n) => n.id);
   if (ids.length === 0) return { ok: true, data: [] };
 
-  const [signalRes, ...tallies] = await Promise.all([
+  const [signalRes, activity, ...tallies] = await Promise.all([
     db
       .from("nest_signals")
       .select(
@@ -273,6 +299,7 @@ export async function listNestBoard(
           stocks: { name: string; market_cap: number | null } | null;
         }[]
       >(),
+    nestActivity(ids),
     ...base.data.map((n) =>
       isClosed(n)
         ? db.rpc("vote_tally", { p_nest_id: n.id })
@@ -322,6 +349,7 @@ export async function listNestBoard(
           none: r.none_count,
         })),
         votes,
+        activity: activity.get(n.id) ?? null,
       };
     }),
   };

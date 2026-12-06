@@ -28,6 +28,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 16. `migrations/20261206210000_report_level3_and_deletes.sql` — 비슷한 발언 찾기 3단계(`match_level` 3 = 섹터·방향만 같음)와, 리포트가 다시 계산할 때 `statement_sectors`·`nest_similar`의 지난 줄을 지울 권한(service_role). **제약 조건을 바꿔 끼우려고 `drop constraint`가 있어요(데이터는 안 지움)**
 17. `migrations/20261206220000_stocks_market_cap_grant.sql` — 키움 시가총액 받기(service_role)가 `stocks`의 `market_cap`·`market_cap_date` 두 칸만 고칠 수 있게 해요. 지우는 SQL 없음
 18. `migrations/20261206230000_nest_thumbnails.sql` — 04 스토리 원 안 그림: `nests.thumbnail_svg`(SVG 글, 2만 자 이하, `<svg`로 시작). `report/thumbnail.py`가 채워요. 지우는 SQL 없음
+19. `migrations/20261206235000_chat_feeds.sql` — 모이 주기(가안): `chat_feeds` 테이블, 모이 주기 `give_feed()`(한 글에 한 사람 1번, 내 채팅·가린 채팅·닫힌 둥지 안 됨, 1분에 30번), 둥지마다 모이·채팅 수 `nest_activity()`. 지우는 SQL 없음
 
 그때그때 쓰는 파일:
 
