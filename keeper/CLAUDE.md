@@ -31,6 +31,7 @@
 - 판정 함수는 `keeper/serve/`에 있어요(작은 Flask 앱. 석이가 맡아요). 이 폴더가 Vercel 프로젝트 하나의 루트예요. 웹 프로젝트(`kiwoot-nest`)와 따로 둔 Vercel 프로젝트 `kiwoot-keeper`예요(12/6 확정).
 - 지금은 2단계(모델)만 들어 있어요. 0단계(전처리)와 1단계(규칙)는 시제품의 파이썬 코드를 `keeper_runtime.judge()` 앞에 붙여요.
 - 모델을 Vercel에 올릴 모양으로 내보내는 코드는 `keeper/train/export_onnx.py`예요. 시험 순서는 `keeper/serve/README.md`에 있어요.
+- 학습 코드는 `keeper/train/train.py`예요(12/6). `python3 keeper/train/train.py --export` 한 줄로 학습 → 문턱값 정하기(학습 문장에서 뗀 검증 몫으로) → ONNX 내보내기 → `keeper/serve/model/thresholds.json`까지 해요. 평가 폴더는 읽지 않아요. 학습 기록은 건수와 점수만 `keeper/results/train-*.json`에 남아요.
 - 내 컴퓨터에서의 시험(설치·내보내기·단위 시험·재기)은 `python3 keeper/serve/run_local_test.py` 한 줄이에요. 결과는 `keeper/results/`에 쌓여요. 토큰 값은 화면과 파일에 찍지 않아요.
 - 재야 하는 것: 묶음 크기, 쉬다가 처음 부를 때 걸리는 시간, 한 줄 판정 시간(목표 0.3초. 넘으면 '보낸 뒤 가리기').
 
