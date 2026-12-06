@@ -275,6 +275,20 @@ def run_nest(engine: Engine, nest_id: int, stocks_by_sector: Mapping[str, Sequen
     return lines
 
 
+def prepare(rest: Rest) -> Tuple[List[Stmt], Dict[str, Dict[dt.date, float]], Calendar]:
+    """DB에서 분류된 발언과 지수 일봉을 읽고 거래일 달력을 만들어요(build와 하루 업데이트가 같이 써요).
+
+    Returns:
+        (분류된 발언, {'KOSPI': {날짜: 종가}, 'KOSDAQ': …}, 달력). 달력은 오늘부터 14일 뒤까지 평일로 어림해 이어 붙여요.
+    """
+    statements = load_statements(rest)
+    index = {code: load_index(rest, code) for code in ("KOSPI", "KOSDAQ")}
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
+    cal = Calendar.build(index["KOSPI"], today + dt.timedelta(days=14))
+    print(f"분류된 발언 {len(statements)}건 · 지수 일봉 KOSPI {len(index['KOSPI'])}일, KOSDAQ {len(index['KOSDAQ'])}일")
+    return statements, index, cal
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="둥지 리포트 만들기")
     mode = p.add_mutually_exclusive_group(required=True)
@@ -289,11 +303,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     load_root_env()
     rest = Rest.from_env()
-    statements = load_statements(rest)
-    index = {code: load_index(rest, code) for code in ("KOSPI", "KOSDAQ")}
-    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
-    cal = Calendar.build(index["KOSPI"], today + dt.timedelta(days=14))
-    print(f"분류된 발언 {len(statements)}건 · 지수 일봉 KOSPI {len(index['KOSPI'])}일, KOSDAQ {len(index['KOSDAQ'])}일")
+    statements, index, cal = prepare(rest)
 
     if args.coverage:
         for line in coverage(statements, cal, args.role):
