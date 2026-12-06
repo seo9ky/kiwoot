@@ -1,4 +1,4 @@
-# 키웃키웃 (Kiwoot) · 정부 발언 둥지 커뮤니티
+# 키웃키웃 Kiwoot
 
 [![check](https://github.com/seo9ky/kiwoot/actions/workflows/check.yml/badge.svg)](https://github.com/seo9ky/kiwoot/actions/workflows/check.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
