@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 팀원 처음 따라 하기
-    url: https://github.com/seo9ky/kiwoot/blob/main/docs/start.md
+  - name: 개발 환경 준비
+    url: https://github.com/seo9ky/kiwoot/blob/main/docs/setup.md
     about: 처음 왔다면 이 글부터 읽어요. 작업 지시서는 관리자가 '작업 지시서' 양식으로 올려요.
   - name: 키움 API 사용법·명세 문의 (키움 REST API Q&A 게시판)
     url: https://openapi.kiwoom.com/board/Board0201View
