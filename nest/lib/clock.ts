@@ -6,6 +6,13 @@ export function serviceNow(): Date {
   return new Date();
 }
 
+// 지금부터 hours시간 전(ISO). 운영자 '판정 현황'이 최근 글만 셀 때 써요.
+export function hoursAgoIso(hours: number): string {
+  return new Date(
+    serviceNow().getTime() - hours * 60 * 60 * 1000,
+  ).toISOString();
+}
+
 // 닫힐 때까지 남은 시간을 "○시간 ○분"으로. 이미 지났으면 null.
 export function remainingText(
   closesAt: string,

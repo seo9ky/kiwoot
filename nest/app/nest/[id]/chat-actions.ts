@@ -3,7 +3,8 @@
 import { after } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { applyRules } from "@/lib/keeper/rules";
+import { applyRules, CATEGORY_TEXT } from "@/lib/keeper/rules";
+import { categoriesFromHits } from "@/lib/keeper/reasons";
 import {
   callJudge,
   JUDGE_LATE_MS,
@@ -203,6 +204,45 @@ export async function sendChat(input: {
           reason: row.sanction.reason,
         }
       : null,
+  };
+}
+
+// '이유 보기': 가린 채팅이 어떤 구분에 걸렸는지만 돌려줘요. 원문·점수·닉네임은 돌려주지 않아요.
+// 전송 차단 글은 채팅에 나가지 않으니 돌려주지 않아요.
+export type ChatReason =
+  { ok: true; reasons: { text: string; byModel: boolean }[] } | { ok: false };
+
+export async function explainChat(input: {
+  nestId: number;
+  messageId: number;
+}): Promise<ChatReason> {
+  const admin = getSupabaseAdmin();
+  if (
+    !admin ||
+    !Number.isInteger(input.nestId) ||
+    !Number.isInteger(input.messageId)
+  )
+    return { ok: false };
+  const { data, error } = await admin
+    .from("chat_messages")
+    .select("state, rule_hits")
+    .eq("id", input.messageId)
+    .eq("nest_id", input.nestId)
+    .maybeSingle();
+  if (error || !data) return { ok: false };
+  const row = data as { state: string; rule_hits: string[] | null };
+  if (row.state !== "hidden" && row.state !== "partly_masked")
+    return { ok: false };
+  const found = categoriesFromHits(row.rule_hits ?? []);
+  return {
+    ok: true,
+    reasons: found.length
+      ? found.map((c) => ({
+          text: CATEGORY_TEXT[c.category],
+          byModel: c.source === "model",
+        }))
+      : // 판정이 늦게 와서 가린 글은 구분이 기록되지 않아요(점수만 남아요)
+        [{ text: "둥지 지킴이 모델 판정", byModel: true }],
   };
 }
 
