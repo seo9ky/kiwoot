@@ -26,3 +26,14 @@ export function isOpen(
 ): boolean {
   return !closedAt && new Date(closesAt).getTime() > now.getTime();
 }
+
+// 시각을 "12월 6일 오전 9:30"처럼(서울 시간). 화면에 보이는 시각은 이 함수로 만들어요.
+export function koreanTime(iso: string): string {
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}

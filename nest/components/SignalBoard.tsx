@@ -157,8 +157,16 @@ export function SignalBoard({
                         </span>
                       )}
                     </span>
-                    <span className="text-right text-xs text-zinc-600">
-                      {r.signalText}
+                    <span className="flex flex-col items-end gap-0.5 text-right">
+                      <span className="text-xs text-zinc-600">
+                        {r.signalText}
+                      </span>
+                      {!open && tally[r.stockId] && (
+                        <span className="text-[11px] text-zinc-400">
+                          투표 오른다 {tally[r.stockId].up} · 내린다{" "}
+                          {tally[r.stockId].down}
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -201,7 +209,9 @@ export function SignalBoard({
             </div>
 
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-semibold">이 종목, 어떻게 볼까요?</p>
+              <p className="text-sm font-semibold">
+                {open ? "이 종목, 어떻게 볼까요?" : "투표 결과"}
+              </p>
               {open && !current?.mine && (
                 <div className="grid grid-cols-2 gap-2">
                   {(["up", "down"] as const).map((d) => (
@@ -234,9 +244,11 @@ export function SignalBoard({
                   종목마다 한 번 투표할 수 있어요. 투표하면 결과가 보여요.
                 </p>
               )}
-              {!open && !current && (
+              {!open && (
                 <p className="text-xs text-zinc-400">
-                  투표 결과를 불러오지 못했어요.
+                  {current
+                    ? "투표가 끝났어요. 모두의 결과예요."
+                    : "투표 결과를 불러오지 못했어요."}
                 </p>
               )}
               {notice && (
