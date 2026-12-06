@@ -116,6 +116,23 @@ uv run python -m report.update --dry-run
 uv run python -m report.update
 ```
 
+### 예약 실행 (`report/schedule.py`, 12/6)
+
+맥의 예약 실행(launchd)으로 평일 16:30에 `uv run python -m report.update`를 저절로 돌려요. 거는 것은 석이가 해요(Claude는 걸지 않아요. 예약이 키움을 부르기 때문이에요).
+
+- 그 시각에 맥이 잠들어 있으면 깨어난 뒤 한 번 돌아요. 다음 날 오전에 깨도 update.py가 어제까지만 받아요.
+- 키움은 IP를 등록한 곳에서만 받아요. 다른 와이파이에 있으면 일봉 받기가 실패하고, 반응·둥지 단계는 돌아요.
+- 기록은 `report/data/cache/update.log`(저장소에 올리지 않음). 설정 파일은 저장소 밖 `~/Library/LaunchAgents/com.kiwoot.update.plist` 하나예요.
+- 시험: `report/tests/test_schedule.py`(설정 내용만. launchctl은 부르지 않아요).
+
+```bash
+uv run python -m report.schedule
+uv run python -m report.schedule --install
+uv run python -m report.schedule --status
+uv run python -m report.schedule --run-now
+uv run python -m report.schedule --uninstall
+```
+
 ## 백테스트 점검 (`report/backtest.py`, 12/6)
 
 기획서 06 Validation의 '일치율'(인물별·주제별)에 쓰는 내부 점검이에요. 화면에 쓰지 않고 DB에도 쓰지 않아요.
