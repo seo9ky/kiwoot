@@ -17,6 +17,11 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 5. `migrations/20261206110000_table_grants.sql` — 화면이 테이블을 읽을 수 있게 역할별 권한(GRANT). 이게 없으면 RLS 정책이 있어도 읽기가 막혀요
 6. `seed/demo_nest.sql` — (고르기) 화면 확인용 '시연용' 가짜 둥지 1개. 건수는 지어낸 값이라 화면에 '시연용'이 붙어요. 다시 돌려도 돼요
 7. `migrations/20261206120000_chat.sql` — 실시간 채팅과 관리·감독: `chat_messages`·`penalties`·`sanctions`·`nest_freezes`, 보내기 함수 `post_chat()`, 지난 글 읽기 `recent_chat()`, 채널 `nest:<id>` 받기 정책
+8. `migrations/20261206130000_votes.sql` — 종목 시트 투표: `cast_vote()`(종목마다 1표), `vote_tally()`(열린 둥지는 내가 투표한 종목만, 닫힌 둥지는 모두)
+
+그때그때 쓰는 파일:
+
+- `seed/clear_demo_chat.sql` — **지우는 SQL.** '시연용' 둥지의 채팅·벌점·조치·얼리기 기록만 비워요(시험 글 치우기, 리허설 전 초기화). 돌리기 전에 석이에게 물어요
 
 섹터 DB 파일(`report/data/reference/`)이 바뀌면 `python3 supabase/seed/build_reference_sql.py`로 3번 파일을 다시 만들어요.
 
