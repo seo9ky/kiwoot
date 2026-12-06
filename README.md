@@ -105,3 +105,8 @@ http://localhost:3000 에서 열려요(Node.js 22). DB를 읽으려면 `nest/.en
 - 정해진 것과 아직 안 정해진 것은 [`docs/decisions.md`](docs/decisions.md)에 적어요.
 - 작업마다 새 가지에서 일하고 PR로 합쳐요. 키·토큰·비밀번호는 코드, 문서, 이슈 어디에도 적지 않아요.
 - 버그나 이상한 동작은 [이슈](https://github.com/seo9ky/kiwoot/issues/new/choose)로 남겨 주세요. 키, 권한, DB 적용은 관리자에게 직접 말해요.
+
+<p align="center">
+  <img src="docs/assets/kimusae.svg" alt="키무새" width="160"><br>
+  <sub>키무새 · 키웃키웃의 AI 봇</sub>
+</p>
