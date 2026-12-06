@@ -76,8 +76,11 @@ export type NestCard = NestSummary & {
   enoughStocks: number; // 사례가 MIN_CASES건 이상인 종목 줄 수(DB의 nest_signals.cases로 셈)
 };
 
+// 나라는 발언의 유형 '인물'(statements.actor)에서 읽어요.
+const ACTOR_COUNTRY: Record<string, "KR" | "US"> = { kr_gov: "KR", us_gov: "US" };
+
 type NestCardRow = NestRow & {
-  statements: { source_ref: string; country: "KR" | "US" } | null;
+  statements: { source_ref: string; actor: "kr_gov" | "us_gov" | null } | null;
   nest_sectors: { sort_no: number; sectors: { name: string } | null }[];
 };
 
@@ -91,7 +94,7 @@ export async function listNests(): Promise<Result<NestCard[]>> {
       .from("nests")
       .select(
         "id, title, one_line, opened_at, closes_at, closed_at, " +
-          "statements!nests_statement_id_fkey(source_ref, country), " +
+          "statements!nests_statement_id_fkey(source_ref, actor), " +
           "nest_sectors(sort_no, sectors(name))",
       )
       .order("opened_at", { ascending: false })
@@ -113,7 +116,7 @@ export async function listNests(): Promise<Result<NestCard[]>> {
     ok: true,
     data: nestRes.data.map((row) => ({
       ...toSummary(row),
-      country: row.statements?.country ?? null,
+      country: ACTOR_COUNTRY[row.statements?.actor ?? ""] ?? null,
       sectorNames: [...(row.nest_sectors ?? [])]
         .sort((a, b) => a.sort_no - b.sort_no)
         .map((s) => s.sectors?.name)
