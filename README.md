@@ -1,6 +1,5 @@
 # 키웃키웃 Kiwoot
 
-[![check](https://github.com/seo9ky/kiwoot/actions/workflows/check.yml/badge.svg)](https://github.com/seo9ky/kiwoot/actions/workflows/check.yml)
 [![demo](https://img.shields.io/badge/demo-kiwoot.vercel.app-2ea44f?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
 [![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)](nest/)
 [![React](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)](nest/)
@@ -11,7 +10,6 @@
 [![Claude API](https://img.shields.io/badge/Claude_API-claude--opus--5--5-d97757?logo=anthropic&logoColor=white)](report/)
 [![keeper model](https://img.shields.io/badge/keeper-KcELECTRA--small_·_ONNX-ffd21e?logo=huggingface&logoColor=black)](keeper/)
 [![Vercel](https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
-![final](https://img.shields.io/badge/final-2026--12--11-6e5cff)
 
 **정부 발언이 나오면, 둥지가 열려요.**
 
