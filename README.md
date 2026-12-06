@@ -1,4 +1,5 @@
 <h1>
+  <img src="docs/assets/kimusae.svg" alt="키무새" height="56">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/kiwoot-logo-dark.svg">
     <img src="docs/assets/kiwoot-logo.svg" alt="키웃키웃" height="56">
