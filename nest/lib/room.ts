@@ -81,3 +81,37 @@ export function leftLabel(closesAt: string, now: number): string | null {
   const m = minutes % 60;
   return h > 0 ? `${h}시간 ${m}분` : `${m}분`;
 }
+
+// 투표 비율(피그마 05-2 · 07). 투표는 이용자의 생각이라 신호 건수와 따로 세요.
+// 오른다 쪽을 반올림하고 내린다는 100에서 빼서, 둘을 더하면 늘 100이에요. 표가 없으면 null.
+export function votePercent(
+  up: number,
+  down: number,
+): { up: number; down: number } | null {
+  const total = up + down;
+  if (total <= 0) return null;
+  const upPct = Math.round((up * 100) / total);
+  return { up: upPct, down: 100 - upPct };
+}
+
+// 투표 막대 폭: width 안에 내린다 · 오른다를 비율만큼(사이 2px). 0%인 쪽은 그리지 않아요.
+export function voteBar(
+  downPct: number,
+  width: number,
+): { down: number; up: number } {
+  if (downPct <= 0) return { down: 0, up: width };
+  if (downPct >= 100) return { down: width, up: 0 };
+  const room = width - BAR_GAP;
+  const down = Math.min(
+    room - 1,
+    Math.max(1, Math.round((downPct * room) / 100)),
+  );
+  return { down, up: room - down };
+}
+
+// 종목 시트 '과거 신호'의 점(사례 하나에 점 하나). 칸이 좁아 5개까지 그리고 넘으면 '+'를 붙여요.
+export const DOT_MAX = 5;
+
+export function signalDots(n: number): { dots: number; more: boolean } {
+  return { dots: Math.min(Math.max(n, 0), DOT_MAX), more: n > DOT_MAX };
+}

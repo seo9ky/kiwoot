@@ -2,18 +2,21 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
-import { signalBar } from "@/lib/room";
+import { signalBar, signalDots, voteBar, votePercent } from "@/lib/room";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
-// 05 '관련 종목' 카드(피그마 05 종목 카드) + 05-1 종목 시트 + 05-2 투표(간단판)
+// 05 '관련 종목' 카드 + 05-6 종목 검색 + 07 닫힌 둥지의 투표 결과 줄
+// + 05-1 · 05-2 종목 시트(과거 신호 · 투표 · 종목방 줄).
 // - 과거 반응 건수(신호)와 투표는 따로예요. 투표는 신호 계산에 쓰이지 않아요.
 // - 막대는 왼쪽부터 하락 · 무반응 · 상승. 하락과 상승 건수를 양 끝에 늘 함께 보여 줘요.
-// - 오른다·내린다를 같은 모양으로 나란히 둬요. 한쪽만 강조하지 않아요.
+// - 오른다·내린다를 같은 크기로 나란히 둬요. 한쪽만 강조하지 않아요.
 // - 열린 둥지에서는 내가 투표한 종목의 결과만 보여요(DB 함수 vote_tally가 정해요).
+// - 피그마의 평균 수익률, 관련 공시, 종목방 참여 인원, 투표 전 인원은 DB에 없어 넣지 않아요.
 
 export type StockRow = {
   stockId: string;
   name: string;
+  sector: string;
   domestic: boolean;
   cases: number;
   up: number;
@@ -41,6 +44,7 @@ const FAIL_TEXT: Record<string, string> = {
 
 const BLUE = "#1c4fde";
 const PINK = "#e22d72";
+const PURPLE = "#6a42de";
 
 function signalText(r: StockRow): string {
   return r.enough
@@ -69,6 +73,8 @@ export function SignalBoard({
   const [selected, setSelected] = useState<StockRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
 
   const loadTally = useCallback(async () => {
     const db = getSupabaseBrowser();
@@ -145,43 +151,90 @@ export function SignalBoard({
     });
   }
 
-  const current = selected ? tally[selected.stockId] : undefined;
+  // 05-6: 이름에 검색어가 들어간 종목만 남겨요(순서는 그대로 시가총액순).
+  const q = query.trim();
+  const shown = q
+    ? stocks.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()))
+    : stocks;
+  const votesTotal = Object.values(tally).reduce(
+    (s, t) => s + t.up + t.down,
+    0,
+  );
 
   return (
     <>
       <section className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em]">
         <div className="flex flex-col gap-[6px]">
-          <div className="flex h-[30px] items-center justify-between">
-            <h2 className="text-[19px] leading-[30px] font-bold text-[#222]">
-              관련 종목 <span className="text-[#6a42de]">{stocks.length}</span>
-            </h2>
-            {/* 정렬은 시가총액순(기본)뿐이에요. 보유수량순·보유금액순은 보유 정보 동의(준법 검토 필요) 뒤에 */}
-            <span className="flex items-center gap-[4px] text-[14px] leading-[17px] font-medium text-[#666]">
-              시가총액순
-            </span>
+          <div className="flex h-[30px] items-center justify-between gap-[10px]">
+            <div className="flex min-w-0 items-center gap-[10px]">
+              <h2
+                className={`shrink-0 leading-[30px] font-bold text-[#222] ${
+                  open ? "text-[19px]" : "text-[22px]"
+                }`}
+              >
+                관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
+              </h2>
+              {stocks.length > 3 && (
+                <SearchBox
+                  value={query}
+                  active={searching || q.length > 0}
+                  onFocus={() => setSearching(true)}
+                  onBlur={() => setSearching(false)}
+                  onChange={setQuery}
+                  onClear={() => {
+                    setQuery("");
+                    setSearching(false);
+                  }}
+                />
+              )}
+            </div>
+            {open ? (
+              // 정렬은 시가총액순(기본)뿐이에요. 보유수량순·보유금액순은 보유 정보 동의(준법 검토 필요) 뒤에
+              <span className="shrink-0 text-[14px] leading-[17px] font-medium text-[#666]">
+                시가총액순
+              </span>
+            ) : (
+              isDemo && <DemoTag />
+            )}
           </div>
-          <div className="flex h-[16px] items-center justify-between pr-[72px] text-[12px] leading-[16px] font-medium">
-            <span className="text-[#999]">종목</span>
+          <div
+            className={`flex h-[16px] items-center text-[12px] leading-[16px] font-medium ${
+              open ? "justify-between pr-[72px]" : "justify-end pr-[24px]"
+            }`}
+          >
+            {open && <span className="text-[#999]">종목</span>}
             <span className="flex w-[124px] justify-between">
               <span style={{ color: BLUE }}>하락</span>
               <span className="text-[#666]">무반응</span>
               <span style={{ color: PINK }}>상승</span>
             </span>
           </div>
+          {q && (
+            <span className="text-[12px] leading-[14px] font-medium text-[#999]">
+              &quot;{q}&quot; 검색 결과 {shown.length}종목
+            </span>
+          )}
         </div>
 
         {stocks.length === 0 ? (
           <p className="py-4 text-[14px] text-[#999]">
             보여 줄 종목 건수가 없어요.
           </p>
+        ) : shown.length === 0 ? (
+          <p className="py-4 text-[14px] text-[#999]">
+            이름에 &quot;{q}&quot;가 들어간 종목이 없어요.
+          </p>
         ) : (
           <ul
             className={`flex flex-col overflow-y-auto overscroll-contain ${
-              expanded ? "" : "max-h-[168px]"
+              expanded || q ? "" : open ? "max-h-[168px]" : "max-h-[196px]"
             }`}
           >
-            {stocks.map((r, i) => (
-              <li key={r.stockId}>
+            {shown.map((r, i) => (
+              <li
+                key={r.stockId}
+                className={i > 0 ? "border-t border-[#e9e9ef]" : ""}
+              >
                 <button
                   type="button"
                   aria-label={`${r.name} · ${signalText(r)}`}
@@ -189,24 +242,38 @@ export function SignalBoard({
                     setNotice(null);
                     setSelected(r);
                   }}
-                  className={`flex h-[56px] w-full items-center gap-[8px] text-left active:bg-zinc-50 ${
-                    i > 0 ? "border-t border-[#e9e9ef]" : ""
-                  }`}
+                  className="flex w-full flex-col text-left active:bg-zinc-50"
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-[8px]">
-                    <StockMark name={r.name} domestic={r.domestic} />
-                    <span className="truncate text-[18px] leading-[22px] font-medium text-[#222]">
-                      {r.name}
+                  <span
+                    className={`flex w-full items-center gap-[8px] ${
+                      open ? "h-[56px]" : "h-[40px]"
+                    }`}
+                  >
+                    <span className="flex min-w-0 flex-1 items-center gap-[8px]">
+                      <StockMark name={r.name} domestic={r.domestic} />
+                      <span className="truncate text-[18px] leading-[22px] font-medium text-[#222]">
+                        {r.name}
+                      </span>
                     </span>
-                  </span>
-                  <SignalCell row={r} />
-                  <span className="flex w-[64px] shrink-0 justify-end">
-                    {tally[r.stockId]?.mine ? (
-                      <MyVoteTag direction={tally[r.stockId].mine!} />
+                    <SignalCell row={r} />
+                    {open ? (
+                      <span className="flex w-[64px] shrink-0 justify-end">
+                        {tally[r.stockId]?.mine ? (
+                          <MyVoteTag direction={tally[r.stockId].mine!} />
+                        ) : (
+                          <Chevron color="#bbb" />
+                        )}
+                      </span>
                     ) : (
-                      <Chevron color="#bbb" />
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src="/figma/05/icon-chevron-16.svg"
+                        alt=""
+                        className="size-[16px] shrink-0"
+                      />
                     )}
                   </span>
+                  {!open && <VoteResultLine tally={tally[r.stockId]} />}
                 </button>
               </li>
             ))}
@@ -215,21 +282,34 @@ export function SignalBoard({
 
         <div className="flex flex-col gap-[4px]">
           <div className="flex items-start justify-between gap-[6px]">
-            <span className="text-[12px] leading-[19px] font-medium text-[#999]">
-              비슷한 발언 뒤의 주가 · 장 마감 기준
-              {isDemo && " · 시연용 값"}
-            </span>
-            {!expanded && stocks.length > 3 && (
+            {open ? (
+              <span className="text-[12px] leading-[19px] font-medium text-[#999]">
+                비슷한 발언 뒤의 주가 · 장 마감 기준
+                {isDemo && " · 시연용 값"}
+              </span>
+            ) : (
+              // 피그마는 'N명 참여'지만 사람 수는 셀 곳이 없어 종목마다 받은 표를 더한 수예요.
+              <span className="text-[14px] leading-[19px] text-[#666]">
+                투표 마감 · {votesTotal.toLocaleString("ko-KR")}표
+              </span>
+            )}
+            {!expanded && !q && stocks.length > 3 && (
               <button
                 type="button"
                 onClick={onShowAll}
-                className="flex shrink-0 items-center gap-px text-[14px] leading-[19px] font-medium text-[#6a42de]"
+                className="flex shrink-0 items-center gap-px text-[14px] leading-[19px] font-medium"
+                style={{ color: PURPLE }}
               >
                 전체 {stocks.length}종목
-                <Chevron color="#6a42de" />
+                <Chevron color={PURPLE} />
               </button>
             )}
           </div>
+          {!open && (
+            <span className="text-[12px] leading-[16px] text-[#999]">
+              신호는 비슷한 발언 뒤의 주가 · 장 마감 기준
+            </span>
+          )}
           {widenedNote && (
             <span className="text-[12px] leading-[16px] text-[#999]">
               {widenedNote}
@@ -239,111 +319,458 @@ export function SignalBoard({
       </section>
 
       {selected && (
-        <div
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/30"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            role="dialog"
-            aria-label={`${selected.name} 종목 시트`}
-            className="flex w-full max-w-[440px] flex-col gap-4 rounded-t-3xl bg-white px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+32px)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-[8px]">
-                <StockMark name={selected.name} domestic={selected.domestic} />
-                <h3 className="text-lg font-bold">{selected.name}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="text-sm text-zinc-400"
-              >
-                닫기
-              </button>
-            </div>
-
-            <div className="rounded-2xl bg-zinc-50 px-4 py-3">
-              <p className="text-xs text-zinc-500">
-                비슷한 과거 발언 뒤의 움직임
-              </p>
-              <p className="mt-1 text-sm font-medium">{signalText(selected)}</p>
-              <p className="mt-1 text-[11px] text-zinc-400">
-                앞으로의 움직임을 말하지 않아요.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-semibold">
-                {open ? "이 종목, 어떻게 볼까요?" : "투표 결과"}
-              </p>
-              {open && !current?.mine && (
-                <div className="grid grid-cols-2 gap-2">
-                  {(["up", "down"] as const).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      disabled={pending}
-                      onClick={() => vote(d)}
-                      className="rounded-xl border border-zinc-300 py-3 text-sm font-medium active:bg-zinc-50 disabled:text-zinc-300"
-                    >
-                      {DIRECTION_TEXT[d]}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {current && (
-                <div className="flex flex-col gap-1 rounded-2xl border border-zinc-200 px-4 py-3">
-                  {current.mine && (
-                    <p className="text-xs text-zinc-500">
-                      내 투표: {DIRECTION_TEXT[current.mine]}
-                    </p>
-                  )}
-                  <p className="text-sm">
-                    오른다 {current.up} · 내린다 {current.down}
-                  </p>
-                  {current.held > 0 && (
-                    <p className="text-xs text-zinc-500">
-                      이상 투표 확인 중 {current.held}표 (운영자가 확인한 뒤에
-                      세요)
-                    </p>
-                  )}
-                </div>
-              )}
-              {open && !current?.mine && (
-                <p className="text-xs text-zinc-400">
-                  종목마다 한 번 투표할 수 있어요. 투표하면 결과가 보여요.
-                </p>
-              )}
-              {!open && (
-                <p className="text-xs text-zinc-400">
-                  {current
-                    ? "투표가 끝났어요. 모두의 결과예요."
-                    : "투표 결과를 불러오지 못했어요."}
-                </p>
-              )}
-              {notice && (
-                <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">
-                  {notice}
-                </p>
-              )}
-              <p className="text-[11px] text-zinc-400">
-                투표는 이용자의 생각을 모은 것이에요. 과거 반응 건수와 따로
-                세요.
-              </p>
-            </div>
-          </div>
-        </div>
+        <StockSheet
+          row={selected}
+          open={open}
+          tally={tally[selected.stockId]}
+          pending={pending}
+          notice={notice}
+          onVote={vote}
+          onClose={() => setSelected(null)}
+        />
       )}
     </>
   );
 }
 
-// 종목 로고 자리(피그마: 로고 그림이 없으면 첫 글자) + 국기 배지
-function StockMark({ name, domestic }: { name: string; domestic: boolean }) {
+// 05-1 · 05-2 종목 시트(피그마 685:9228 · 685:9332)
+function StockSheet({
+  row,
+  open,
+  tally,
+  pending,
+  notice,
+  onVote,
+  onClose,
+}: {
+  row: StockRow;
+  open: boolean;
+  tally: Tally | undefined;
+  pending: boolean;
+  notice: string | null;
+  onVote: (d: "up" | "down") => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <span className="relative size-[28px] shrink-0">
-      <span className="flex size-[27px] items-center justify-center rounded-full border-[0.5px] border-[#e2e2e2] bg-[#eef0f4] text-[12px] font-bold text-[#6b6f7b]">
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal
+        aria-label={`${row.name} 종목 시트`}
+        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-40px)] w-full max-w-[440px] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-white pb-[calc(env(safe-area-inset-bottom)+12px)] tracking-[-0.02em] shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex h-[16px] shrink-0 items-center justify-center">
+          <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
+        </div>
+        <div className="flex flex-col gap-[14px] px-[19px] pt-[4px]">
+          <div className="flex items-center justify-between gap-[8px]">
+            <div className="flex min-w-0 items-center gap-[8px]">
+              <StockMark name={row.name} domestic={row.domestic} size={44} />
+              <h3 className="truncate text-[22px] leading-[1.2] font-bold text-[#222]">
+                {row.name}
+              </h3>
+              {row.sector && (
+                <span className="shrink-0 rounded-[6px] bg-[#f5f5f5] px-[6px] py-[2px] text-[14px] leading-[1.2] font-medium text-[#666]">
+                  {row.sector}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="size-[24px] shrink-0"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/figma/05/icon-close.svg"
+                alt=""
+                className="size-[24px]"
+              />
+            </button>
+          </div>
+
+          <PastSignal row={row} />
+
+          <VoteBox
+            name={row.name}
+            open={open}
+            tally={tally}
+            pending={pending}
+            notice={notice}
+            onVote={onVote}
+          />
+
+          {/* 종목방은 영웅문S#에 원래 있는 화면이에요(05-3 자리 표시). 시연에서는 열지 않아요. */}
+          <div
+            aria-disabled
+            className="flex items-center gap-[12px] rounded-[16px] border border-[#e2e2e2] px-[16px] py-[12px]"
+          >
+            <StockMark name={row.name} domestic={row.domestic} size={38} />
+            <span className="flex min-w-0 flex-1 flex-col gap-px">
+              <span className="truncate text-[18px] leading-[24px] font-medium text-[#222]">
+                {row.name} 종목방
+              </span>
+              <span className="text-[14px] leading-[19px] text-[#666]">
+                영웅문S# 종목방 · 시연에서는 열지 않아요
+              </span>
+            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/figma/05/icon-chevron-16.svg"
+              alt=""
+              className="size-[16px] shrink-0"
+            />
+          </div>
+
+          <p className="text-[14px] leading-[1.45] text-[#666]">
+            키무새는 방향을 정해 주지 않아요. 과거 사례는 앞으로의 주가를
+            보장하지 않고, 투자 판단과 책임은 본인에게 있어요.
+            <span className="text-[12px] text-[#999]">
+              {" "}
+              (가안 · 준법 검토 전)
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 과거 신호(피그마 685:9241): 하락 · 무반응 · 상승 칸, 사례 하나에 점 하나.
+function PastSignal({ row }: { row: StockRow }) {
+  const cols = [
+    { kind: "down", label: "하락", n: row.down, color: BLUE, dot: BLUE },
+    {
+      kind: "none",
+      label: "무반응",
+      n: row.none,
+      color: "#666",
+      dot: "#d0d0d8",
+    },
+    { kind: "up", label: "상승", n: row.up, color: PINK, dot: PINK },
+  ] as const;
+  return (
+    <div
+      aria-label={`과거 신호 · ${signalText(row)}`}
+      className="flex flex-col gap-[12px] rounded-[16px] bg-[#fafafc] p-[16px]"
+    >
+      <div className="flex items-center justify-between gap-[8px] whitespace-nowrap">
+        <span className="text-[18px] leading-[1.2] font-medium text-[#222]">
+          과거 신호
+        </span>
+        <span className="text-[14px] leading-[1.2] text-[#666]">
+          비슷한 발언 <b className="font-bold text-[#222]">{row.cases}번</b> ·
+          장 마감 기준
+        </span>
+      </div>
+      {row.enough ? (
+        <div className="flex items-start justify-between">
+          {cols.map((c, i) => {
+            const { dots, more } = signalDots(c.n);
+            const align =
+              i === 0 ? "items-start" : i === 1 ? "items-center" : "items-end";
+            return (
+              <div key={c.kind} className={`flex flex-col gap-[6px] ${align}`}>
+                <span className="flex h-[14px] items-center gap-[5px]">
+                  {Array.from({ length: dots }, (_, k) => (
+                    <i
+                      key={k}
+                      className="size-[14px] rounded-full"
+                      style={{ background: c.dot }}
+                    />
+                  ))}
+                  {more && (
+                    <span className="text-[12px] leading-[14px] font-bold text-[#999]">
+                      +
+                    </span>
+                  )}
+                </span>
+                <span
+                  className="text-[16px] leading-[21px] font-bold"
+                  style={{ color: c.n > 0 ? c.color : "#999" }}
+                >
+                  {c.label} {c.n}번
+                </span>
+                {c.kind === "none" && (
+                  <span className="text-[14px] leading-[19px] text-[#666]">
+                    거의 안 움직였어요
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-[14px] leading-[19px] text-[#666]">
+          근거 부족 · 비슷한 발언이 {row.cases}건이라 5건이 안 돼요.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// 투표(피그마 685:9272 투표 전 · 685:9376 투표한 뒤). 닫힌 둥지는 모두의 결과.
+function VoteBox({
+  name,
+  open,
+  tally,
+  pending,
+  notice,
+  onVote,
+}: {
+  name: string;
+  open: boolean;
+  tally: Tally | undefined;
+  pending: boolean;
+  notice: string | null;
+  onVote: (d: "up" | "down") => void;
+}) {
+  const mine = tally?.mine ?? null;
+  const showResult = !open || Boolean(mine);
+  const total = tally ? tally.up + tally.down : 0;
+  const pct = tally ? votePercent(tally.up, tally.down) : null;
+
+  const title = !open
+    ? "투표 결과"
+    : mine
+      ? `${DIRECTION_TEXT[mine]}에 투표했어요`
+      : `${name}, 오를까요? 내릴까요?`;
+
+  return (
+    <div className="flex flex-col gap-[12px] rounded-[16px] border-[1.5px] border-[#bc51de] bg-white p-[16px]">
+      <div className="flex items-center justify-between gap-[8px] whitespace-nowrap">
+        <span className="truncate text-[18px] leading-[21px] font-medium text-[#222]">
+          {title}
+        </span>
+        {showResult && (
+          <span className="shrink-0 text-[14px] leading-[17px] text-[#666]">
+            {total.toLocaleString("ko-KR")}명 참여
+          </span>
+        )}
+      </div>
+      <p className="text-[14px] leading-[19px] text-[#666]">
+        기준: 발언 전 종가와 다음 장 마감 종가를 견줘요 · 가안
+      </p>
+
+      {showResult ? (
+        pct ? (
+          <div className="flex min-h-[48px] flex-col justify-center gap-[6px]">
+            <div className="flex gap-[2px]">
+              {pct.down > 0 && (
+                <i
+                  className="h-[14px] rounded-[7px]"
+                  style={{ background: BLUE, flexGrow: pct.down, flexBasis: 0 }}
+                />
+              )}
+              {pct.up > 0 && (
+                <i
+                  className="h-[14px] rounded-[7px]"
+                  style={{ background: PINK, flexGrow: pct.up, flexBasis: 0 }}
+                />
+              )}
+            </div>
+            <div className="flex justify-between text-[16px] leading-[19px] font-bold">
+              <span style={{ color: BLUE }}>
+                {mine === "down" && "✓ "}내린다 {pct.down}%
+              </span>
+              <span style={{ color: PINK }}>
+                {mine === "up" && "✓ "}오른다 {pct.up}%
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="flex min-h-[48px] items-center text-[14px] text-[#999]">
+            {tally ? "투표한 사람이 없어요." : "투표 결과를 불러오지 못했어요."}
+          </p>
+        )
+      ) : (
+        <div className="flex gap-[8px]">
+          {(["down", "up"] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              disabled={pending}
+              onClick={() => onVote(d)}
+              className="flex h-[56px] flex-1 items-center justify-center gap-[6px] rounded-[12px] px-[16px] text-[18px] font-medium disabled:opacity-50"
+              style={
+                d === "down"
+                  ? { background: "#eef3ff", color: BLUE }
+                  : { background: "#ffeeee", color: PINK }
+              }
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/figma/05/icon-vote-${d}.svg`}
+                alt=""
+                className="size-[16px]"
+              />
+              {DIRECTION_TEXT[d]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <p className="text-[14px] leading-[17px] text-[#666]">
+        {!open
+          ? "투표가 끝났어요. 참여자 의견이고 키무새의 판단이 아니에요"
+          : mine
+            ? "참여자 의견이고 키무새의 판단이 아니에요"
+            : "투표하면 참여자 비율이 보여요"}
+      </p>
+      {tally && tally.held > 0 && (
+        <p className="text-[12px] leading-[16px] text-[#999]">
+          이상 투표 확인 중 {tally.held}표는 운영자가 확인한 뒤에 세요.
+        </p>
+      )}
+      {notice && (
+        <p className="rounded-[8px] bg-[#f5f5f5] px-[12px] py-[8px] text-[13px] text-[#444]">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// 07 닫힌 둥지 종목 줄의 둘째 줄(피그마 421:4318): 투표 결과 내린다 % · 막대 · 오른다 %
+function VoteResultLine({ tally }: { tally: Tally | undefined }) {
+  const pct = tally ? votePercent(tally.up, tally.down) : null;
+  return (
+    <span className="flex w-full items-center justify-between pr-[24px] pb-[8px] pl-[28px]">
+      <span className="text-[14px] leading-[1.2] text-[#666]">투표 결과</span>
+      {pct ? (
+        <span className="flex items-center gap-[4px] text-[14px] leading-[1.2] font-bold">
+          <span style={{ color: BLUE }}>{pct.down}%</span>
+          <VoteMiniBar downPct={pct.down} />
+          <span style={{ color: PINK }}>{pct.up}%</span>
+        </span>
+      ) : (
+        <span className="text-[14px] leading-[1.2] text-[#999]">표 없음</span>
+      )}
+    </span>
+  );
+}
+
+function VoteMiniBar({ downPct }: { downPct: number }) {
+  const w = voteBar(downPct, 60);
+  return (
+    <span className="flex h-[8px] w-[60px] gap-[2px]">
+      {w.down > 0 && (
+        <i
+          className="h-[8px] rounded-[4px]"
+          style={{ width: w.down, background: BLUE }}
+        />
+      )}
+      {w.up > 0 && (
+        <i
+          className="h-[8px] rounded-[4px]"
+          style={{ width: w.up, background: PINK }}
+        />
+      )}
+    </span>
+  );
+}
+
+// 05-6 관련 종목 검색창(피그마 922:13422). 누르면 보라 테두리, 지우기를 누르면 닫혀요.
+function SearchBox({
+  value,
+  active,
+  onFocus,
+  onBlur,
+  onChange,
+  onClear,
+}: {
+  value: string;
+  active: boolean;
+  onFocus: () => void;
+  onBlur: () => void;
+  onChange: (v: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <label
+      className={`flex h-[30px] w-[128px] shrink-0 items-center gap-[6px] rounded-[15px] bg-white px-[10px] ${
+        active ? "border-[1.5px] border-[#6a42de]" : "border border-[#e2e2e2]"
+      }`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/figma/05/icon-search.svg"
+        alt=""
+        className="size-[14px] shrink-0"
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        placeholder="종목 검색"
+        aria-label="관련 종목 검색"
+        enterKeyHint="search"
+        className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-[#222] outline-none placeholder:font-normal placeholder:text-[#aaa] [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onClear}
+          aria-label="검색 지우기"
+          className="size-[16px] shrink-0"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/figma/05/icon-clear.svg" alt="" className="size-[16px]" />
+        </button>
+      )}
+    </label>
+  );
+}
+
+function DemoTag() {
+  return (
+    <span className="shrink-0 rounded-[8px] bg-[#eeeef2] px-[6px] py-px text-[14px] leading-[17px] text-[#666]">
+      시연용
+    </span>
+  );
+}
+
+// 종목 로고 자리(피그마: 로고 그림이 없으면 첫 글자) + 국기 배지. 28(목록) · 38(종목방) · 44(시트 머리)
+const MARK = {
+  28: { circle: 27, font: 12, flag: { left: 16, top: 19, w: 12, h: 9 } },
+  38: { circle: 36, font: 15, flag: { left: 23, top: 27, w: 15, h: 11 } },
+  44: {
+    circle: 41.7,
+    font: 17,
+    flag: { left: 26.6, top: 31.3, w: 17.4, h: 12.7 },
+  },
+} as const;
+
+function StockMark({
+  name,
+  domestic,
+  size = 28,
+}: {
+  name: string;
+  domestic: boolean;
+  size?: 28 | 38 | 44;
+}) {
+  const m = MARK[size];
+  return (
+    <span className="relative shrink-0" style={{ width: size, height: size }}>
+      <span
+        className="flex items-center justify-center rounded-full border-[0.5px] border-[#e2e2e2] bg-[#eef0f4] font-bold text-[#6b6f7b]"
+        style={{ width: m.circle, height: m.circle, fontSize: m.font }}
+      >
         {Array.from(name)[0]}
       </span>
       {domestic && (
@@ -351,7 +778,13 @@ function StockMark({ name, domestic }: { name: string; domestic: boolean }) {
         <img
           src="/figma/04/flag-kr-badge.svg"
           alt=""
-          className="absolute top-[19px] left-[16px] h-[9px] w-[12px] rounded-[2px]"
+          className="absolute rounded-[2px]"
+          style={{
+            left: m.flag.left,
+            top: m.flag.top,
+            width: m.flag.w,
+            height: m.flag.h,
+          }}
         />
       )}
     </span>

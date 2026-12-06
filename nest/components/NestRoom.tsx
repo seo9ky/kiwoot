@@ -14,6 +14,7 @@ export function NestRoom({
   nestId,
   open,
   closesAt,
+  closedNote,
   stocks,
   widenedNote,
   isDemo,
@@ -22,6 +23,7 @@ export function NestRoom({
   nestId: number;
   open: boolean;
   closesAt: string;
+  closedNote: string;
   stocks: StockRow[];
   widenedNote: string | null;
   isDemo: boolean;
@@ -53,6 +55,7 @@ export function NestRoom({
         nestId={nestId}
         open={open}
         closesAt={closesAt}
+        closedNote={closedNote}
         mode={mode}
         onMode={setMode}
       />

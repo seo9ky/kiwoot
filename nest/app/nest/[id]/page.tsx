@@ -8,7 +8,7 @@ import type { StockRow } from "@/components/SignalBoard";
 import { isOpen } from "@/lib/clock";
 import { getNest, MIN_CASES, type NestSector } from "@/lib/nests";
 
-// 05 열린 둥지 · 06 실시간 채팅 · 07 닫힌 둥지(피그마 05·06 기준, 12/6).
+// 05 열린 둥지 · 06 실시간 채팅 · 07 닫힌 둥지(피그마 05·06·07 기준, 12/6).
 // 위는 키무새 게시물과 관련 종목, 아래는 실시간 채팅 시트예요.
 export default function NestPage({ params }: PageProps<"/nest/[id]">) {
   return (
@@ -80,9 +80,11 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
   const open = isOpen(nest.closesAt, nest.closedAt);
 
   // 종목은 섹터와 상관없이 한 목록(시가총액순, DB에서 정렬해 와요). 건수는 DB 값 그대로예요.
+  const sectorName = new Map(nest.sectors.map((s) => [s.sectorId, s.name]));
   const stocks: StockRow[] = nest.signals.map((r) => ({
     stockId: r.stockId,
     name: r.name,
+    sector: sectorName.get(r.sectorId) ?? "",
     domestic: r.domestic,
     cases: r.cases,
     up: r.up,
@@ -98,6 +100,7 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         nestId={nest.id}
         open={open}
         closesAt={nest.closesAt}
+        closedNote={closedNote(nest.closesAt, nest.closedAt)}
         stocks={stocks}
         widenedNote={widenedNote(nest.sectors)}
         isDemo={nest.isDemo}
@@ -116,6 +119,13 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
       />
     </>
   );
+}
+
+// 07 채팅 기록 끝의 키무새 안내(정해 둔 문장). 운영자가 일찍 닫았으면 '24시간'을 말하지 않아요.
+function closedNote(closesAt: string, closedAt: string | null): string {
+  if (closedAt && new Date(closedAt).getTime() < new Date(closesAt).getTime())
+    return "둥지가 닫혔어요";
+  return "24시간이 지나 둥지가 닫혔어요";
 }
 
 function NotFound() {

@@ -116,12 +116,14 @@ export function ChatSheet({
   nestId,
   open,
   closesAt,
+  closedNote,
   mode,
   onMode,
 }: {
   nestId: number;
   open: boolean;
   closesAt: string;
+  closedNote: string;
   mode: SheetMode;
   onMode: (m: SheetMode) => void;
 }) {
@@ -525,16 +527,26 @@ export function ChatSheet({
                 {left}
               </span>
             )}
-            {!open && (
-              <span className="text-[14px] leading-[18px] text-[#999]">
-                닫힌 둥지
-              </span>
-            )}
           </div>
         </div>
       </div>
 
-      {mode === "full" && (
+      {!open && mode !== "mini" && (
+        <p
+          className="flex h-[34px] shrink-0 items-center gap-[6px] bg-[#f3f4f8] px-[16px] text-[14px] leading-[18px]"
+          style={{ color: NAVY }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/figma/05/icon-info.svg"
+            alt=""
+            className="size-[14px] shrink-0"
+          />
+          <span className="truncate">닫힌 둥지예요. 채팅은 읽기만 돼요</span>
+        </p>
+      )}
+
+      {open && mode === "full" && (
         <p
           className="flex h-[34px] shrink-0 items-center gap-[6px] bg-[#f3f4f8] px-[16px] text-[14px] leading-[17px]"
           style={{ color: NAVY }}
@@ -672,6 +684,25 @@ export function ChatSheet({
                   </div>
                 ),
               )}
+              {!open && status === "ready" && (
+                <div className="flex min-h-[40px] items-center gap-[8px] bg-[#f3f4f8] pr-[10px] pl-[16px]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/figma/06/kimusae.svg"
+                    alt=""
+                    className="size-[30px] shrink-0 rounded-full border border-[#e6e6ec] bg-white"
+                  />
+                  <span className="w-[94px] shrink-0 text-[14px] leading-[18px] font-bold text-[#222]">
+                    키무새
+                  </span>
+                  <span
+                    className="min-w-0 flex-1 truncate py-[10px] text-[14px] leading-[18px] font-medium"
+                    style={{ color: NAVY }}
+                  >
+                    {closedNote}
+                  </span>
+                </div>
+              )}
               {freezeLeft && (
                 <KimusaeLine tag="얼리기" icon="freeze">
                   채팅창을 얼렸어요 · {freezeLeft} 남았어요
@@ -771,27 +802,17 @@ export function ChatSheet({
               onSubmit={submit}
             />
           ) : (
-            <p className="flex h-[52px] shrink-0 items-center justify-center gap-[6px] border-t border-[#eeeef2] text-[14px] text-[#999]">
-              <svg viewBox="0 0 16 16" className="size-[16px]" aria-hidden>
-                <rect
-                  x="3"
-                  y="7"
-                  width="10"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="#999"
-                  strokeWidth="1.3"
+            <div className="flex h-[56px] shrink-0 items-center border-t border-[#eeeef2] px-[12px] py-[8px]">
+              <p className="flex flex-1 items-center justify-center gap-[6px] rounded-[18px] bg-[#f5f5f5] px-[14px] py-[8px] text-[14px] leading-[20px] text-[#666]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/figma/05/icon-lock.svg"
+                  alt=""
+                  className="size-[14px]"
                 />
-                <path
-                  d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
-                  fill="none"
-                  stroke="#999"
-                  strokeWidth="1.3"
-                />
-              </svg>
-              닫힌 둥지예요. 채팅은 읽기만 돼요.
-            </p>
+                닫힌 둥지라 채팅을 쓸 수 없어요
+              </p>
+            </div>
           )}
         </>
       )}
