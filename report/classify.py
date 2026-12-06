@@ -436,12 +436,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.dry_run:
         print("DB에 쓰지 않았어요(--dry-run)")
         return 0
-    if args.redo:
-        stale = old_sectors_not_chosen(rest, labels)
-        if stale:
-            print(f"  알림: 예전 섹터 {len(stale)}줄이 새 답에 없어요(지우기 권한이 없어 남아 있어요): "
-                  + ", ".join(f"{sid}→{sec}" for sid, sec in stale))
+    stale = old_sectors_not_chosen(rest, labels) if args.redo else []
     save(rest, labels)
+    for sid, sec in stale:  # 새 답에 없는 예전 섹터 줄만, 발언·섹터 조건을 붙여 지워요(migration 16의 권한)
+        rest.delete("statement_sectors", {"statement_id": f"eq.{sid}", "sector_id": f"eq.{sec}"})
+    if stale:
+        print(f"  예전 섹터 {len(stale)}줄을 지웠어요: " + ", ".join(f"{sid}→{sec}" for sid, sec in stale))
     print(f"DB에 썼어요: 발언 {len(labels)}건. 버린 것과 오류 난 것은 비어 있어 다음에 다시 해요")
     return 0
 
