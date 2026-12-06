@@ -113,17 +113,20 @@ python3 -m report.build --nest 1
 - 실행은 석이가 IP를 등록한 컴퓨터에서만 해요. Claude는 부르지 않아요.
 - 파일: `client.py`(토큰, 이어받기 `cont-yn`·`next-key`, 429 다시 시도, 초당 4번 이하), `daily.py`(일봉 모양), `probe.py`(응답 모양만 보기), `load_daily.py`(DB 넣기). 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
 - 확인된 것: 토큰 발급(공식 문서), 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`. 공식 Postman을 옮긴 글 기준).
-- 확인 안 된 것: 지수 일봉(ka20006 추정, 업종코드 001·101 추정), 현재가, 미국 종목. 지수는 코드에서 막아 두었어요(`confirmed=False`). probe로 모양을 본 뒤 풀어요.
+- 지수 일봉 ka20006(목록 `inds_dt_pole_qry`): 12/6 석이가 probe로 응답 모양을 확인해서 풀었어요. 코드 001=코스피는 확인, 101=코스닥은 넣은 뒤 값 크기로 확인해요.
+- 확인 안 된 것: 현재가, 미국 종목.
+- 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
 
-돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 국내 전체(오래 걸려요) → 지수 모양 보기
+돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 지수 넣기(종목 하나와 같이) → 국내 전체와 지수(오래 걸려요)
 
 ```bash
 python3 -m report.kiwoom.probe ka10081 /api/dostk/chart '{"stk_cd":"005930","base_dt":"20261204","upd_stkpc_tp":"1"}' --oldest
 python3 -m report.kiwoom.load_daily --code 005930 --dry-run
 python3 -m report.kiwoom.load_daily --code 005930
-python3 -m report.kiwoom.load_daily
 python3 -m report.kiwoom.probe ka20006 /api/dostk/chart '{"inds_cd":"001","base_dt":"20261204"}'
+python3 -m report.kiwoom.load_daily --index --code 005930
+python3 -m report.kiwoom.load_daily --index
 ```
 
 ## 지킬 것

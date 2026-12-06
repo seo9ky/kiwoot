@@ -4,7 +4,9 @@ import json
 import unittest
 
 from report.kiwoom.client import Kiwoom, KiwoomError, Reply, keys_only, number
-from report.kiwoom.daily import INDEX_SPEC, STOCK_SPEC, fetch_daily, parse_row
+import dataclasses
+
+from report.kiwoom.daily import INDEX_CODES, INDEX_SPEC, STOCK_SPEC, fetch_daily, parse_row
 from report.kiwoom.load_daily import needs_full_reload, pick
 
 
@@ -20,8 +22,9 @@ def days(n, end=dt.date(2026, 11, 30)):
 class FakeKiwoom:
     """토큰 발급과 ka10081을 흉내. 한 쪽에 page줄, 최근 날부터 과거로."""
 
-    def __init__(self, n=25, page=10, fail_429=0):
+    def __init__(self, n=25, page=10, fail_429=0, api="ka10081", list_key="stk_dt_pole_chart_qry"):
         self.dates, self.page, self.fail_429, self.seen = days(n), page, fail_429, []
+        self.api, self.list_key = api, list_key
 
     def __call__(self, url, headers, data):
         body = json.loads(data)
@@ -32,15 +35,16 @@ class FakeKiwoom:
         if self.fail_429:
             self.fail_429 -= 1
             return Reply(429, {}, {})
-        assert headers["authorization"] == "Bearer TKN" and headers["api-id"] == "ka10081"
-        assert body["upd_stkpc_tp"] == "1"
+        assert headers["authorization"] == "Bearer TKN" and headers["api-id"] == self.api
+        if self.api == "ka10081":
+            assert body["upd_stkpc_tp"] == "1"
         start = int(headers.get("next-key", "0"))
         chunk = self.dates[start:start + self.page]
         rows = [{"dt": d.strftime("%Y%m%d"), "cur_prc": f"{1000 + i}", "open_pric": "+990", "high_pric": "1010",
                  "low_pric": "-980", "trde_qty": "12345"} for i, d in enumerate(chunk, start)]
         more = start + self.page < len(self.dates)
         hdr = {"cont-yn": "Y", "next-key": str(start + self.page)} if more else {"cont-yn": "N"}
-        return Reply(200, {"stk_dt_pole_chart_qry": rows, "return_code": 0}, hdr)
+        return Reply(200, {self.list_key: rows, "return_code": 0}, hdr)
 
 
 def client(fake):
@@ -76,9 +80,17 @@ class KiwoomTest(unittest.TestCase):
         rows = fetch_daily(client(fake), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
         self.assertEqual(len(rows), 5)
 
-    def test_unconfirmed_index_refused(self):
+    def test_unconfirmed_spec_refused(self):
+        unconfirmed = dataclasses.replace(INDEX_SPEC, confirmed=False)
         with self.assertRaises(KiwoomError):
-            fetch_daily(client(FakeKiwoom()), INDEX_SPEC, "001", dt.date(2026, 1, 1), dt.date(2026, 2, 1))
+            fetch_daily(client(FakeKiwoom()), unconfirmed, "001", dt.date(2026, 1, 1), dt.date(2026, 2, 1))
+
+    def test_index_daily(self):
+        fake = FakeKiwoom(n=12, page=10, api="ka20006", list_key="inds_dt_pole_qry")
+        rows = fetch_daily(client(fake), INDEX_SPEC, INDEX_CODES["KOSPI"], since=fake.dates[-1], until=fake.dates[0])
+        self.assertEqual(len(rows), 12)
+        calls = [s for s in fake.seen if not s[0].endswith("/oauth2/token")]
+        self.assertEqual(calls[0][2], {"inds_cd": "001", "base_dt": fake.dates[0].strftime("%Y%m%d")})
 
     def test_token_error_hides_keys(self):
         def bad(url, headers, data):
