@@ -135,10 +135,10 @@ uv run python -m report.backtest --csv report/data/cache/backtest.csv
 - 키는 루트 `.env`에 석이가 넣어요: `KIWOOM_APP_KEY`, `KIWOOM_SECRET_KEY`, `KIWOOM_MOCK`(1이면 모의투자 주소). DB 적재에는 `SUPABASE_URL`(또는 `NEXT_PUBLIC_SUPABASE_URL`), `SUPABASE_SECRET_KEY`도 써요.
 - 실행은 석이가 IP를 등록한 컴퓨터에서만 해요. Claude는 부르지 않아요.
 - 파일: `client.py`(토큰, 이어받기 `cont-yn`·`next-key`, 429 다시 시도, 초당 4번 이하), `daily.py`(일봉 모양), `probe.py`(응답 모양만 보기), `load_daily.py`(DB 넣기). 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
-- 확인된 것: 토큰 발급(공식 문서), 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`. 공식 Postman을 옮긴 글 기준).
-- 지수 일봉 ka20006(목록 `inds_dt_pole_qry`): 12/6 석이가 probe로 응답 모양을 확인해서 풀었어요. 코드 001=코스피는 확인, 101=코스닥은 넣은 뒤 값 크기로 확인해요.
-- 확인 안 된 것: 현재가, 미국 종목.
-- 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위는 억원 추정, 화면은 정렬에만 써요). 12/6 석이가 `--code 005930 --dry-run`으로 값이 나오는 것을 확인했어요(삼성전자 1,116조 원 규모, 억원 단위와 맞음). `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
+- 확인된 것: 토큰 발급 au10001, 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`). 12/6 키움 공식 저장소(Kiwoom-REST-API `9234fda`)의 예제·스펙과 대조해 같았어요.
+- 지수 일봉 ka20006(목록 `inds_dt_pole_qry`): 12/6 석이가 probe로 응답 모양을 확인해서 풀었어요. 공식 스펙에서 코드 001=종합(KOSPI)·101=종합(KOSDAQ), 지수 값은 소수점을 뗀 100배 값인 것을 확인했어요(수익률에는 영향 없음).
+- 확인 안 된 것: 현재가, 미국 종목. 미국 일봉은 공식 예제에 '미국주식 일 차트'(usa06012, `examples/미국주식/차트/get_overseas_stock_daily_chart.py`)가 있어요. 기준일 규칙이 정해지면 그것부터 봐요.
+- 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위 억원은 공식 스펙으로 확인, 화면은 정렬에만 써요. DB 칸 설명의 '추정'은 DB 변경 17번 그대로예요). 12/6 석이가 `--code 005930 --dry-run`으로 값이 나오는 것을 확인했어요(삼성전자 1,116조 원 규모, 억원 단위와 맞음). `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
 - 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
 
@@ -154,6 +154,17 @@ uv run python -m report.kiwoom.load_daily --index
 uv run python -m report.kiwoom.market_cap --code 005930 --dry-run
 uv run python -m report.kiwoom.market_cap
 ```
+
+## 코드 작성 약속 (12/6, 키움 공식 저장소를 본보기로)
+
+새 코드부터 따라요. 이미 있는 코드를 한꺼번에 고쳐 쓰지 않아요.
+
+- **키움 API를 부르는 파일 맨 위**에 공식 예제와 같은 머리말을 둬요: `api_id`, `api_name`, `api_url`, `menu_path`, `official_example`(키움 공식 저장소 안의 예제 경로), `checked`(대조한 날짜와 판). 보기: `report/kiwoom/market_cap.py`.
+- 요청 칸·응답 칸·단위는 **공식 스펙**(키움 공식 저장소의 `kiwoom/_data/kiwoom_api_spec.json`)이나 공식 예제로 확인하고 근거를 적어요. 확인하지 못한 것은 '추정'이라고 적어요. 스펙을 읽는 것은 키움 API를 부르는 것이 아니에요.
+- **다른 파일에서 부르는 함수**에는 설명 글(docstring)을 같은 틀로 써요: 한 줄 요약 → `Args:` → `Returns:` → `Raises:`. 말투는 해요체.
+- 긴 함수는 `# 1. …`, `# 2. …`처럼 단계 주석을 달아요. 주석에는 '무엇'보다 '왜'를 적어요(키움 공식 코드의 "키움은 업무 오류도 HTTP 200으로 보낸다" 같은 것).
+- 오류 문구는 무엇이 틀렸고 다음에 무엇을 하면 되는지 적어요. 키와 원문은 넣지 않아요.
+- 상수는 파일 위쪽에 대문자로 모아요(`API_ID`, `PATH` 등).
 
 ## 지킬 것
 
