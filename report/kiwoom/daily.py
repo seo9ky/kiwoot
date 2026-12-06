@@ -5,8 +5,9 @@
       목록 stk_dt_pole_chart_qry, 줄마다 dt·cur_prc·open_pric·high_pric·low_pric·trde_qty
       (공식 Postman을 옮긴 글로 확인. 공식 화면은 읽지 못함)
     - 수정주가는 base_dt를 가장 최근 날로 두고 과거로 연속조회해요(분할 전 구간도 수정주가로 나오게).
-    - 지수(업종) 일봉: TR 번호·몸통·지수 코드를 공식 문서에서 확인하지 못했어요(가안: ka20006, inds_cd 001=코스피,
-      101=코스닥). 석이가 probe.py로 응답 모양을 본 뒤 INDEX_SPEC과 INDEX_CODES를 맞춰요. 확인 전에는 돌지 않아요.
+    - 지수(업종) 일봉 ka20006: POST /api/dostk/chart, 몸통 inds_cd·base_dt, 목록 inds_dt_pole_qry,
+      줄마다 dt·cur_prc·open_pric·high_pric·low_pric·trde_qty (12/6 석이가 probe로 001의 응답 모양을 확인).
+      지수 코드 001=코스피는 probe로 본 것, 101=코스닥은 아직 추정이에요. 넣은 뒤 두 지수의 값 크기로 확인해요.
     - 미국 종목·지수: 요청 형식을 아직 몰라요. 확인 전에는 받지 않아요.
 목록 이름이 다르면 '날짜 칸이 있는 목록'을 찾아 써요.
 """
@@ -30,8 +31,8 @@ class ChartSpec:
 
 
 STOCK_SPEC = ChartSpec("ka10081", "/api/dostk/chart", "stk_cd", "stk_dt_pole_chart_qry", {"upd_stkpc_tp": "1"}, True)
-INDEX_SPEC = ChartSpec("ka20006", "/api/dostk/chart", "inds_cd", "inds_dt_pole_qry", {}, False)  # 가안. probe로 확인
-INDEX_CODES = {"KOSPI": "001", "KOSDAQ": "101"}  # 가안. probe로 확인
+INDEX_SPEC = ChartSpec("ka20006", "/api/dostk/chart", "inds_cd", "inds_dt_pole_qry", {}, True)  # 12/6 probe로 확인
+INDEX_CODES = {"KOSPI": "001", "KOSDAQ": "101"}  # 001은 probe로 확인, 101은 넣은 뒤 값으로 확인
 
 
 def _rows_of(page: dict, list_key: str) -> List[dict]:
