@@ -3,7 +3,8 @@
 
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ChatLine } from "@/lib/chat-types";
-import { birdAvatar, chatTime } from "@/lib/room";
+import { chatTime } from "@/lib/room";
+import { Avatar } from "./Avatar";
 
 // 채팅 한 줄(피그마 06 '채팅 줄 · 가린 채팅 · 가린 내 채팅'). 값이 같으면 다시 그리지 않아요(memo).
 
@@ -160,10 +161,8 @@ function RowView({
   if (line.deleted) {
     return (
       <div className="flex gap-[8px] px-[16px] py-[5px]">
-        <img
-          src={birdAvatar(line.nickname ?? "")}
-          alt=""
-          draggable={false}
+        <Avatar
+          nickname={line.nickname ?? ""}
           className="size-[30px] shrink-0 rounded-full object-cover opacity-40"
         />
         <span className="w-[94px] shrink-0 truncate pt-[5px] text-[14px] leading-[20px] text-[#aaa]">
@@ -245,10 +244,8 @@ function RowView({
       className={`relative flex gap-[8px] px-[16px] py-[5px] outline-none focus-visible:bg-[#f5f3ff] ${canPress ? "select-none" : ""} ${menu ? "z-10 bg-[#fff8e6]" : ""}`}
     >
       <span className="relative size-[30px] shrink-0">
-        <img
-          src={birdAvatar(line.nickname ?? "")}
-          alt=""
-          draggable={false}
+        <Avatar
+          nickname={line.nickname ?? ""}
           className="size-[30px] rounded-full object-cover"
         />
         {badge && (

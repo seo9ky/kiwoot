@@ -4,7 +4,7 @@
 import { CHAT_MAX_CHARS } from "@/lib/chat-types";
 import { isBlankChat } from "@/lib/chat-text";
 import { NICKNAME_MAX } from "@/lib/nickname-text";
-import { birdAvatar } from "@/lib/room";
+import { Avatar } from "./Avatar";
 import { WordsLeft } from "./clock";
 
 // 입력창(피그마 06 '입력창', 06-2·06-3 막힌 입력창).
@@ -154,10 +154,8 @@ export function InputBar({
           </p>
         ) : (
           <span className="flex min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f5f5f5] py-[6px] pr-[12px] pl-[6px]">
-            <img
-              src={birdAvatar(nickname)}
-              alt=""
-              draggable={false}
+            <Avatar
+              nickname={nickname}
               className="size-[26px] shrink-0 rounded-full object-cover"
             />
             <input

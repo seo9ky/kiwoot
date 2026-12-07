@@ -34,6 +34,25 @@ export const FIXED_AVATARS: Readonly<Record<string, string>> = {
 const TAKEN = new Set(Object.values(FIXED_AVATARS));
 export const FREE_AVATARS: readonly string[] = AVATARS.filter((a) => !TAKEN.has(a));
 
+// 가입할 때 고르는 그림(12/7 석이 요청): 새 얼굴 21장만. DB profiles.avatar에 'face-01' 꼴로 남아요.
+export const PICKABLE_FACES: readonly string[] = Array.from(
+  { length: 21 },
+  (_, i) => `face-${String(i + 1).padStart(2, "0")}`,
+);
+
+export function isFaceKey(key: unknown): key is string {
+  return typeof key === "string" && PICKABLE_FACES.includes(key);
+}
+
+export function faceSrc(key: string): string {
+  return `/figma/06/${key}.jpg`;
+}
+
+// 고른 그림이 있으면 그것, 없으면 닉네임으로 골라요.
+export function avatarFor(nickname: string, chosen?: string | null): string {
+  return isFaceKey(chosen) ? faceSrc(chosen) : birdAvatar(nickname);
+}
+
 export function birdAvatar(nickname: string): string {
   const fixed = FIXED_AVATARS[nickname];
   if (fixed) return fixed;
