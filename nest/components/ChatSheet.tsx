@@ -278,6 +278,8 @@ export function ChatSheet({
   }, []);
   const [editorOpen, setEditorOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // 채팅 규칙 줄: 둥지에 들어올 때마다 펼친 채로 시작하고, 줄을 누르면 접혀요(12/7 석이 요청).
+  const [rulesFolded, setRulesFolded] = useState(false);
   const [freezes, setFreezes] = useState<FreezeInfo[]>([]);
   const [sanction, setSanction] = useState<MySanction | null>(null);
   const [penalty, setPenalty] = useState<Omit<MyPenalty, "state"> | null>(null);
@@ -1309,37 +1311,51 @@ export function ChatSheet({
         </p>
       )}
 
-      {open && mode === "full" && (
-        <p
-          className="flex h-[34px] shrink-0 items-center gap-[6px] bg-[#f3f4f8] px-[16px] text-[14px] leading-[17px]"
+      {/* 채팅 규칙 줄(12/7 석이 요청): 열린 둥지에서 시트를 중간 · 전체로 올렸을 때 늘 위에 한 줄로 보여요.
+          줄을 누르면 접혀서 목록 오른쪽 위의 작은 경고 단추만 남고, 그 단추를 누르면 다시 펼쳐져요. */}
+      {open && mode !== "mini" && !rulesFolded && (
+        <button
+          type="button"
+          onClick={() => setRulesFolded(true)}
+          aria-label="채팅 규칙: 투자 권유, 리딩 제공, 개인정보 공유, 욕설 모두 금지. 눌러서 접기"
+          className="flex h-[34px] w-full shrink-0 items-center gap-[5px] bg-[#f3f4f8] px-[14px] text-left text-[13px] leading-[16px] font-medium tracking-[-0.3px] whitespace-nowrap max-[370px]:text-[12px]"
           style={{ color: NAVY }}
         >
-          <svg viewBox="0 0 14 14" className="size-[14px] shrink-0" aria-hidden>
+          <RuleIcon />
+          <span className="min-w-0 flex-1 truncate">
+            투자 권유, 리딩 제공, 개인정보 공유, 욕설 모두 금지
+          </span>
+          <svg
+            viewBox="0 0 12 12"
+            className="size-[12px] shrink-0 text-[#8a93a8]"
+            aria-hidden
+          >
             <path
-              d="M7 1.5 13 12.5H1z"
+              d="M2.5 7.5 6 4l3.5 3.5"
               fill="none"
-              stroke={NAVY}
-              strokeWidth="1.3"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <path
-              d="M7 5.6v3.2"
-              stroke={NAVY}
-              strokeWidth="1.3"
-              strokeLinecap="round"
-            />
-            <circle cx="7" cy="10.6" r="0.75" fill={NAVY} />
           </svg>
-          <span className="truncate">
-            둥지 지킴이 키무새가 투자 권유·리딩, 허위정보, 개인정보, 욕설을
-            가려요
-          </span>
-        </p>
+        </button>
       )}
 
       {mode !== "mini" && (
         <>
           <div className="relative min-h-0 flex-1">
+            {open && rulesFolded && (
+              <button
+                type="button"
+                onClick={() => setRulesFolded(false)}
+                aria-label="채팅 규칙 펼치기"
+                className="absolute top-[8px] right-[12px] z-10 flex size-[28px] items-center justify-center rounded-full border border-[#e3e6ee] bg-white/95 shadow-[0px_2px_8px_0px_rgba(0,30,90,0.12)]"
+                style={{ color: NAVY }}
+              >
+                <RuleIcon />
+              </button>
+            )}
             <div
               ref={listRef}
               onScroll={onScroll}
@@ -1545,4 +1561,26 @@ export function ChatSheet({
 
 function Empty({ text }: { text: string }) {
   return <p className="px-[25px] py-[10px] text-[14px] text-[#999]">{text}</p>;
+}
+
+// 채팅 규칙 줄의 경고 아이콘(세모 속 느낌표)
+function RuleIcon() {
+  return (
+    <svg viewBox="0 0 14 14" className="size-[14px] shrink-0" aria-hidden>
+      <path
+        d="M7 1.5 13 12.5H1z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M7 5.6v3.2"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+      <circle cx="7" cy="10.6" r="0.75" fill="currentColor" />
+    </svg>
+  );
 }
