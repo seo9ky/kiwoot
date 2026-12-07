@@ -3,7 +3,7 @@
 ## 지금 상태 (12/6 확인)
 
 - 프로젝트 이름 `kiwoot`, 서울 리전(ap-northeast-2), Postgres 17, 켜져 있음
-- 테이블 15개(1차), 기준 데이터와 '시연용' 둥지 1개가 들어 있어요. 아래 1~4, 6번 적용함
+- 아래 1~19번 적용함(12/6 23:21 함수·테이블로 확인. 일부는 SQL Editor로 넣어 마이그레이션 기록에는 없어요). 기준 데이터와 '시연용' 둥지가 들어 있어요. 20번은 PR이 합쳐진 뒤 적용해요
 - 무료 요금제: DB 0.5GB, 7일 동안 활동이 적으면 멈춤, 실시간 동시 접속 200·초당 100건
 
 ## 적용하는 법 (석이, 또는 석이가 시키면 Claude)
@@ -29,6 +29,15 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 17. `migrations/20261206220000_stocks_market_cap_grant.sql` — 키움 시가총액 받기(service_role)가 `stocks`의 `market_cap`·`market_cap_date` 두 칸만 고칠 수 있게 해요. 지우는 SQL 없음
 18. `migrations/20261206230000_nest_thumbnails.sql` — 04 스토리 원 안 그림: `nests.thumbnail_svg`(SVG 글, 2만 자 이하, `<svg`로 시작). `report/thumbnail.py`가 채워요. 지우는 SQL 없음
 19. `migrations/20261206235000_chat_feeds.sql` — 모이 주기(가안): `chat_feeds` 테이블, 모이 주기 `give_feed()`(한 글에 한 사람 1번, 내 채팅·가린 채팅·닫힌 둥지 안 됨, 1분에 30번), 둥지마다 모이·채팅 수 `nest_activity()`. 지우는 SQL 없음
+20. `migrations/20261207000000_review_fixes.sql` — 12/6 전체 검토에서 찾은 DB 문제 고치기. 지우는 SQL 없음(drop·truncate·조건 없는 delete 없음). **권한을 거두는 revoke와 닉네임 길이 제약(1~20자)이 있어요**
+    - 서버(service_role)가 채팅의 판정 칸(원문 빼고)을 읽게: '이유 보기'·운영자 '판정 현황'
+    - 채팅창 자동 얼리기 기준 고침(분당 10건 · 같은 문장 3번 · 가린 채팅 2건 · 신고한 사람 5명, 가안), 알림에 얼린 시간·조건
+    - 벌점·조치를 `add_penalty()` 하나로: 12점을 넘긴 뒤 다른 둥지, 늦은 판정(`hide_chat_late()`)도 조치를 따져요. 같은 사람의 보내기를 한 줄로 세워요
+    - 닉네임: 서버가 본 뒤에만 프로필(`prepare_profile()`), 투표가 브라우저 닉네임으로 프로필을 만들지 않게, 화면의 닉네임 직접 고치기 권한 거두기
+    - 운영자: 다시 열면 연 시각도 지금, 닫으면 그 둥지의 얼림·채팅 정지 끝, 분류 전 발언은 열지 않기, 발언 목록 새 모양(`operator_statement_list()`), 이의제기 사유(`send_appeal()`·`operator_appeal_list()`), 둥지 단위 확인 중 표 정하기(`review_held_votes_nest()`)
+    - 피그마 06: 채팅 줄마다 모이 수·모이 배지·내 글(`chat_line_info()`), 모이를 주면 채널로 알림, 둥지 참여 인원(`nest_people()`)
+    - 쓰지 않는 기본 권한(TRUNCATE·TRIGGER·REFERENCES)을 채팅·투표·프로필 테이블에서 거둬요
+    - 웹은 20번 전후 어느 쪽에서도 돌아가요(새 함수가 없으면 옛 함수로 읽어요)
 
 그때그때 쓰는 파일:
 
