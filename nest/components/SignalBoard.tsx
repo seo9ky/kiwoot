@@ -1094,7 +1094,8 @@ function VoteResultLine({
           : "표 없음";
   return (
     <span className="flex h-[24px] w-full items-start justify-end gap-[8px] pb-[8px]">
-      <RowLabel>{open ? "투표 진행 중" : "투표 결과"}</RowLabel>
+      {/* 12/7 석이: 닫힌 둥지도 같은 제목으로 통일 */}
+      <RowLabel>투표 진행 중</RowLabel>
       {pct ? (
         <span className="flex h-[16px] w-[144px] shrink-0 items-center gap-[4px]">
           <span
