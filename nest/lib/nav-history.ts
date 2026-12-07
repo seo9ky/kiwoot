@@ -17,7 +17,7 @@ export function hasInAppHistory(): boolean {
 // 앱 안에서 온 화면이면 그 화면으로, 바로 들어온 화면이면 fallback(기본 04)으로 가요.
 export function goBack(
   router: { back(): void; push(href: string): void },
-  fallback = "/",
+  fallback = "/community",
 ): void {
   if (hasInAppHistory() && window.history.length > 1) router.back();
   else router.push(fallback);
