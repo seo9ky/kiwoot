@@ -1,15 +1,20 @@
+import { storageGet, storageSet } from "./safe-storage";
+
 // 이 브라우저에만 남기는 표시(DB에 쓰지 않아요). 브라우저에서만 불러요.
 // - 스크랩: 08 카드의 알을 눌러 둔 둥지(피그마 09 '스크랩한 둥지만' · 13)
-// - 참여: 이 브라우저에서 채팅을 쓰거나 투표한 둥지(피그마 09 '참여한 둥지만')
+// - 참여: 이 브라우저에서 투표하거나 채팅을 쓰거나 모이를 준 둥지(피그마 09 '참여한 둥지만')
+// 저장소를 막아 둔 브라우저에서도 화면은 멈추지 않아요(lib/safe-storage.ts). 그때는 표시가 남지 않아요.
 const SCRAP_KEY = "kiwoot-scrap";
 const JOINED_KEY = "kiwoot-joined";
-const MAX = 200;
+const MAX = 200; // 키마다 최근 200개까지
 
 function read(key: string): number[] {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    const raw = JSON.parse(storageGet(key) ?? "[]");
     return Array.isArray(raw)
-      ? raw.filter((n): n is number => Number.isInteger(n) && n > 0)
+      ? raw
+          .filter((n): n is number => Number.isInteger(n) && n > 0)
+          .slice(-MAX)
       : [];
   } catch {
     return [];
@@ -17,20 +22,22 @@ function read(key: string): number[] {
 }
 
 function write(key: string, ids: number[]) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(ids.slice(-MAX)));
-  } catch {
-    // 저장소가 막힌 브라우저면 표시만 남지 않아요.
-  }
+  storageSet(key, JSON.stringify(ids.slice(-MAX)));
 }
 
 export function readScraps(): number[] {
   return read(SCRAP_KEY);
 }
 
-export function setScrap(nestId: number, on: boolean): number[] {
-  const rest = read(SCRAP_KEY).filter((id) => id !== nestId);
-  const next = on ? [...rest, nestId] : rest;
+// 알 누르기 · 빼기. 화면에 있는 목록(current)에서 바꿔 저장해요.
+// 저장소를 못 쓰는 브라우저에서도 이번에 누른 것까지 화면에 남아요.
+export function setScrap(
+  current: Iterable<number>,
+  nestId: number,
+  on: boolean,
+): number[] {
+  const rest = [...current].filter((id) => id !== nestId);
+  const next = (on ? [...rest, nestId] : rest).slice(-MAX);
   write(SCRAP_KEY, next);
   return next;
 }

@@ -52,6 +52,14 @@ export function categoriesFromHits(hits: readonly string[]): HitCategory[] {
   return out;
 }
 
+// 운영자가 신고를 보고 가린 글: DB review_reported_chat()이 'operator:report'를 남겨요.
+// 'operator:'로 시작하는 표시는 모두 '운영자 확인'으로 읽어요(모델 판정으로 보이지 않게).
+export const OPERATOR_TEXT = "운영자 확인";
+
+export function reviewedByOperator(hits: readonly string[]): boolean {
+  return hits.some((h) => h.startsWith("operator:"));
+}
+
 // ── 운영자 '판정 현황' ──────────────────────────────────────────
 // DB에서 읽은 채팅 줄(원문 없이 상태·걸린 규칙·판정 시간만)을 세요.
 
@@ -67,6 +75,7 @@ export type JudgeSummary = {
   categories: { category: RuleCategory; rule: number; model: number }[];
   judged: number; // 모델 판정이 온 글
   late: number; // 판정이 lateMs보다 늦은 글
+  operator: number; // 운영자가 신고를 확인하고 가린 글
   p50: number | null;
   p95: number | null;
 };
@@ -78,8 +87,10 @@ export function summarizeJudgements(
   const states = { shown: 0, partly_masked: 0, hidden: 0, blocked: 0 };
   const byCategory = new Map<RuleCategory, { rule: number; model: number }>();
   const times: number[] = [];
+  let operator = 0;
   for (const row of rows) {
     states[row.state] += 1;
+    if (reviewedByOperator(row.rule_hits ?? [])) operator += 1;
     for (const c of categoriesFromHits(row.rule_hits ?? [])) {
       const slot = byCategory.get(c.category) ?? { rule: 0, model: 0 };
       slot[c.source] += 1;
@@ -100,6 +111,7 @@ export function summarizeJudgements(
       .sort((a, b) => b.rule + b.model - (a.rule + a.model)),
     judged: times.length,
     late: times.filter((t) => t > lateMs).length,
+    operator,
     p50: pick(0.5),
     p95: pick(0.95),
   };

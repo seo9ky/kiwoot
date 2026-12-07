@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   categoriesFromHits,
+  OPERATOR_TEXT,
+  reviewedByOperator,
   RULE_CATEGORY,
   summarizeJudgements,
 } from "./reasons.ts";
@@ -72,4 +74,19 @@ test("판정 현황을 세요", () => {
       ["solicit", 1, 0],
     ],
   );
+});
+
+test("운영자가 신고를 보고 가린 글은 '운영자 확인'이에요(모델 판정이 아니에요)", () => {
+  assert.equal(OPERATOR_TEXT, "운영자 확인");
+  assert.equal(reviewedByOperator(["operator:report"]), true);
+  assert.equal(reviewedByOperator(["profanity", "operator:다른것"]), true);
+  assert.equal(reviewedByOperator(["model:abuse", "profanity"]), false);
+  assert.equal(reviewedByOperator([]), false);
+  // 구분 풀기는 운영자 표시를 모델 구분으로 읽지 않아요
+  assert.deepEqual(categoriesFromHits(["operator:report"]), []);
+  const s = summarizeJudgements([
+    { state: "hidden", rule_hits: ["operator:report"], judge_ms: 30 },
+    { state: "hidden", rule_hits: ["model:rumor"], judge_ms: 30 },
+  ]);
+  assert.equal(s.operator, 1);
 });

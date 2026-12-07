@@ -1,38 +1,22 @@
-import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { MarkSeen } from "@/components/MarkSeen";
 import { DbNotice } from "@/components/Notice";
 import { NestPost } from "@/components/NestPost";
-import { NestRoom } from "@/components/NestRoom";
+import { NestHeader, NestRoom } from "@/components/NestRoom";
 import type { StockRow } from "@/components/SignalBoard";
 import { isOpen } from "@/lib/clock";
-import { getNest, MIN_CASES, type NestSector } from "@/lib/nests";
+import { getNest, MIN_CASES } from "@/lib/nests";
+import { nestPeople } from "@/lib/people";
+import { parseNestId, widenedNotes } from "@/lib/room";
+import { readTally } from "@/lib/votes";
 
 // 05 열린 둥지 · 06 실시간 채팅 · 07 닫힌 둥지(피그마 05·06·07 기준, 12/6).
 // 위는 키무새 게시물과 관련 종목, 아래는 실시간 채팅 시트예요.
 export default function NestPage({ params }: PageProps<"/nest/[id]">) {
   return (
     <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[env(safe-area-inset-top)]">
-      <header className="relative flex h-[38px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
-        <Link href="/" aria-label="커뮤니티 탭으로" className="size-[30px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/figma/04/icon-back.svg" alt="" className="size-[30px]" />
-        </Link>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/04/kiwoot-logo.svg"
-          alt="키웃키웃"
-          className="absolute top-[9px] left-1/2 h-[20px] w-[80px] -translate-x-1/2"
-        />
-        <span
-          aria-hidden
-          className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"
-        >
-          <i className="size-[4px] rounded-full bg-[#333]" />
-          <i className="size-[4px] rounded-full bg-[#333]" />
-          <i className="size-[4px] rounded-full bg-[#333]" />
-        </span>
-      </header>
+      <NestHeader />
       <Suspense
         fallback={
           <p className="px-[19px] py-6 text-sm text-zinc-400">
@@ -46,45 +30,37 @@ export default function NestPage({ params }: PageProps<"/nest/[id]">) {
   );
 }
 
-// match_level: 비슷한 과거 발언을 어디까지 넓혀 찾았는지(넓혀 찾았으면 화면에 밝혀요)
-const WIDENED: Record<string, string> = {
-  "1": "단계를 넓혀 찾음",
-  "2": "단계·인물을 넓혀 찾음",
-  "3": "주제를 넓혀 찾음",
-};
-
-function widenedNote(sectors: NestSector[]): string | null {
-  const notes = sectors
-    .filter((s) => s.matchLevel !== null && WIDENED[String(s.matchLevel)])
-    .map((s) => `${s.name} ${WIDENED[String(s.matchLevel)]}`);
-  const none = sectors.filter((s) => s.matchLevel === null).map((s) => s.name);
-  if (none.length) notes.push(`${none.join(" · ")} 근거 부족`);
-  return notes.length ? notes.join(" · ") : null;
-}
-
 async function NestBody({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const nestId = Number(id);
-  if (!Number.isInteger(nestId) || nestId <= 0) return <NotFound />;
+  // 1e3 · 0x1A · 0 · 음수 · 아주 큰 수 같은 주소는 DB에 묻지 않고 '없는 둥지'예요(not-found.tsx).
+  const nestId = parseNestId(id);
+  if (nestId === null) notFound();
 
-  const res = await getNest(nestId);
+  // 참여 인원(DB 변경 20번 nest_people)과 투표 결과는 둥지와 같이 읽어요.
+  // 참여 인원 함수가 없으면 빈 값이라 화면이 'N표'로 돌아가요. 투표 결과는 닫힌 둥지에만 써요.
+  const [res, people, tally] = await Promise.all([
+    getNest(nestId),
+    nestPeople([nestId]),
+    readTally(nestId),
+  ]);
   if (!res.ok)
     return (
       <div className="px-[19px] py-4">
         <DbNotice reason={res.reason} />
       </div>
     );
-  if (!res.data) return <NotFound />;
+  if (!res.data) notFound();
 
   const nest = res.data;
   const open = isOpen(nest.closesAt, nest.closedAt);
 
   // 종목은 섹터와 상관없이 한 목록(시가총액순, DB에서 정렬해 와요). 건수는 DB 값 그대로예요.
-  const sectorName = new Map(nest.sectors.map((s) => [s.sectorId, s.name]));
+  const sectorOf = new Map(nest.sectors.map((s) => [s.sectorId, s]));
   const stocks: StockRow[] = nest.signals.map((r) => ({
     stockId: r.stockId,
     name: r.name,
-    sector: sectorName.get(r.sectorId) ?? "",
+    sector: sectorOf.get(r.sectorId)?.name ?? "",
+    level: sectorOf.get(r.sectorId)?.matchLevel ?? null,
     domestic: r.domestic,
     cases: r.cases,
     up: r.up,
@@ -102,7 +78,10 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         closesAt={nest.closesAt}
         closedNote={closedNote(nest.closesAt, nest.closedAt)}
         stocks={stocks}
-        widenedNote={widenedNote(nest.sectors)}
+        minCases={MIN_CASES}
+        voters={open ? null : (people.get(nest.id)?.voters ?? null)}
+        initialTally={open ? null : tally}
+        widenedNotes={widenedNotes(nest.sectors, MIN_CASES)}
         isDemo={nest.isDemo}
         post={
           <NestPost
@@ -126,10 +105,4 @@ function closedNote(closesAt: string, closedAt: string | null): string {
   if (closedAt && new Date(closedAt).getTime() < new Date(closesAt).getTime())
     return "둥지가 닫혔어요";
   return "24시간이 지나 둥지가 닫혔어요";
-}
-
-function NotFound() {
-  return (
-    <p className="px-[19px] py-6 text-sm text-zinc-500">찾는 둥지가 없어요.</p>
-  );
 }

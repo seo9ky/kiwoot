@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_KR } from "next/font/google";
 import localFont from "next/font/local";
+import { Suspense } from "react";
+import { NavTracker } from "@/components/NavTracker";
 import "./globals.css";
 
 // 피그마와 같은 글꼴(Noto Sans KR)이라야 글자 폭과 줄 높이가 피그마와 같아요.
@@ -30,6 +32,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // iOS는 16px보다 작은 입력칸을 누르면 화면을 저절로 키워요. 1배로 묶어 그 확대를 막아요.
+  // iOS에서는 손가락으로 키우기가 그대로 되고, 안드로이드 크롬은 손가락 확대도 막혀요.
+  maximumScale: 1,
+  // 상태 표시줄·홈 막대 자리까지 그려요. 그 자리는 화면마다 env(safe-area-inset-*)로 비워요.
+  viewportFit: "cover",
   themeColor: "#ffffff",
 };
 
@@ -40,10 +47,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${notoSansKr.variable} ${bubbleSep.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-zinc-100">
-        {/* 휴대폰 폭 하나만 만들어요(피그마 프레임 440×956 기준) */}
+        {/* 휴대폰 폭 하나만 만들어요(피그마 프레임 440×956 기준). 더 좁은 폰에서는 폭을 따라 줄어요. */}
         <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-white">
           {children}
         </div>
+        {/* 주소를 읽는 부품이라 Suspense 안에 둬요(cacheComponents에서 미리 그릴 때 기다리지 않게) */}
+        <Suspense fallback={null}>
+          <NavTracker />
+        </Suspense>
       </body>
     </html>
   );

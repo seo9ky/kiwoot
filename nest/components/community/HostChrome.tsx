@@ -80,7 +80,8 @@ export function BottomMenu() {
             메뉴
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-[26px] overflow-clip whitespace-nowrap text-[16px] font-normal leading-[20px] tracking-[-0.32px] text-[#999]">
+        {/* 440px보다 좁은 폰에서는 메뉴 글자 줄을 좌우로 밀어요(끝 글자가 잘린 채 멈추지 않게) */}
+        <div className="flex min-w-0 items-center gap-[26px] overflow-x-auto overflow-y-clip whitespace-nowrap pr-[6px] text-[16px] font-normal leading-[20px] tracking-[-0.32px] text-[#999] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {MENU.map((m) => (
             <span key={m} className="shrink-0">
               {m}

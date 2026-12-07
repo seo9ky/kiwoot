@@ -13,9 +13,9 @@ import { KiwootCard, KiwootCardFallback } from "@/components/NestStories";
 // 04 커뮤니티 탭(피그마 04). 키웃키웃은 영웅문S# 앱 안에 들어가는 서비스예요.
 // 영웅문S# 커뮤니티 탭에서 '키움증권알리미' 카드 자리를 '키웃키웃' 카드로 바꾼 화면이고,
 // 그 밖의 머리줄·탭·기존 영역·하단 메뉴는 피그마 그대로예요(12/6 석이: 키웃키웃 박스 아래는 바꾸지 않음).
+// 화면 끝까지 그리기(viewport-fit=cover)는 모든 화면에 걸어 app/layout.tsx에 있어요. 여기서는 바탕색만.
 export const viewport: Viewport = {
   themeColor: "#f4f1ff",
-  viewportFit: "cover",
 };
 
 export default function Home() {

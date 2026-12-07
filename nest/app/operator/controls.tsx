@@ -12,6 +12,7 @@ import {
   reviewAppeal,
   reviewChat,
   reviewHeldVotes,
+  reviewHeldVotesNest,
   reviewReportedChat,
   type OperatorResult,
 } from "./actions";
@@ -26,7 +27,9 @@ type Action =
   | "reportHide"
   | "reportKeep"
   | "appealAccept"
-  | "appealReject";
+  | "appealReject"
+  | "heldNestClear"
+  | "heldNestExclude";
 
 const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   open: openNest,
@@ -39,7 +42,37 @@ const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   reportKeep: (id) => reviewReportedChat(id, "kept"),
   appealAccept: (id) => reviewAppeal(id, "accepted"),
   appealReject: (id) => reviewAppeal(id, "rejected"),
+  heldNestClear: (id) => reviewHeldVotesNest(id, "cleared"),
+  heldNestExclude: (id) => reviewHeldVotesNest(id, "excluded"),
 };
+
+// 서버 함수 부르기가 실패해도(연결 끊김 등) 화면이 멈추지 않게 결과로 바꿔요.
+const OFFLINE: OperatorResult = {
+  ok: false,
+  message: "서버에 닿지 못했어요. 연결을 확인하고 다시 해 주세요.",
+};
+
+async function safely(
+  run: () => Promise<OperatorResult>,
+): Promise<OperatorResult> {
+  try {
+    return await run();
+  } catch {
+    return OFFLINE;
+  }
+}
+
+function ResultText({ result }: { result: OperatorResult | null }) {
+  if (!result?.message) return null;
+  return (
+    <span
+      role="status"
+      className={`text-[11px] ${result.ok ? "text-zinc-500" : "font-medium text-zinc-800"}`}
+    >
+      {result.message}
+    </span>
+  );
+}
 
 export function ActionButton({
   action,
@@ -64,8 +97,7 @@ export function ActionButton({
         onClick={() => {
           if (confirm && !window.confirm(confirm)) return;
           startTransition(async () => {
-            const res = await RUN[action](id);
-            setResult(res);
+            setResult(await safely(() => RUN[action](id)));
             router.refresh();
           });
         }}
@@ -73,13 +105,7 @@ export function ActionButton({
       >
         {pending ? "처리 중…" : label}
       </button>
-      {result?.message && (
-        <span
-          className={`text-[11px] ${result.ok ? "text-zinc-500" : "text-zinc-700"}`}
-        >
-          {result.message}
-        </span>
-      )}
+      <ResultText result={result} />
     </span>
   );
 }
@@ -96,9 +122,10 @@ export function LoginForm() {
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = await operatorLogin(code);
+          const res = await safely(() => operatorLogin(code));
           if (res.ok) {
             setCode("");
+            setMessage(null);
             router.refresh();
           } else {
             setMessage(res.message);
@@ -124,7 +151,11 @@ export function LoginForm() {
       >
         {pending ? "확인 중…" : "들어가기"}
       </button>
-      {message && <p className="text-xs text-zinc-600">{message}</p>}
+      {message && (
+        <p role="alert" className="text-xs text-zinc-600">
+          {message}
+        </p>
+      )}
     </form>
   );
 }
@@ -138,7 +169,7 @@ export function LogoutButton() {
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          await operatorLogout();
+          await safely(operatorLogout);
           router.refresh();
         })
       }
@@ -173,7 +204,9 @@ export function HeldVoteButton({
         onClick={() =>
           startTransition(async () => {
             setResult(
-              await reviewHeldVotes(nestId, stockId, direction, decision),
+              await safely(() =>
+                reviewHeldVotes(nestId, stockId, direction, decision),
+              ),
             );
             router.refresh();
           })
@@ -182,9 +215,7 @@ export function HeldVoteButton({
       >
         {pending ? "처리 중…" : label}
       </button>
-      {result?.message && (
-        <span className="text-[11px] text-zinc-500">{result.message}</span>
-      )}
+      <ResultText result={result} />
     </span>
   );
 }

@@ -1,5 +1,9 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
+import { serviceNow } from "./clock";
+import { nestPeople, type NestPeople } from "./people";
+import { splitStories } from "./stories";
 import { getSupabase } from "./supabase";
 
 // 근거가 충분하다고 보는 사례 수(12/6 확정: 5건 미만이면 '근거 부족')
@@ -92,7 +96,12 @@ type NestCardRow = NestRow & {
   nest_sectors: { sort_no: number; sectors: { name: string } | null }[];
 };
 
-export async function listNests(): Promise<Result<NestCard[]>> {
+// 둥지 목록. 원 안 그림(thumbnail_svg)은 한 장에 수천 자라 필요한 둥지만 읽어요.
+// - "shown"(04 스토리 줄): 보일 둥지(열린 둥지 + 닫힌 지 5일 안)만. 요청은 둥지 수와 상관없이 2번이에요.
+// - "all"(08 · 14 카드): 모든 둥지(검색하면 오래된 닫힌 둥지 카드도 그려요). 요청 1번.
+export async function listNests(
+  thumbs: "shown" | "all" = "shown",
+): Promise<Result<NestCard[]>> {
   // 요청마다 새로 읽어요(빌드 때 한 번 읽어 굳히지 않게).
   await connection();
   const db = getSupabase();
@@ -108,22 +117,37 @@ export async function listNests(): Promise<Result<NestCard[]>> {
       )
       .order("opened_at", { ascending: false })
       .returns<NestCardRow[]>();
-  // 그림 칸(DB 변경 18번)을 넣기 전의 DB에서도 스토리 줄이 나오게, 칸이 없으면(42703) 그림 없이 다시 읽어요.
-  let { data, error } = await read(true);
+  // 그림 칸(DB 변경 18번)을 넣기 전의 DB에서도 둥지가 나오게, 칸이 없으면(42703) 그림 없이 다시 읽어요.
+  let { data, error } = await read(thumbs === "all");
   if (error?.code === "42703") ({ data, error } = await read(false));
   if (error || !data) return { ok: false, reason: "error" };
 
+  const cards: NestCard[] = data.map((row) => ({
+    ...toSummary(row),
+    country: ACTOR_COUNTRY[row.statements?.actor ?? ""] ?? null,
+    sectorNames: [...(row.nest_sectors ?? [])]
+      .sort((a, b) => a.sort_no - b.sort_no)
+      .map((s) => s.sectors?.name)
+      .filter((n): n is string => !!n),
+    thumbnailSvg: row.thumbnail_svg ?? null,
+  }));
+  if (thumbs === "all") return { ok: true, data: cards };
+
+  // 04: 스토리 줄에 보일 둥지(lib/stories.ts의 규칙 그대로)만 그림을 읽어요. 못 읽으면 회색 원이에요.
+  const { open, closed } = splitStories(cards, serviceNow());
+  const shownIds = [...open, ...closed].map((n) => n.id);
+  if (shownIds.length === 0) return { ok: true, data: cards };
+  const pics = await db
+    .from("nests")
+    .select("id, thumbnail_svg")
+    .in("id", shownIds)
+    .returns<{ id: number; thumbnail_svg: string | null }[]>();
+  const svg = new Map(
+    pics.error ? [] : (pics.data ?? []).map((r) => [r.id, r.thumbnail_svg]),
+  );
   return {
     ok: true,
-    data: data.map((row) => ({
-      ...toSummary(row),
-      country: ACTOR_COUNTRY[row.statements?.actor ?? ""] ?? null,
-      sectorNames: [...(row.nest_sectors ?? [])]
-        .sort((a, b) => a.sort_no - b.sort_no)
-        .map((s) => s.sectors?.name)
-        .filter((n): n is string => !!n),
-      thumbnailSvg: row.thumbnail_svg ?? null,
-    })),
+    data: cards.map((n) => ({ ...n, thumbnailSvg: svg.get(n.id) ?? null })),
   };
 }
 
@@ -228,7 +252,7 @@ function safeUrl(url: string | null): string | null {
   }
 }
 
-// 08 둥지 목록 카드: 04 스토리 줄의 둥지 + 시가총액 상위 3종목의 과거 신호 + 닫힌 둥지의 투표 수
+// 08 · 14 둥지 카드: 둥지 + 시가총액 상위 3종목의 과거 신호 + 참여 인원 · 모이 · 채팅 수
 export type BoardStock = {
   name: string;
   cases: number;
@@ -239,7 +263,10 @@ export type BoardStock = {
 
 export type NestBoardItem = NestCard & {
   topStocks: BoardStock[];
-  // 닫힌 둥지에서 종목마다 받은 표를 더한 수. 열린 둥지는 남의 표를 보여 주지 않아 null.
+  // 참여 인원(nest_people, DB 변경 20번). people은 투표 · 채팅 · 모이 가운데 하나라도 한 사람 수,
+  // voters는 닫힌 둥지에서 결과에 센 표를 낸 사람 수(열린 둥지는 null). 함수가 아직 없으면 null.
+  people: NestPeople | null;
+  // 20번 전의 DB에서만 써요: 닫힌 둥지에서 종목마다 받은 표를 더한 수('N표'). 그 밖에는 null.
   votes: number | null;
   // 모이 수 · 채팅 수(nest_activity, DB 변경 19번). 함수가 아직 없으면 null이라 카드에서 빼요.
   activity: NestActivity | null;
@@ -271,56 +298,110 @@ export async function nestActivity(
   return map;
 }
 
+type BoardSignalRow = {
+  nest_id: number;
+  stock_id: string;
+  cases: number;
+  up_count: number;
+  down_count: number;
+  none_count: number;
+  stocks: { name: string; market_cap: number | null } | null;
+};
+
+// DB는 한 번에 1,000줄까지만 돌려줘요(Supabase 기본값). 둥지가 늘어도 신호를 다 받게 쪽으로 나눠 읽어요.
+// 첫 쪽에서 전체 줄 수를 받고 나머지 쪽은 한꺼번에 불러요(요청은 둥지마다가 아니라 1,000줄마다 하나).
+const SIGNAL_PAGE = 1000;
+
+async function readBoardSignals(
+  db: SupabaseClient,
+  ids: number[],
+): Promise<BoardSignalRow[] | null> {
+  const page = (from: number, to: number, count: boolean) =>
+    db
+      .from("nest_signals")
+      .select(
+        "nest_id, stock_id, cases, up_count, down_count, none_count, stocks(name, market_cap)",
+        count ? { count: "exact" } : undefined,
+      )
+      .in("nest_id", ids)
+      .order("nest_id")
+      .order("stock_id")
+      .range(from, to)
+      .returns<BoardSignalRow[]>();
+  const first = await page(0, SIGNAL_PAGE - 1, true);
+  if (first.error) return null;
+  const rows = [...(first.data ?? [])];
+  const total = first.count ?? rows.length;
+  // 서버가 한 쪽을 1,000줄보다 작게 잘라 주면(설정에 따라) 받은 크기만큼씩 이어 읽어요.
+  const step = rows.length;
+  if (step === 0 || step >= total) return rows;
+  const rest: ReturnType<typeof page>[] = [];
+  for (let from = step; from < total; from += step)
+    rest.push(page(from, from + step - 1, false));
+  for (const r of await Promise.all(rest)) {
+    if (r.error) return null;
+    rows.push(...(r.data ?? []));
+  }
+  return rows;
+}
+
+// 20번 전의 DB(nest_people 없음)에서만: 닫힌 둥지마다 vote_tally로 표를 더해요.
+async function closedVotes(
+  db: SupabaseClient,
+  ids: number[],
+): Promise<Map<number, number>> {
+  const tallies = await Promise.all(
+    ids.map((id) => db.rpc("vote_tally", { p_nest_id: id })),
+  );
+  const map = new Map<number, number>();
+  tallies.forEach((t, i) => {
+    if (t.error) return;
+    map.set(
+      ids[i],
+      ((t.data ?? []) as { up: number; down: number }[]).reduce(
+        (s, r) => s + Number(r.up) + Number(r.down),
+        0,
+      ),
+    );
+  });
+  return map;
+}
+
 export async function listNestBoard(
   isClosed: (n: NestCard) => boolean,
 ): Promise<Result<NestBoardItem[]>> {
-  const base = await listNests();
+  const base = await listNests("all");
   if (!base.ok) return base;
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
   const ids = base.data.map((n) => n.id);
   if (ids.length === 0) return { ok: true, data: [] };
 
-  const [signalRes, activity, ...tallies] = await Promise.all([
-    db
-      .from("nest_signals")
-      .select(
-        "nest_id, stock_id, cases, up_count, down_count, none_count, stocks(name, market_cap)",
-      )
-      .in("nest_id", ids)
-      .returns<
-        {
-          nest_id: number;
-          stock_id: string;
-          cases: number;
-          up_count: number;
-          down_count: number;
-          none_count: number;
-          stocks: { name: string; market_cap: number | null } | null;
-        }[]
-      >(),
+  const [signals, activity, people] = await Promise.all([
+    readBoardSignals(db, ids),
     nestActivity(ids),
-    ...base.data.map((n) =>
-      isClosed(n)
-        ? db.rpc("vote_tally", { p_nest_id: n.id })
-        : Promise.resolve(null),
-    ),
+    nestPeople(ids),
   ]);
-  if (signalRes.error) return { ok: false, reason: "error" };
+  if (!signals) return { ok: false, reason: "error" };
+  // nest_people은 둥지마다 한 줄을 돌려줘요. 비어 있으면 함수가 없는 것(20번 전)이라 'N표'로 대신해요.
+  const closedIds = base.data.filter(isClosed).map((n) => n.id);
+  const votes =
+    people.size === 0 && closedIds.length > 0
+      ? await closedVotes(db, closedIds)
+      : new Map<number, number>();
 
   // 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목
-  const byNest = new Map<number, typeof signalRes.data>();
-  for (const r of signalRes.data ?? []) {
+  const byNest = new Map<number, BoardSignalRow[]>();
+  for (const r of signals) {
     const list = byNest.get(r.nest_id) ?? [];
     list.push(r);
     byNest.set(r.nest_id, list);
   }
-  const cap = (r: { stocks: { market_cap: number | null } | null }) =>
-    r.stocks?.market_cap ?? null;
+  const cap = (r: BoardSignalRow) => r.stocks?.market_cap ?? null;
 
   return {
     ok: true,
-    data: base.data.map((n, i) => {
+    data: base.data.map((n) => {
       const rows = [...(byNest.get(n.id) ?? [])].sort((a, b) => {
         const ca = cap(a);
         const cb = cap(b);
@@ -331,14 +412,6 @@ export async function listNestBoard(
         }
         return a.stock_id.localeCompare(b.stock_id);
       });
-      const tally = tallies[i];
-      const votes =
-        tally && !tally.error
-          ? ((tally.data ?? []) as { up: number; down: number }[]).reduce(
-              (s, t) => s + Number(t.up) + Number(t.down),
-              0,
-            )
-          : null;
       return {
         ...n,
         topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
@@ -348,7 +421,8 @@ export async function listNestBoard(
           down: r.down_count,
           none: r.none_count,
         })),
-        votes,
+        people: people.get(n.id) ?? null,
+        votes: votes.get(n.id) ?? null,
         activity: activity.get(n.id) ?? null,
       };
     }),

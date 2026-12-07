@@ -8,12 +8,16 @@ import {
   birdAvatar,
   chatTime,
   leftLabel,
+  parseNestId,
   postTime,
   signalBar,
   signalDots,
+  similarLabel,
   voteBar,
   votePercent,
+  widenedNotes,
 } from "./room.ts";
+import { isDemoHeld, sortByHolding } from "./demo-holdings.ts";
 
 test("신호 막대 폭이 피그마 05의 줄과 같아요", () => {
   const w = (d, n, u) => signalBar(d, n, u).map((p) => p.width);
@@ -22,9 +26,36 @@ test("신호 막대 폭이 피그마 05의 줄과 같아요", () => {
   assert.deepEqual(w(2, 4, 0), [26, 52]); // SK하이닉스
   assert.deepEqual(w(1, 3, 2), [13, 38, 25]); // TSMC
   assert.deepEqual(w(0, 3, 3), [39, 39]); // 브로드컴
-  assert.deepEqual(w(1, 4, 1), [13, 51, 12]); // AMD (피그마는 반올림으로 13 · 51 · 13, 둘째 틈이 1px)
+  assert.deepEqual(w(1, 4, 1), [13, 50, 13]); // AMD (피그마는 13 · 51 · 13에 둘째 틈 1px. 하락 · 상승 폭은 같아요)
   assert.deepEqual(w(1, 5, 0), [13, 65]); // 텍사스 인스트루먼츠
   assert.deepEqual(w(3, 2, 1), [38, 25, 13]); // 어플라이드
+});
+
+test("신호 막대는 하락과 상승 건수가 같으면 폭도 같아요", () => {
+  for (const [W, g] of [
+    [80, 2],
+    [36, 1],
+  ])
+    for (let k = 1; k <= 12; k++)
+      for (let n = 0; n <= 12; n++) {
+        const parts = signalBar(k, n, k, W, g);
+        const down = parts.find((p) => p.kind === "down").width;
+        const up = parts.find((p) => p.kind === "up").width;
+        assert.equal(down, up, `${W}px ${k}·${n}·${k}`);
+      }
+});
+
+test("신호 막대는 하락 · 상승을 바꾸면 폭도 그대로 바뀌어요(한쪽으로 기울지 않아요)", () => {
+  for (let d = 0; d <= 10; d++)
+    for (let n = 0; n <= 10; n++)
+      for (let u = 0; u <= 10; u++) {
+        const a = signalBar(d, n, u);
+        const b = signalBar(u, n, d);
+        const width = (parts, kind) =>
+          parts.find((p) => p.kind === kind)?.width ?? 0;
+        assert.equal(width(a, "down"), width(b, "up"), `${d}·${n}·${u}`);
+        assert.equal(width(a, "none"), width(b, "none"), `${d}·${n}·${u}`);
+      }
 });
 
 test("신호 막대는 칸과 틈을 더하면 늘 80px이고, 0건은 빈 막대예요", () => {
@@ -65,10 +96,16 @@ test("투표 비율은 더하면 100이고, 표가 없으면 비율이 없어요
   assert.deepEqual(votePercent(58, 42), { up: 58, down: 42 });
   assert.deepEqual(votePercent(1, 2), { up: 33, down: 67 });
   assert.deepEqual(votePercent(3, 0), { up: 100, down: 0 });
+  // 12.5 · 87.5처럼 반이 남으면 표가 많은 쪽이 받아요(오른다 쪽으로 늘 기울지 않게)
+  assert.deepEqual(votePercent(1, 7), { up: 12, down: 88 });
+  assert.deepEqual(votePercent(7, 1), { up: 88, down: 12 });
   for (let u = 0; u <= 30; u++)
     for (let d = 0; d <= 30; d++) {
       const p = votePercent(u, d);
-      if (p) assert.equal(p.up + p.down, 100);
+      if (!p) continue;
+      assert.equal(p.up + p.down, 100);
+      const q = votePercent(d, u);
+      assert.deepEqual([p.up, p.down], [q.down, q.up], `${u}·${d}`);
     }
 });
 
@@ -76,10 +113,13 @@ test("투표 막대는 틈을 더해 늘 정한 폭이에요", () => {
   assert.deepEqual(voteBar(0, 60), { down: 0, up: 60 });
   assert.deepEqual(voteBar(100, 60), { down: 60, up: 0 });
   assert.deepEqual(voteBar(31, 60), { down: 18, up: 40 }); // 피그마 07 삼성전자 18 · 40
+  assert.deepEqual(voteBar(50, 60), { down: 29, up: 29 });
   for (let p = 1; p < 100; p++) {
     const b = voteBar(p, 60);
     assert.equal(b.down + b.up + 2, 60);
     assert.ok(b.down >= 1 && b.up >= 1);
+    const m = voteBar(100 - p, 60);
+    assert.deepEqual([b.down, b.up], [m.up, m.down], `${p}%`);
   }
 });
 
@@ -96,6 +136,54 @@ test("08 카드의 작은 막대(36px · 틈 1px)도 칸과 틈을 더하면 36p
         const parts = signalBar(d, n, u, 36, 1);
         if (parts.length === 0) continue;
         const sum = parts.reduce((s, p) => s + p.width, 0) + (parts.length - 1);
-        assert.equal(sum, 36);
+        // 하락 = 상승이고 무반응이 없으면 35px을 반씩 나눌 수 없어 남는 1px은 틈에 둬요.
+        const tie = d === u && d > 0 && n === 0;
+        assert.equal(sum, tie ? 35 : 36, `${d}·${n}·${u}`);
+        assert.ok(parts.every((p) => p.width > 0));
       }
+});
+
+test("둥지 주소 번호는 1부터의 숫자만 받아요", () => {
+  assert.equal(parseNestId("1"), 1);
+  assert.equal(parseNestId("12"), 12);
+  for (const bad of ["0", "-1", "1e3", "0x1A", "01", " 1", "1.5", "", "abc"])
+    assert.equal(parseNestId(bad), null, bad);
+  assert.equal(parseNestId("9007199254740992"), null); // 안전한 정수보다 커요
+  assert.equal(parseNestId("99999999999999999"), null);
+});
+
+test("넓혀 찾은 섹터는 단계마다 실제 뜻으로 밝혀요", () => {
+  assert.deepEqual(
+    widenedNotes(
+      [
+        { name: "반도체", matchLevel: 0 },
+        { name: "AI", matchLevel: 3 },
+        { name: "콘텐츠", matchLevel: 3 },
+        { name: "2차전지", matchLevel: 1 },
+        { name: "조선", matchLevel: 2 },
+        { name: "비철금속", matchLevel: null },
+      ],
+      5,
+    ),
+    [
+      "2차전지: 단계를 넓혀 찾음",
+      "조선: 단계·인물을 넓혀 찾음",
+      "AI · 콘텐츠: 섹터·방향만 같은 발언으로 넓혀 찾음",
+      "비철금속: 근거 부족(비슷한 발언 5건 미만)이라 종목을 빼요",
+    ],
+  );
+  assert.deepEqual(widenedNotes([{ name: "반도체", matchLevel: 0 }], 5), []);
+  assert.equal(similarLabel(0), "같은 유형 발언");
+  assert.equal(similarLabel(3), "비슷한 발언");
+});
+
+test("보유 정렬(시연용)은 보유 종목을 위로 올리고 나머지 순서는 그대로예요", () => {
+  const rows = ["엔비디아", "SK하이닉스", "한미반도체", "삼성전자"].map((name) => ({
+    name,
+  }));
+  const names = (sort) => sortByHolding(rows, sort).map((r) => r.name);
+  assert.deepEqual(names("cap"), ["엔비디아", "SK하이닉스", "한미반도체", "삼성전자"]);
+  assert.deepEqual(names("qty"), ["삼성전자", "SK하이닉스", "엔비디아", "한미반도체"]);
+  assert.deepEqual(names("amount"), ["삼성전자", "SK하이닉스", "엔비디아", "한미반도체"]);
+  assert.ok(isDemoHeld("삼성전자") && !isDemoHeld("엔비디아"));
 });

@@ -4,11 +4,14 @@ import assert from "node:assert/strict";
 import {
   dayLabel,
   filterCount,
+  matchesSearch,
   monthGrid,
   NO_FILTER,
   pageCount,
   pageList,
+  parseSearch,
   passesFilter,
+  searchSectors,
   sectorSummary,
   seoulDay,
   sortSectors,
@@ -82,11 +85,56 @@ test("passesFilter", () => {
   );
 });
 
+// 검색: 둥지 글(나라 · 섹터 · 제목)과 열린 날. 제목은 지어낸 값이에요.
+const dec6 = { keys: "한국 AI 콘텐츠 시험 제목 열린", day: "2026-12-06" };
+const nov25 = { keys: "미국 반도체 닫힌", day: "2026-11-25" };
+const dec16 = { keys: "한국 IT기기 닫힌", day: "2026-12-16" };
+const jan2 = { keys: "한국 조선 닫힌", day: "2027-01-02" };
+const found = (q, ...nests) =>
+  nests.filter((n) => matchesSearch(n, parseSearch(q))).map((n) => n.day);
+
+test("검색: 날짜는 쓴 날과 그날만 맞아요", () => {
+  for (const q of ["12/6", "12/06", "12월 6일", "12월6일", "12 / 6", "2026-12-06", "2026.12.6", "2026년 12월 6일"])
+    assert.deepEqual(found(q, dec6, nov25, dec16, jan2), ["2026-12-06"], q);
+  // 글자 일부로 찾지 않아요: '1/2'는 11/25 · 12/16에 걸리지 않고 1월 2일만
+  assert.deepEqual(found("1/2", dec6, nov25, dec16, jan2), ["2027-01-02"]);
+  assert.deepEqual(found("2027-12-06", dec6), []);
+  // 달만 · 날짜만
+  assert.deepEqual(found("12월", dec6, nov25, dec16, jan2), ["2026-12-06", "2026-12-16"]);
+  assert.deepEqual(found("6일", dec6, nov25, dec16, jan2), ["2026-12-06"]);
+  // 날짜가 아닌 숫자 모양은 글로 찾아서 아무것도 걸리지 않아요
+  assert.deepEqual(found("13/45", dec6, nov25, dec16, jan2), []);
+});
+
+test("검색: 글은 대소문자를 가리지 않고, 낱말이 모두 맞아야 해요", () => {
+  assert.deepEqual(found("ai", dec6, nov25), ["2026-12-06"]);
+  assert.deepEqual(found("It기기", dec16), ["2026-12-16"]);
+  assert.deepEqual(found("한국 12/16", dec6, dec16, jan2), ["2026-12-16"]);
+  assert.deepEqual(found("한국 반도체", dec6, nov25), []);
+  assert.deepEqual(found("   ", dec6, nov25), ["2026-12-06", "2026-11-25"]);
+  assert.deepEqual(parseSearch("  AI  12월 6일 "), [
+    { kind: "word", text: "ai" },
+    { kind: "day", year: null, month: 12, date: 6 },
+  ]);
+});
+
+test("searchSectors: 섹터 이름 검색은 대소문자를 가리지 않아요", () => {
+  const all = ["2차전지", "AI", "IT기기", "가구"];
+  assert.deepEqual(searchSectors(all, "ai"), ["AI"]);
+  assert.deepEqual(searchSectors(all, " it "), ["IT기기"]);
+  assert.deepEqual(searchSectors(all, ""), all);
+});
+
 test("pageList: 피그마 14처럼 1쪽이면 1 2 3 4 5 … 32", () => {
   assert.deepEqual(pageList(1, 32), [1, 2, 3, 4, 5, "…", 32]);
   assert.deepEqual(pageList(10, 32), [1, "…", 8, 9, 10, 11, 12, "…", 32]);
   assert.deepEqual(pageList(32, 32), [1, "…", 28, 29, 30, 31, 32]);
   assert.deepEqual(pageList(2, 3), [1, 2, 3]);
+  // 좁은 화면: 지금 쪽 둘레 3개
+  assert.deepEqual(pageList(1, 32, 3), [1, 2, 3, "…", 32]);
+  assert.deepEqual(pageList(10, 32, 3), [1, "…", 9, 10, 11, "…", 32]);
+  assert.deepEqual(pageList(32, 32, 3), [1, "…", 30, 31, 32]);
+  assert.deepEqual(pageList(3, 5, 3), [1, 2, 3, 4, 5]);
   assert.equal(pageCount(0), 1);
   assert.equal(pageCount(5), 2);
 });

@@ -11,13 +11,22 @@ import {
   bubbleLines,
   bubbleTextWidth,
   glyphUnits,
+  isOpenAt,
   remainingRatio,
   ringArc,
   splitStories,
   storyRing,
   thumbnailSrc,
 } from "./stories.ts";
-import { addSeen, formatSeen, parseSeen } from "./seen.ts";
+import {
+  addSeen,
+  formatSeen,
+  parseSeen,
+  parseSeenCookie,
+  SEEN_COOKIE,
+  seenCookieLine,
+  seenCookieRaw,
+} from "./seen.ts";
 
 const NOW = new Date("2026-12-06T12:00:00Z");
 const h = (hours) => new Date(NOW.getTime() + hours * 3600_000).toISOString();
@@ -33,6 +42,13 @@ test("열린 둥지와 5일 안에 닫힌 둥지만, 새것부터", () => {
   const { open, closed } = splitStories(nests, NOW);
   assert.deepEqual(open.map((n) => n.id), [2, 1]);
   assert.deepEqual(closed.map((n) => n.id), [4, 3]);
+});
+
+test("열려 있는지: 운영자가 닫지 않았고 닫히는 시각 전(clock.isOpen도 이 규칙)", () => {
+  assert.equal(isOpenAt(h(1), null, NOW), true);
+  assert.equal(isOpenAt(h(0), null, NOW), false); // 닫히는 바로 그 시각에는 닫힘
+  assert.equal(isOpenAt(h(-1), null, NOW), false);
+  assert.equal(isOpenAt(h(5), h(-1), NOW), false); // 운영자가 일찍 닫음
 });
 
 test("열린 뒤 지난 시간", () => {
@@ -147,6 +163,36 @@ test("읽음 쿠키", () => {
   assert.deepEqual(addSeen([3, 2, 1], 2), [2, 3, 1]);
   assert.equal(formatSeen(addSeen([], 5)), "5");
   assert.equal(addSeen(Array.from({ length: 100 }, (_, i) => i + 1), 500).length, 100);
+});
+
+test("읽음 쿠키: 깨진 값이 와도 멈추지 않고 번호만", () => {
+  // 아무 글, 숫자처럼 보이는 다른 표기(1e3, 0x10, 앞 0, 빈칸, 음수, 0), 안전한 정수를 넘는 수
+  assert.deepEqual(parseSeen("hello world"), []);
+  assert.deepEqual(parseSeen("1e3.0x10.007. 5.5 .-3.0.2.1.9007199254740993"), [2, 1]);
+  assert.deepEqual(parseSeen("9007199254740991"), [9007199254740991]);
+  // 겹친 번호는 한 번만, 100개까지
+  assert.deepEqual(parseSeen("4.4.3.4"), [4, 3]);
+  assert.equal(parseSeen(Array.from({ length: 300 }, (_, i) => i + 1).join(".")).length, 100);
+  // 아주 긴 값: 앞부분만 읽고, 자른 자리의 반쪽 번호는 버려요
+  const long = `${"12.".repeat(700)}123456789`; // 2,109자
+  assert.deepEqual(parseSeen(long), [12]);
+  assert.deepEqual(parseSeen(`${"7".repeat(5000)}.3`), []);
+  assert.deepEqual(parseSeen("x".repeat(100_000)), []);
+  // 쿠키 머리글에서 값 찾기
+  assert.equal(seenCookieRaw(`a=1; ${SEEN_COOKIE}=3.2; b=2`), "3.2");
+  assert.equal(seenCookieRaw(`${SEEN_COOKIE}x=9; ${SEEN_COOKIE}=5`), "5");
+  assert.equal(seenCookieRaw("a=1"), "");
+  assert.equal(seenCookieRaw(undefined), "");
+  // % 표기: 풀 수 있으면 풀고, 깨져 있으면 그대로 읽어요
+  assert.deepEqual(parseSeenCookie("3%2E2"), [3, 2]);
+  assert.deepEqual(parseSeenCookie("12.%E0%A4%A.34"), [12, 34]);
+  assert.deepEqual(parseSeenCookie("%"), []);
+  assert.deepEqual(parseSeenCookie(""), []);
+  // 쓰는 줄
+  assert.equal(
+    seenCookieLine([5, 3]),
+    `${SEEN_COOKIE}=5.3; path=/; max-age=2592000; samesite=lax`,
+  );
 });
 
 test("원 안 그림: svg만 data 주소로, 아니면 회색 원", () => {

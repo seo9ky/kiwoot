@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Img } from "@/components/community/Img";
 import {
   dayLabel,
   monthGrid,
   NO_FILTER,
+  searchSectors,
   sectorSummary,
   type BoardFilter,
 } from "@/lib/board-filter";
 
 // 08 둥지 목록의 조회 시트(피그마 09 조회 토글 · 10 섹터 선택 · 11 날짜 선택).
-// 09에서 고친 값은 '적용'을 눌러야 목록에 걸려요. 10 · 11의 '적용'은 09로 돌아가요.
+// 09에서 고친 값은 '적용'을 눌러야 목록에 걸려요. 09에서 들어간 10 · 11의 '적용'은 09로 돌아가요.
+// 08 '전체 보기' 카드의 섹터로 찾기 · 날짜로 찾기로 바로 연 10 · 11은 '적용' 한 번에 목록에 걸고 닫혀요.
+// 시트가 뜨면 초점이 시트로 가고, Tab은 시트 안에서만 돌고, Esc로 닫히고, 닫히면 연 버튼으로 돌아가요.
 
 const GRADIENT = "bg-linear-to-r from-[#6e5cff] to-[#c643fe]";
 export type SheetPage = "main" | "sector" | "date";
@@ -23,6 +32,7 @@ export function BoardFilterSheet({
   nestDays,
   today,
   start = "main",
+  returnFocus,
   onApply,
   onClose,
 }: {
@@ -31,31 +41,89 @@ export function BoardFilterSheet({
   nestDays: ReadonlySet<string>; // 둥지가 열린 날(서울 날짜)
   today: string; // 서비스의 오늘(서울 날짜)
   start?: SheetPage; // 08 '전체 보기' 카드의 섹터로 찾기 · 날짜로 찾기는 10 · 11부터 열어요
+  returnFocus?: RefObject<HTMLElement | null>; // 연 버튼이 안 보이면 닫힌 뒤 초점이 갈 곳(조회 버튼)
   onApply: (f: BoardFilter) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<BoardFilter>(value);
   const [page, setPage] = useState<SheetPage>(start);
+  const direct = start !== "main"; // 10 · 11을 바로 열었어요(뒤에 09가 없어요)
+  const box = useRef<HTMLDivElement>(null);
+  const back = () => (direct ? onClose() : setPage("main"));
+
+  // 닫히면 연 버튼으로 초점을 돌려줘요. 그 버튼이 숨었으면(다른 화면에서 왔으면) 조회 버튼으로.
+  useEffect(() => {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const fallback = returnFocus?.current ?? null;
+    return () => {
+      const target =
+        opener?.isConnected && opener.getClientRects().length > 0
+          ? opener
+          : fallback;
+      target?.focus({ preventScroll: true });
+    };
+  }, [returnFocus]);
+
+  // 시트(09 · 10 · 11)가 바뀔 때마다 초점을 그 시트로 옮겨요.
+  useEffect(() => {
+    box.current
+      ?.querySelector<HTMLElement>('[role="dialog"]')
+      ?.focus({ preventScroll: true });
+  }, [page]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (page === "main") onClose();
-      else setPage("main");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (page === "main" || direct) onClose();
+        else setPage("main");
+        return;
+      }
+      if (e.key !== "Tab") return;
+      // Tab · Shift+Tab은 시트 안에서만 돌아요.
+      const dialog = box.current?.querySelector<HTMLElement>('[role="dialog"]');
+      if (!dialog) return;
+      const items = [
+        ...dialog.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), input, a[href], [tabindex]:not([tabindex='-1'])",
+        ),
+      ].filter((el) => el.getClientRects().length > 0);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const now = document.activeElement;
+      if (!dialog.contains(now)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && (now === first || now === dialog)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && now === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, onClose]);
+  }, [page, direct, onClose]);
 
   return (
     <div className="fixed inset-0 z-40 flex justify-center">
+      {/* 어두운 바탕을 누르면 닫혀요(손가락용). 화면 읽기 · 키보드는 시트의 닫기 버튼과 Esc를 써요. */}
       <button
         type="button"
-        aria-label="조회 닫기"
+        aria-hidden
+        tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 bg-black/40"
       />
-      <div className="pointer-events-none relative flex w-full max-w-[440px] flex-col justify-end">
+      <div
+        ref={box}
+        className="pointer-events-none relative flex w-full max-w-[440px] flex-col justify-end"
+      >
         {page === "main" && (
           <MainSheet
             draft={draft}
@@ -71,10 +139,11 @@ export function BoardFilterSheet({
             all={sectors}
             initial={draft.sectors}
             onApply={(s) => {
+              if (direct) return onApply({ ...draft, sectors: s });
               setDraft({ ...draft, sectors: s });
               setPage("main");
             }}
-            onClose={() => setPage("main")}
+            onClose={back}
           />
         )}
         {page === "date" && (
@@ -83,10 +152,11 @@ export function BoardFilterSheet({
             nestDays={nestDays}
             today={today}
             onApply={(d) => {
+              if (direct) return onApply({ ...draft, day: d });
               setDraft({ ...draft, day: d });
               setPage("main");
             }}
-            onClose={() => setPage("main")}
+            onClose={back}
           />
         )}
       </div>
@@ -121,7 +191,8 @@ function Sheet({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="pointer-events-auto flex max-h-[92dvh] w-full flex-col overflow-clip rounded-t-[28px] bg-white pb-[max(env(safe-area-inset-bottom),12px)] tracking-[-0.02em]"
+      tabIndex={-1}
+      className="pointer-events-auto flex max-h-[92dvh] w-full flex-col overflow-clip rounded-t-[28px] bg-white pb-[max(env(safe-area-inset-bottom),12px)] tracking-[-0.02em] outline-none"
     >
       <div className="flex h-[16px] shrink-0 items-center justify-center">
         <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
@@ -207,7 +278,7 @@ function MainSheet({
       />
       <ToggleRow
         title="참여한 둥지만"
-        sub="채팅을 쓰거나 투표한 둥지"
+        sub="투표 · 채팅 · 모이 주기를 한 둥지"
         on={draft.joinedOnly}
         onChange={(v) => setDraft({ ...draft, joinedOnly: v })}
       />
@@ -323,7 +394,7 @@ function SectorSheet({
   const [picked, setPicked] = useState<string[]>(initial);
   const [query, setQuery] = useState("");
   const q = query.trim();
-  const shown = q ? all.filter((s) => s.includes(q)) : all;
+  const shown = searchSectors(all, q);
   const toggle = (s: string) =>
     setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
 
@@ -482,6 +553,8 @@ function DateSheet({
               const sel = d.day === picked;
               const isToday = d.day === today;
               const has = nestDays.has(d.day);
+              // 이번 달이 아닌 날은 흐리게(12/6 석이. 피그마 11은 같은 색)
+              const dayColor = d.inMonth ? "text-[#222]" : "text-[#bbb]";
               return (
                 <button
                   key={d.day}
@@ -493,7 +566,7 @@ function DateSheet({
                   className="flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px]"
                 >
                   <span
-                    className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${sel ? `${GRADIENT} font-bold text-white` : isToday ? "border-[1.5px] border-[#6a42de] text-[#222]" : "text-[#222]"}`}
+                    className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${sel ? `${GRADIENT} font-bold text-white` : isToday ? `border-[1.5px] border-[#6a42de] ${dayColor}` : dayColor}`}
                   >
                     {d.date}
                   </span>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
-import { serviceNow } from "@/lib/clock";
+import { StoryRingSvg } from "@/components/MarkSeen";
+import { remainingText, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
 import {
@@ -10,8 +11,6 @@ import {
   bubbleBoxWidth,
   bubbleLines,
   remainingRatio,
-  RING_R,
-  ringArc,
   splitStories,
   storyRing,
   thumbnailSrc,
@@ -26,11 +25,14 @@ import {
 // 그대로 쓰면 줄마다 2~3px씩 커져서, 04 화면은 normal 대신 1.2를 적어요.
 const LABEL_TEXT = "whitespace-nowrap text-[12px] font-bold leading-[1.2]";
 
+// 스토리 줄: 피그마는 카드(402) 안 388px(오른쪽 2px 남김). 좁은 폰에서는 카드 폭을 따라 줄어요.
 const ROW =
-  "relative flex w-[388px] shrink-0 items-end gap-[4px] overflow-x-auto overflow-y-clip pt-[8px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  "relative flex w-[calc(100%-2px)] shrink-0 items-end gap-[4px] overflow-x-auto overflow-y-clip pt-[8px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 // 카드 머리는 피그마 04 '폴더 탭'(12/6): 앞쪽 흰 탭 '키웃키웃'(지금 카드) | 뒤쪽 보라 탭 '키움증권 알리미'
 // (영웅문S#에 원래 있던 카드). 알리미 탭은 앱의 화면이라 우리는 모양만 두고 누를 곳은 없어요.
+// 폭 406px(카드 368px) 이상은 피그마 그대로예요. 더 좁은 폰에서는 목록 아이콘을 오른쪽 끝에 붙이고
+// 알리미 탭의 여백을 줄여요. 388px보다 좁으면 알리미 그림을 빼서 글자가 잘리지 않게 해요.
 function CardShell({ children }: { children: React.ReactNode }) {
   return (
     <section
@@ -38,14 +40,14 @@ function CardShell({ children }: { children: React.ReactNode }) {
       className="flex w-full shrink-0 flex-col items-start"
     >
       <div className="relative h-[50px] w-full shrink-0">
-        <div className="absolute left-[124px] top-[8px] flex h-[42px] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[20px]">
+        <div className="absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-176px)] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[20px] max-[405px]:max-w-[calc(100%-166px)] max-[405px]:pr-[10px]">
           <Img
             src="/figma/04/icon-alrimi.svg"
             width={22}
             height={22}
-            className="block size-[22px] shrink-0"
+            className="block size-[22px] shrink-0 max-[387px]:hidden"
           />
-          <span className="shrink-0 whitespace-nowrap text-[15px] font-medium leading-[1.2] text-[#8a86a3]">
+          <span className="min-w-0 truncate text-[15px] font-medium leading-[1.2] text-[#8a86a3]">
             키움증권 알리미
           </span>
         </div>
@@ -65,11 +67,12 @@ function CardShell({ children }: { children: React.ReactNode }) {
             className="block h-[18.398px] w-[73.541px]"
           />
         </h2>
-        {/* 목록 아이콘: 08 둥지 목록으로 가요 */}
+        {/* 목록 아이콘(24px): 08 둥지 목록으로 가요. 누르는 곳은 아이콘 둘레 44px이에요.
+            피그마 자리(오른쪽에서 20px, 위에서 17px)를 오른쪽 기준으로 잡아 좁은 폰에서도 보여요. */}
         <Link
           href="/nests"
           aria-label="둥지 목록"
-          className="absolute left-[358px] top-[17px] flex items-center overflow-clip"
+          className="absolute right-[10px] top-[7px] flex size-[44px] items-center justify-center rounded-[12px] max-[405px]:right-[2px]"
         >
           <Img
             src="/figma/04/icon-list.svg"
@@ -83,6 +86,15 @@ function CardShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </section>
+  );
+}
+
+// 스토리 줄 자리의 글(불러오지 못했을 때 · 둥지가 없을 때). 스토리 줄과 같은 높이예요.
+function RowMessage({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-[145px] w-full flex-col items-center justify-center gap-[6px] pr-[12px] text-center">
+      {children}
+    </div>
   );
 }
 
@@ -100,11 +112,13 @@ export async function KiwootCard() {
   if (!res.ok) {
     return (
       <CardShell>
-        <p className="flex h-[145px] items-center px-[12px] text-[13px] text-[#8a8a8e]">
-          {res.reason === "no-config"
-            ? "DB 연결 설정 전이에요."
-            : "둥지를 불러오지 못했어요."}
-        </p>
+        <RowMessage>
+          <p className="text-[13px] leading-[1.4] text-[#8a8a8e]">
+            {res.reason === "no-config"
+              ? "DB 연결 설정 전이에요."
+              : "둥지를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."}
+          </p>
+        </RowMessage>
       </CardShell>
     );
   }
@@ -126,12 +140,24 @@ export function KiwootCardView({
 }) {
   const { open, closed } = splitStories(nests, now);
 
+  // 열린 둥지도, 5일 안에 닫힌 둥지도 없을 때
   if (open.length + closed.length === 0) {
     return (
       <CardShell>
-        <p className="flex h-[145px] items-center px-[12px] text-[13px] text-[#8a8a8e]">
-          아직 열린 둥지가 없어요.
-        </p>
+        <RowMessage>
+          <p className="text-[15px] font-bold leading-[1.2] tracking-[-0.3px] text-[#222]">
+            지금 열린 둥지가 없어요
+          </p>
+          <p className="text-[13px] leading-[1.4] tracking-[-0.26px] text-[#8a8a8e]">
+            정부 발언이 나오면 여기에 둥지가 열려요
+          </p>
+          <Link
+            href="/nests"
+            className="mt-[4px] text-[13px] font-medium leading-[1.4] tracking-[-0.26px] text-[#6e5cff]"
+          >
+            지난 둥지 보기
+          </Link>
+        </RowMessage>
       </CardShell>
     );
   }
@@ -168,6 +194,25 @@ function Divider() {
   );
 }
 
+// 화면 읽기 프로그램이 읽는 글: 섹터 전부(말풍선은 줄여 보여요) · 열림과 남은 시간(테두리로만
+// 보여요) · 나라 · 열린 때. 들어가 봤는지는 브라우저에서 바뀔 수 있어 넣지 않아요.
+function storyLabel(nest: NestCard, open: boolean, now: Date): string {
+  const name =
+    nest.sectorNames.length > 0 ? `${nest.sectorNames.join(", ")} 둥지` : "둥지";
+  const left = open ? remainingText(nest.closesAt, now) : null;
+  const state = open ? (left ? `열림, ${left} 남음` : "열림") : "닫힘";
+  const place = nest.isDemo
+    ? "시연용"
+    : nest.country === "KR"
+      ? "한국"
+      : nest.country === "US"
+        ? "미국"
+        : null;
+  return [name, state, place, `${agoLabel(nest.openedAt, now)} 열림`]
+    .filter(Boolean)
+    .join(", ");
+}
+
 function Story({
   nest,
   open,
@@ -183,7 +228,7 @@ function Story({
   return (
     <Link
       href={`/nest/${nest.id}`}
-      aria-label={`${nest.sectorNames.join(", ")} 둥지${open ? ", 열림" : ", 닫힘"}`}
+      aria-label={storyLabel(nest, open, now)}
       className="relative isolate flex w-[86px] shrink-0 flex-col items-center"
     >
       {/* 말풍선: 섹터 이름. 폭은 피그마와 같은 계산(bubbleBoxWidth)으로 정하고, 띄어쓰기·가운뎃점은
@@ -220,6 +265,7 @@ function Story({
       <div className="relative z-[1] flex shrink-0 flex-col items-center gap-[7px]">
         <StoryIcon
           id={nest.id}
+          nestId={nest.id}
           thumbnailSvg={nest.thumbnailSvg}
           ring={storyRing(open, seen)}
           ratio={open ? remainingRatio(nest, now) : 0}
@@ -233,7 +279,7 @@ function Story({
               <CountryLabel country={nest.country} />
             ) : (
               <span className={LABEL_TEXT} aria-hidden>
-                {"\u00a0"}
+                {" "}
               </span>
             )}
           </div>
@@ -254,79 +300,31 @@ function Story({
   );
 }
 
-// 원 68px: 테두리(굵기 3) · 흰 여백 3 · 그림 56
+// 원 68px: 테두리(굵기 3) · 흰 여백 3 · 그림 56.
+// id는 테두리 색 그라데이션의 이름이라 한 화면 안에서 겹치지 않게 줘요. nestId(둥지 번호)를 주면
+// 브라우저가 '들어가 봄' 쿠키를 다시 읽어 테두리를 바꿔요(시스템 뒤로로 돌아왔을 때, MarkSeen.tsx).
 export function StoryIcon({
   id,
   thumbnailSvg,
   ring,
   ratio,
+  nestId,
 }: {
   id: number;
   thumbnailSvg: string | null;
   ring: StoryRing;
   ratio: number;
+  nestId?: number;
 }) {
   const thumb = thumbnailSrc(thumbnailSvg);
-  const grad = `kw-ring-${id}`;
-  const arc = ringArc(ratio);
-  const stroke = { fill: "none", strokeWidth: 3 } as const;
   return (
     <div className="relative size-[68px] shrink-0">
-      <svg
-        width={68}
-        height={68}
-        viewBox="0 0 68 68"
-        className="absolute inset-0 block"
-        aria-hidden
-      >
-        <defs>
-          <linearGradient
-            id={grad}
-            x1="0"
-            y1="34"
-            x2="68"
-            y2="34"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#6E5CFF" />
-            <stop offset="1" stopColor="#C643FE" />
-          </linearGradient>
-        </defs>
-        {ring === "read" && (
-          <circle cx={34} cy={34} r={RING_R} stroke="#E0E0E8" {...stroke} />
-        )}
-        {ring === "closed-unread" && (
-          <circle
-            cx={34}
-            cy={34}
-            r={RING_R}
-            stroke={`url(#${grad})`}
-            {...stroke}
-          />
-        )}
-        {ring === "open-unread" && (
-          <>
-            <circle cx={34} cy={34} r={RING_R} stroke="#E2E2E2" {...stroke} />
-            {arc.kind === "full" && (
-              <circle
-                cx={34}
-                cy={34}
-                r={RING_R}
-                stroke={`url(#${grad})`}
-                {...stroke}
-              />
-            )}
-            {arc.kind === "arc" && (
-              <path
-                d={arc.d}
-                stroke={`url(#${grad})`}
-                strokeLinecap="butt"
-                {...stroke}
-              />
-            )}
-          </>
-        )}
-      </svg>
+      <StoryRingSvg
+        gradId={`kw-ring-${id}`}
+        ring={ring}
+        ratio={ratio}
+        nestId={nestId}
+      />
       {/* 피그마 '썸네일': 56px 원. 그림이 없으면 회색 원이에요. */}
       <div className="absolute left-[6px] top-[6px] size-[56px] overflow-clip rounded-[28px] bg-[#ebedf4]">
         {thumb && (

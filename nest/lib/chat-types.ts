@@ -25,6 +25,7 @@ export type SendResult =
       line: ChatLine;
       notice: string | null;
       sanction: Sanction | null;
+      nickname: string | null; // DB 프로필 이름(가린 채팅이어도 와요). 화면은 이 이름으로 잠가요.
     }
   | {
       ok: false;
@@ -40,8 +41,14 @@ export type SendResult =
         | "frozen"
         | "too_fast"
         | "blocked"
+        | "nickname_empty"
+        | "nickname_too_long"
+        | "nickname_chars"
+        | "nickname_not_allowed"
         | "error";
       endsAt?: string;
+      nickname?: string; // 프로필을 정한 뒤에 막혔으면 그 이름
+      messageId?: number; // 전송 차단 글 번호(보낸 본인 화면의 조치 카드가 써요)
     };
 
 // 채널 'nest:<id>'로 오가는 알림
@@ -50,6 +57,20 @@ export const CHANNEL_EVENTS = {
   hide: "hide",
   freeze: "freeze",
   restore: "restore", // 운영자가 되돌린 글
+  feed: "feed", // 모이 수(give_feed가 DB에서 보내요)
+  sanction: "sanction", // 누군가 채팅 금지·정지를 받음(누구인지는 보내지 않아요)
+  closed: "closed", // 운영자가 둥지를 닫음
 } as const;
+
+// 알림마다 오가는 값
+export type FreezeEvent = {
+  endsAt: string;
+  minutes?: number; // 1·2·3분
+  reasons?: string[]; // 자동: speed_3x · hidden_15pct · same_text_20pct · reports_5, 운영자: '운영자'
+  auto?: boolean;
+};
+export type FeedEvent = { id: number; feeds: number };
+export type SanctionEvent = { kind: "mute" | "stop"; minutes: number | null };
+export type ClosedEvent = { closedAt: string };
 
 export const CHAT_MAX_CHARS = 500;

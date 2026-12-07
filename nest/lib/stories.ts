@@ -10,8 +10,14 @@ export type StoryTimes = {
   closedAt: string | null;
 };
 
-function openAt(n: StoryTimes, now: Date): boolean {
-  return !n.closedAt && new Date(n.closesAt).getTime() > now.getTime();
+// 둥지가 열려 있는지: 운영자가 닫지 않았고, 닫히는 시각 전이에요. 이 규칙은 여기 하나뿐이에요.
+// 서버 코드는 lib/clock.ts의 isOpen으로 불러요(now를 빼면 서비스 시계의 '지금'을 넣어 줘요).
+export function isOpenAt(
+  closesAt: string,
+  closedAt: string | null,
+  now: Date,
+): boolean {
+  return !closedAt && new Date(closesAt).getTime() > now.getTime();
 }
 
 // 열린 둥지 전부(새것부터) | 최근 5일 안에 닫힌 둥지(새것부터)
@@ -22,9 +28,10 @@ export function splitStories<T extends StoryTimes>(
   const newest = (a: T, b: T) =>
     new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime();
   const since = now.getTime() - CLOSED_DAYS * 24 * 60 * 60 * 1000;
-  const open = nests.filter((n) => openAt(n, now)).sort(newest);
+  const isOpen = (n: T) => isOpenAt(n.closesAt, n.closedAt, now);
+  const open = nests.filter(isOpen).sort(newest);
   const closed = nests
-    .filter((n) => !openAt(n, now))
+    .filter((n) => !isOpen(n))
     .filter((n) => new Date(n.closedAt ?? n.closesAt).getTime() >= since)
     .sort(newest);
   return { open, closed };

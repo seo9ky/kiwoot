@@ -1,7 +1,12 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { CHANNEL_EVENTS, type ChatLine } from "@/lib/chat-types";
+import {
+  CHANNEL_EVENTS,
+  type ChatLine,
+  type ClosedEvent,
+  type FreezeEvent,
+} from "@/lib/chat-types";
 import {
   isOperator,
   OPERATOR_COOKIE,
@@ -14,28 +19,41 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 // 운영자 서버 함수. 모두 운영자 쿠키를 먼저 확인해요. DB는 비밀 키 연결로만 바꿔요.
 
 export type OperatorResult =
-  { ok: true; message?: string } | { ok: false; message: string };
+  | { ok: true; message?: string }
+  | { ok: false; message: string };
 
-const NOT_OPERATOR: OperatorResult = {
+type Failure = { ok: false; message: string };
+
+const NOT_OPERATOR: Failure = {
   ok: false,
-  message: "운영자로 들어와 있지 않아요.",
+  message: "운영자로 들어와 있지 않아요. 화면을 새로고침해 다시 들어와 주세요.",
 };
-const NO_CONFIG: OperatorResult = {
+const NO_CONFIG: Failure = {
   ok: false,
   message: "서버 설정 전이에요(SUPABASE_SECRET_KEY).",
 };
+const FAILED: Failure = {
+  ok: false,
+  message: "처리하지 못했어요. 잠시 뒤 다시 해 주세요.",
+};
+// 알림이 안 가도 DB는 바뀌었어요. 이용자 화면은 새로고침하거나 다시 읽을 때 맞춰요.
+const NOT_SENT = " 다만 이용자 화면에 바로 알리지 못했어요(새로고침하면 보여요).";
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function operatorLogin(input: string): Promise<OperatorResult> {
-  // 암호 맞히기를 느리게 해요.
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  // 암호 맞히기를 느리게 해요. 틀리면 더 기다려요.
+  await wait(400);
   const token = operatorToken();
   if (!token)
     return {
       ok: false,
       message: "운영자 암호가 설정되지 않았어요(OPERATOR_PASSCODE).",
     };
-  if (!passcodeMatches(input))
+  if (!passcodeMatches(String(input ?? ""))) {
+    await wait(600);
     return { ok: false, message: "암호가 맞지 않아요." };
+  }
   (await cookies()).set(OPERATOR_COOKIE, token, {
     httpOnly: true,
     secure: true,
@@ -59,31 +77,71 @@ const CODE_TEXT: Record<string, string> = {
   bad_decision: "고를 수 없는 처리예요.",
   no_statement: "발언을 찾지 못했어요.",
   already_open: "이미 둥지가 있어요.",
+  not_classified:
+    "섹터 분류 전 발언이라 열 수 없어요. 분류(report.classify)를 마친 뒤 열어 주세요.",
   not_open: "이미 닫힌 둥지예요.",
   no_nest: "둥지를 찾지 못했어요.",
   no_message: "글을 찾지 못했어요.",
 };
 
+type AdminResult = { ok: true; data: unknown } | (Failure & { missing?: boolean });
+
+// DB 함수가 없을 때(DB 변경 적용 전) PostgREST가 돌려주는 코드
+function missingFunction(code: string | undefined): boolean {
+  return code === "PGRST202" || code === "42883";
+}
+
 async function callAdmin(
   fn: string,
   args: Record<string, unknown>,
-): Promise<OperatorResult & { data?: unknown }> {
-  if (!(await isOperator())) return NOT_OPERATOR;
-  const admin = getSupabaseAdmin();
-  if (!admin) return NO_CONFIG;
-  const { data, error } = await admin.rpc(fn, args);
-  if (error) {
-    console.error("[operator]", fn, error.code, error.message.slice(0, 200));
-    return { ok: false, message: "처리하지 못했어요. 잠시 뒤 다시 해 주세요." };
+): Promise<AdminResult> {
+  try {
+    if (!(await isOperator())) return NOT_OPERATOR;
+    const admin = getSupabaseAdmin();
+    if (!admin) return NO_CONFIG;
+    const { data, error } = await admin.rpc(fn, args);
+    if (error) {
+      console.error("[operator]", fn, error.code, error.message.slice(0, 200));
+      return {
+        ok: false,
+        message: FAILED.message,
+        missing: missingFunction(error.code),
+      };
+    }
+    const answer = data as RpcAnswer | null;
+    if (answer && answer.ok === false) {
+      return {
+        ok: false,
+        message: CODE_TEXT[answer.code ?? ""] ?? "처리하지 못했어요.",
+      };
+    }
+    return { ok: true, data };
+  } catch (e) {
+    console.error("[operator]", fn, e instanceof Error ? e.name : "error");
+    return FAILED;
   }
-  const answer = data as RpcAnswer | null;
-  if (answer && answer.ok === false) {
-    return {
-      ok: false,
-      message: CODE_TEXT[answer.code ?? ""] ?? "처리하지 못했어요.",
-    };
+}
+
+// 채널 'nest:<id>'로 알려요. 보냈으면 true.
+async function broadcast(
+  nestId: number,
+  event: string,
+  payload: object,
+): Promise<boolean> {
+  try {
+    const admin = getSupabaseAdmin();
+    if (!admin) return false;
+    const res = await admin
+      .channel(`nest:${nestId}`, { config: { private: true } })
+      .httpSend(event, payload);
+    return res.success;
+  } catch {
+    return false;
   }
-  return { ok: true, data };
+}
+
+function done(message: string, sent = true): OperatorResult {
+  return { ok: true, message: sent ? message : message + NOT_SENT };
 }
 
 export async function openNest(statementId: number): Promise<OperatorResult> {
@@ -92,15 +150,18 @@ export async function openNest(statementId: number): Promise<OperatorResult> {
     p_hours: 24,
   });
   if (!res.ok) return res;
-  return {
-    ok: true,
-    message: `둥지 ${(res.data as RpcAnswer).nest_id}번을 열었어요.`,
-  };
+  return done(
+    `둥지 ${(res.data as RpcAnswer).nest_id}번을 열었어요. 섹터·종목은 둥지 리포트(report.build --nest)가 채워요.`,
+  );
 }
 
+// 닫으면 채팅 시트가 바로 '닫힌 둥지'로 바뀌게 알려요. 그 둥지의 얼림·채팅 정지는 DB가 끝내요.
 export async function closeNest(nestId: number): Promise<OperatorResult> {
   const res = await callAdmin("close_nest", { p_nest_id: nestId });
-  return res.ok ? { ok: true, message: `둥지 ${nestId}번을 닫았어요.` } : res;
+  if (!res.ok) return res;
+  const event: ClosedEvent = { closedAt: new Date().toISOString() };
+  const sent = await broadcast(nestId, CHANNEL_EVENTS.closed, event);
+  return done(`둥지 ${nestId}번을 닫았어요.`, sent);
 }
 
 export async function reopenNest(nestId: number): Promise<OperatorResult> {
@@ -109,7 +170,7 @@ export async function reopenNest(nestId: number): Promise<OperatorResult> {
     p_hours: 24,
   });
   return res.ok
-    ? { ok: true, message: `둥지 ${nestId}번을 지금부터 24시간 다시 열었어요.` }
+    ? done(`둥지 ${nestId}번을 지금부터 24시간 다시 열었어요.`)
     : res;
 }
 
@@ -121,15 +182,14 @@ export async function freezeNest(nestId: number): Promise<OperatorResult> {
   });
   if (!res.ok) return res;
   const answer = res.data as { minutes: number; ends_at: string };
-  const admin = getSupabaseAdmin();
-  await admin
-    ?.channel(`nest:${nestId}`, { config: { private: true } })
-    .httpSend(CHANNEL_EVENTS.freeze, { endsAt: answer.ends_at })
-    .catch(() => undefined);
-  return {
-    ok: true,
-    message: `둥지 ${nestId}번 채팅창을 ${answer.minutes}분 얼렸어요.`,
+  const event: FreezeEvent = {
+    endsAt: answer.ends_at,
+    minutes: answer.minutes,
+    reasons: ["운영자"],
+    auto: false,
   };
+  const sent = await broadcast(nestId, CHANNEL_EVENTS.freeze, event);
+  return done(`둥지 ${nestId}번 채팅창을 ${answer.minutes}분 얼렸어요.`, sent);
 }
 
 // 검토: 판정이 맞으면 confirmed, 되돌리면 글을 다시 보이게 하고 그 글의 벌점을 지워요.
@@ -161,16 +221,10 @@ export async function reviewChat(
       state: answer.message.state,
       createdAt: answer.message.created_at,
     };
-    await getSupabaseAdmin()
-      ?.channel(`nest:${answer.nest_id}`, { config: { private: true } })
-      .httpSend(CHANNEL_EVENTS.restore, line)
-      .catch(() => undefined);
-    return {
-      ok: true,
-      message: "되돌렸어요. 글이 다시 보이고 그 글의 벌점은 지웠어요.",
-    };
+    const sent = await broadcast(answer.nest_id, CHANNEL_EVENTS.restore, line);
+    return done("되돌렸어요. 글이 다시 보이고 그 글의 벌점은 지웠어요.", sent);
   }
-  return { ok: true, message: "판정이 맞다고 표시했어요." };
+  return done("판정이 맞다고 표시했어요.");
 }
 
 // 이상 투표: 둥지·종목·방향 묶음마다 정상으로 넣기(cleared) 또는 빼기(excluded)
@@ -188,13 +242,35 @@ export async function reviewHeldVotes(
   });
   if (!res.ok) return res;
   const n = (res.data as { count?: number }).count ?? 0;
-  return {
-    ok: true,
-    message:
-      decision === "cleared"
-        ? `${n}표를 정상으로 넣었어요.`
-        : `${n}표를 뺐어요.`,
-  };
+  return done(
+    decision === "cleared" ? `${n}표를 정상으로 넣었어요.` : `${n}표를 뺐어요.`,
+  );
+}
+
+// 이상 투표: 한 둥지의 확인 중 표를 한 번에(시연에서 관객 표가 한꺼번에 묶일 때)
+export async function reviewHeldVotesNest(
+  nestId: number,
+  decision: "cleared" | "excluded",
+): Promise<OperatorResult> {
+  const res = await callAdmin("review_held_votes_nest", {
+    p_nest_id: nestId,
+    p_decision: decision,
+  });
+  if (!res.ok) {
+    return res.missing
+      ? {
+          ok: false,
+          message:
+            "DB 변경 20번을 적용한 뒤에 쓸 수 있어요. 지금은 종목별로 정해 주세요.",
+        }
+      : res;
+  }
+  const n = (res.data as { count?: number }).count ?? 0;
+  return done(
+    decision === "cleared"
+      ? `둥지 ${nestId}번의 ${n}표를 모두 정상으로 넣었어요.`
+      : `둥지 ${nestId}번의 ${n}표를 모두 뺐어요.`,
+  );
 }
 
 // 신고된 채팅: 가리기(hidden: 가린 채팅으로 바꾸고 모두에게 알림) 또는 문제없음(kept)
@@ -209,13 +285,12 @@ export async function reviewReportedChat(
   if (!res.ok) return res;
   const answer = res.data as { hidden: boolean; nest_id: number };
   if (answer.hidden) {
-    await getSupabaseAdmin()
-      ?.channel(`nest:${answer.nest_id}`, { config: { private: true } })
-      .httpSend(CHANNEL_EVENTS.hide, { id: messageId })
-      .catch(() => undefined);
-    return { ok: true, message: "가린 채팅으로 바꿨어요." };
+    const sent = await broadcast(answer.nest_id, CHANNEL_EVENTS.hide, {
+      id: messageId,
+    });
+    return done("가린 채팅으로 바꿨어요.", sent);
   }
-  return { ok: true, message: "문제없음으로 표시했어요." };
+  return done("문제없음으로 표시했어요.");
 }
 
 // 이의제기: 조치 풀기(accepted: 지금 끝내고 그 둥지의 벌점을 지움) 또는 그대로 두기(rejected)
@@ -228,11 +303,9 @@ export async function reviewAppeal(
     p_decision: decision,
   });
   if (!res.ok) return res;
-  return {
-    ok: true,
-    message:
-      decision === "accepted"
-        ? "조치를 풀고 그 둥지의 벌점을 지웠어요."
-        : "조치를 그대로 두었어요.",
-  };
+  return done(
+    decision === "accepted"
+      ? "조치를 풀고 그 둥지의 벌점을 지웠어요."
+      : "조치를 그대로 두었어요.",
+  );
 }

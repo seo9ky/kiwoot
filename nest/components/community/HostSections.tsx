@@ -10,6 +10,7 @@ import { Img } from "./Img";
 
 // 영웅문S# 커뮤니티 탭의 기존 영역(피그마 04의 키웃키웃 카드 아래). 바꾸지 않고 피그마 그대로 옮겼어요.
 // 값은 모두 시연용(lib/demo-community.ts)이고, 누르는 기능은 연결하지 않아요.
+// 피그마에서 바꾼 것: 영역 제목 옆 '시연용' 표시, 좁은 폰(440px보다 좁음)에서 넘치지 않게 줄어드는 칸.
 
 const TITLE = "whitespace-nowrap text-[22px] font-bold leading-[1.2] tracking-[-0.44px] text-[#222]";
 const CARD = "flex w-full shrink-0 flex-col items-start rounded-[26px] bg-white px-[25px] pb-[22px] pt-[28px]";
@@ -34,10 +35,28 @@ function FollowButton() {
   );
 }
 
+// 시연용 값이라는 표시. 다른 화면의 '시연용' 태그(회색 바탕)와 같은 모양을 제목 옆에 맞게 줄였어요.
+function DemoTag() {
+  return (
+    <span className="shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]">
+      시연용
+    </span>
+  );
+}
+
+function Title({ children }: { children: string }) {
+  return (
+    <div className="flex shrink-0 items-center gap-[6px]">
+      <h2 className={TITLE}>{children}</h2>
+      <DemoTag />
+    </div>
+  );
+}
+
 function SectionHead({ title, icon }: { title: string; icon: "refresh" | "chevron" }) {
   return (
     <div className="flex w-full shrink-0 items-center justify-between">
-      <h2 className={TITLE}>{title}</h2>
+      <Title>{title}</Title>
       {icon === "refresh" ? (
         <Img src="/figma/04/icon-refresh.svg" width={24} height={24} className="block size-[24px] shrink-0" />
       ) : (
@@ -86,14 +105,16 @@ function ChatRooms() {
               )}
               <KrBadge className="absolute left-[29px] top-[33px]" />
             </div>
-            <div className="flex shrink-0 flex-col items-start gap-[2px] whitespace-nowrap leading-[1.2]">
-              <span className="w-[186px] overflow-hidden text-ellipsis text-[17.5px] font-medium tracking-[-0.35px] text-[#222]">
+            {/* 이름 칸(피그마 186px)은 좁은 폰에서 줄어들어요 */}
+            <div className="flex min-w-0 flex-col items-start gap-[2px] whitespace-nowrap leading-[1.2]">
+              <span className="w-[186px] max-w-full overflow-hidden text-ellipsis text-[17.5px] font-medium tracking-[-0.35px] text-[#222]">
                 {r.name}
               </span>
               <span className="text-[14px] font-normal tracking-[-0.28px] text-[#b6b6b6]">{r.people}</span>
             </div>
             <div className="h-px min-w-px flex-[1_0_0]" />
-            <div className="flex shrink-0 flex-col items-end gap-[4px]">
+            {/* 피그마에서 오른쪽 칸(100px)은 카드 안쪽 여백으로 11px 나가 있어요 */}
+            <div className="mr-[-11px] flex shrink-0 flex-col items-end gap-[4px]">
               <span className="flex h-[29px] w-[100px] shrink-0 items-center justify-end rounded-[6px] bg-[#fee] px-[8px]">
                 <span className="whitespace-nowrap text-[16px] font-medium leading-[1.2] tracking-[-0.32px] text-[#e22d72]">
                   {r.rate}
@@ -106,7 +127,7 @@ function ChatRooms() {
           </div>
           <div className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] font-normal leading-[1.2] tracking-[-0.3px]">
             <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{r.nick}</span>
-            <span className="shrink-0 text-[#3e3e3f]">{r.message}</span>
+            <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{r.message}</span>
           </div>
         </div>
       ))}
@@ -123,8 +144,9 @@ function ChatRooms() {
 function Discussions() {
   return (
     <>
-      <h2 className={`shrink-0 ${TITLE}`}>지금 주목받고 있는 토론</h2>
-      <div className="flex h-[360px] w-[421px] shrink-0 items-start gap-[14px] overflow-x-auto overflow-y-clip [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <Title>지금 주목받고 있는 토론</Title>
+      {/* 좌우로 미는 줄은 화면 오른쪽 끝까지(피그마 421px = 본문 402 + 오른쪽 여백 19) */}
+      <div className="flex h-[360px] w-[calc(100%+19px)] shrink-0 items-start gap-[14px] overflow-x-auto overflow-y-clip [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {DEMO_DISCUSSIONS.map((d) => (
           <article
             key={d.title}
