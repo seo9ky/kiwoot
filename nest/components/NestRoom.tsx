@@ -36,7 +36,8 @@ export function NestRoom({
   isDemo: boolean;
   post: ReactNode;
 }) {
-  const [mode, setMode] = useState<SheetMode>("half");
+  // 닫힌 둥지는 채팅 기록을 바로 읽게 시트를 펼친 채로 시작해요(12/7 석이 요청).
+  const [mode, setMode] = useState<SheetMode>(open ? "half" : "full");
   const bottom = mode === "mini" ? SHEET_HEIGHT.mini : SHEET_HEIGHT.half;
 
   return (
