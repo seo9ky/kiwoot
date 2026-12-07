@@ -148,6 +148,17 @@ const FEED_TEXT: Record<string, string> = {
 };
 const FEED_FAIL = "모이를 주지 못했어요. 잠시 뒤 다시 해 주세요.";
 
+// 모이 취소 결과(take_back_feed의 code, DB 변경 25번). 가안이에요.
+const UNFEED_TEXT: Record<string, string> = {
+  done: "모이를 취소했어요.",
+  already: "이미 취소한 모이예요.",
+  too_many: "모이를 너무 자주 취소하고 있어요. 1분 뒤에 다시 해 주세요.",
+  closed: "닫힌 둥지에서는 모이를 취소할 수 없어요.",
+  no_message: "채팅을 찾지 못했어요.",
+  not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
+};
+const UNFEED_FAIL = "모이를 취소하지 못했어요. 잠시 뒤 다시 해 주세요.";
+
 // 이의제기 결과(send_appeal · appeal_sanction의 code). 가안이에요.
 const APPEAL_TEXT: Record<string, string> = {
   ended: "이미 끝난 조치예요.",
@@ -343,7 +354,12 @@ export function ChatSheet({
     up: boolean;
     byKeyboard: boolean;
   } | null>(null);
-  const [busy, setBusy] = useState<"feed" | "report" | "delete" | null>(null);
+  const [busy, setBusy] = useState<
+    "feed" | "unfeed" | "report" | "delete" | null
+  >(null);
+  // 내가 모이를 준 글(메뉴를 '모이 주기' · '모이 취소'로 가름, DB 변경 25번 chat_my_feeds()).
+  const [fed, setFed] = useState<Record<number, boolean>>({});
+  const fedOff = useRef(false);
   // 내 채팅 고치는 중(12/7 석이 요청): 입력창에 그 글을 넣고, 보내면 editChat()으로 가요.
   const [editing, setEditing] = useState<{ id: number } | null>(null);
   const [reasons, setReasons] = useState<Record<number, string | null>>({});
@@ -463,6 +479,30 @@ export function ChatSheet({
                 };
               return next;
             });
+            // 내가 모이를 준 글: 남의 글이고 모이가 있는 것만 물어요. 25번 전이면 그만 물어요.
+            const askFed = rows
+              .filter((r) => !r.mine && Number(r.feeds) > 0)
+              .map((r) => Number(r.message_id));
+            if (!fedOff.current && askFed.length > 0) {
+              const mf = await db.rpc("chat_my_feeds", {
+                p_nest_id: nestId,
+                p_message_ids: askFed,
+              });
+              if (mf.error) {
+                if (missingFunction(mf.error)) fedOff.current = true;
+              } else {
+                const got = new Set(
+                  ((mf.data ?? []) as { message_id: number }[]).map((r) =>
+                    Number(r.message_id),
+                  ),
+                );
+                setFed((prev) => {
+                  const next = { ...prev };
+                  for (const id of askFed) next[id] = got.has(id);
+                  return next;
+                });
+              }
+            }
           } catch {
             // 못 읽으면 줄 정보 없이 보여요.
           }
@@ -1027,6 +1067,7 @@ export function ChatSheet({
       else if (answer.ok) {
         say(answer.already ? FEED_TEXT.already : FEED_TEXT.done);
         if (!answer.already) markJoined(nestId);
+        setFed((prev) => ({ ...prev, [target.id]: true }));
         if (typeof answer.feeds === "number") {
           const feeds = answer.feeds;
           setInfo((prev) => ({
@@ -1045,6 +1086,49 @@ export function ChatSheet({
       }
     } catch {
       say(FEED_FAIL);
+    } finally {
+      setBusy(null);
+      setMenu(null);
+    }
+  }
+
+  // 모이 취소(12/7 석이 요청, DB 변경 25번 take_back_feed()).
+  async function takeBackFeed() {
+    const target = menu;
+    const db = getSupabaseBrowser();
+    if (!db || !target || busy) return;
+    setBusy("unfeed");
+    try {
+      const { data, error } = await db.rpc("take_back_feed", {
+        p_message_id: target.id,
+      });
+      const answer = data as {
+        ok: boolean;
+        already?: boolean;
+        code?: string;
+        feeds?: number;
+      } | null;
+      if (error || !answer) say(UNFEED_FAIL);
+      else if (answer.ok) {
+        say(answer.already ? UNFEED_TEXT.already : UNFEED_TEXT.done);
+        setFed((prev) => ({ ...prev, [target.id]: false }));
+        if (typeof answer.feeds === "number") {
+          const feeds = answer.feeds;
+          setInfo((prev) => ({
+            ...prev,
+            [target.id]: {
+              badge: prev[target.id]?.badge ?? false,
+              mine: false,
+              feeds,
+            },
+          }));
+        }
+        requestCounts();
+      } else {
+        say(UNFEED_TEXT[answer.code ?? ""] ?? UNFEED_FAIL);
+      }
+    } catch {
+      say(UNFEED_FAIL);
     } finally {
       setBusy(null);
       setMenu(null);
@@ -1131,6 +1215,7 @@ export function ChatSheet({
       reason: (l) => void showReason(l),
       openMenu,
       feed: () => void giveFeed(),
+      unfeed: () => void takeBackFeed(),
       report: () => void sendReport(),
       edit: () => startEdit(),
       remove: () => void removeChat(),
@@ -1141,6 +1226,7 @@ export function ChatSheet({
       reason: (l) => handlers.current?.reason(l),
       openMenu: (l, el, k) => handlers.current?.openMenu(l, el, k),
       feed: () => handlers.current?.feed(),
+      unfeed: () => handlers.current?.unfeed(),
       report: () => handlers.current?.report(),
       edit: () => handlers.current?.edit(),
       remove: () => handlers.current?.remove(),
@@ -1593,6 +1679,7 @@ export function ChatSheet({
                         ? { up: menu.up, byKeyboard: menu.byKeyboard }
                         : null
                     }
+                    fed={Boolean(fed[item.line.id])}
                     busy={menu?.id === item.line.id ? busy : null}
                     reason={reasons[item.line.id]}
                     actions={rowActions}
