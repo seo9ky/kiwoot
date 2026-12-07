@@ -1,7 +1,7 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<!-- 둥지 전체(08 둥지 목록) 아이콘. 12/8 Claude가 그림(네모 네 칸, 선 2.2px). -->
-<rect x="4" y="4" width="6.6" height="6.6" rx="1.8" stroke="#666666" stroke-width="2.2"/>
-<rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8" stroke="#666666" stroke-width="2.2"/>
-<rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8" stroke="#666666" stroke-width="2.2"/>
-<rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8" stroke="#666666" stroke-width="2.2"/>
+<!-- 둥지 전체(08 둥지 목록) 아이콘. 12/8 Claude가 그림(네모 네 칸, 선 2.2px, 12/8 설문 시안 색 #8986A1). -->
+<rect x="4" y="4" width="6.6" height="6.6" rx="1.8" stroke="#8986A1" stroke-width="2.2"/>
+<rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8" stroke="#8986A1" stroke-width="2.2"/>
+<rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8" stroke="#8986A1" stroke-width="2.2"/>
+<rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8" stroke="#8986A1" stroke-width="2.2"/>
 </svg>
