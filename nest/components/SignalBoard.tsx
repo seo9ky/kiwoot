@@ -352,7 +352,8 @@ export function SignalBoard({
                     <span className="flex min-w-0 flex-1 items-center gap-[8px]">
                       <StockMark name={r.name} domestic={r.domestic} />
                       <span className="flex min-w-0 flex-col items-start gap-px">
-                        <span className="max-w-full truncate text-[18px] leading-[22px] font-medium text-[#222]">
+                        {/* 폭 420px 아래 폰에서는 이름 글씨를 16px로(12/7 석이 요청) */}
+                        <span className="max-w-full truncate text-[18px] leading-[22px] font-medium text-[#222] max-[420px]:text-[16px]">
                           {r.name}
                         </span>
                         {held && (
