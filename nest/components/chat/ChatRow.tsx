@@ -266,7 +266,7 @@ function RowView({
           aria-label="채팅 메뉴"
           data-chat-menu
           onPointerDown={(e) => e.stopPropagation()}
-          className={`absolute right-[10px] z-20 flex items-center gap-[10px] rounded-[18px] bg-[#222] py-[8px] pr-[14px] pl-[12px] text-[14px] leading-[18px] shadow-[0px_4px_10px_0px_rgba(0,0,0,0.2)] ${menu.up ? "bottom-full -mb-[8px]" : "top-full -mt-[8px]"}`}
+          className={`absolute right-[12px] z-20 flex items-center rounded-[14px] border border-[#e6e0fa] bg-white p-[4px] text-[14px] leading-[18px] tracking-[-0.02em] shadow-[0px_6px_18px_0px_rgba(106,66,222,0.18)] ${menu.up ? "bottom-full -mb-[6px]" : "top-full -mt-[6px]"}`}
         >
           <button
             ref={firstItem}
@@ -277,7 +277,7 @@ function RowView({
               actions.feed();
             }}
             disabled={busy !== null}
-            className="flex items-center gap-[10px] font-medium text-white disabled:text-[#777]"
+            className="flex h-[34px] items-center gap-[6px] rounded-[10px] px-[10px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
           >
             <img
               src="/figma/06/icon-moi.svg"
@@ -287,7 +287,7 @@ function RowView({
             />
             {busy === "feed" ? "주는 중…" : "모이 주기"}
           </button>
-          <i className="h-[12px] w-px bg-[#555]" aria-hidden />
+          <i className="mx-[2px] h-[14px] w-px bg-[#ececf2]" aria-hidden />
           <button
             type="button"
             role="menuitem"
@@ -296,7 +296,7 @@ function RowView({
               actions.report();
             }}
             disabled={busy !== null}
-            className="text-[#ddd] disabled:text-[#777]"
+            className="flex h-[34px] items-center rounded-[10px] px-[10px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"
           >
             {busy === "report" ? "신고 중…" : "신고"}
           </button>
