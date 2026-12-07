@@ -20,8 +20,8 @@ export function AppealSheet({
   onSubmit,
   onClose,
 }: {
-  summary: string; // '채팅 금지 5분 · 09:24에 보낸 채팅 1개'
-  reasonLine: string | null; // '이유: …'
+  summary: string; // '규칙을 어긴 1명의 채팅을 5분 동안 금지시켰어요'
+  reasonLine: string | null; // '09:24에 보낸 채팅 1개 · 이유: …'
   busy: boolean;
   error: string | null;
   onSubmit: (reason: AppealReason, note: string) => void;
@@ -95,7 +95,9 @@ export function AppealSheet({
             </p>
           </div>
           <div className="flex flex-col gap-[2px] rounded-[12px] bg-[#f3f4f8] px-[12px] py-[10px] text-[14px] leading-[18px]">
-            <p className="font-medium text-[#222]">{summary}</p>
+            <p className="truncate text-[clamp(12px,calc(4.1vw-2.5px),14px)] font-medium whitespace-nowrap text-[#222]">
+              {summary}
+            </p>
             {reasonLine && <p className="text-[#777]">{reasonLine}</p>}
           </div>
           <fieldset className="flex flex-col">

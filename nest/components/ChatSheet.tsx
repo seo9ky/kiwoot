@@ -61,7 +61,7 @@ import {
   FreezeCard,
   penaltyChatText,
   SanctionCard,
-  sanctionTitle,
+  sanctionSentence,
   type FreezeInfo,
   type MyPenalty,
   type MySanction,
@@ -1803,10 +1803,13 @@ export function ChatSheet({
 
       {appeal && sanction && (
         <AppealSheet
-          summary={[sanctionTitle(sanction), penaltyChatText(shownPenaltyState)]
+          summary={sanctionSentence(sanction)}
+          reasonLine={[
+            penaltyChatText(shownPenaltyState),
+            `이유: ${shownPenaltyState?.reason ?? sanction.reason}`,
+          ]
             .filter(Boolean)
             .join(" · ")}
-          reasonLine={`이유: ${shownPenaltyState?.reason ?? sanction.reason}`}
           busy={appeal.busy}
           error={appeal.error}
           onSubmit={(r, n) => void submitAppeal(r, n)}
