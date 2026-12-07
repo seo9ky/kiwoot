@@ -217,7 +217,7 @@ function RowView({
           <img
             src="/figma/06/badge-moi.svg"
             alt="모이 배지"
-            title="모이를 많이 받은 이용자(가안)"
+            title="모이를 많이 받은 이용자"
             draggable={false}
             className="absolute top-[20px] left-[20px] size-[12px]"
           />

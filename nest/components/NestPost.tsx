@@ -74,6 +74,10 @@ export function NestPost({
 
       <h1 className="text-[22px] leading-[30px] font-bold text-[#222]">
         {title}
+        {/* 키무새가 발언을 요약했다는 표시(12/7 석이 요청). 제목 끝에 붙어 같이 줄을 바꿔요. */}
+        <span className="ml-[6px] inline-block translate-y-[-3px] rounded-[6px] bg-[#f4f1ff] px-[5px] align-middle text-[11px] leading-[17px] font-bold tracking-normal whitespace-nowrap text-[#6a42de]">
+          AI 요약
+        </span>
       </h1>
 
       {bullets.map((b, i) => (

@@ -672,7 +672,7 @@ function StockSheet({
             보장하지 않고, 투자 판단과 책임은 본인에게 있어요.
             <span className="text-[12px] text-[#999]">
               {" "}
-              (가안 · 준법 검토 전)
+              (준법 검토 전)
             </span>
           </p>
         </div>
@@ -817,7 +817,7 @@ function VoteBox({
         )}
       </div>
       <p className="text-[14px] leading-[19px] text-[#666]">
-        기준: 발언 전 종가와 다음 장 마감 종가를 견줘요 · 가안
+        기준: 발언 전 종가와 다음 장 마감 종가를 견줘요
       </p>
 
       {showResult ? (
@@ -896,7 +896,7 @@ function VoteBox({
       {tally && tally.held > 0 && (
         <p className="text-[12px] leading-[16px] text-[#999]">
           확인 중인 표 {tally.held.toLocaleString("ko-KR")}표 · 운영자가 확인한
-          뒤 결과에 들어가요 (가안)
+          뒤 결과에 들어가요
         </p>
       )}
       {notice && (

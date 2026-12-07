@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 
 // 05 게시물의 '팔로우'(피그마 05-7 · 05-8 · 05-9 · 05-10). 이 브라우저에만 남기고 DB에는 쓰지 않아요.
-// 알림은 보내지 않아서, 소식을 받는다는 말은 쓰지 않아요. 문구는 가안이에요.
+// 알림 문구는 피그마 05-7 · 05-10 그대로예요(12/7 석이 요청).
 const KEY = "kiwoot-follow-kimusae";
 const EVENT = "kiwoot:follow";
 
@@ -71,8 +71,8 @@ export function FollowButton() {
     window.dispatchEvent(new Event(EVENT));
     setToast(
       next
-        ? "팔로우했어요 · 이 기기에만 남아요 (가안)"
-        : "팔로우를 취소했어요 (가안)",
+        ? "오늘부터 새 소식을 받아볼 수 있어요."
+        : "더 이상 새 소식을 알 수 없어요.",
     );
   }
 
@@ -116,8 +116,7 @@ export function FollowButton() {
               id="follow-cancel-desc"
               className="mt-[10px] text-[16px] leading-[23px] text-[#666]"
             >
-              이 기기에 남긴 팔로우 표시를 지워요.
-              <span className="text-[12px] text-[#999]"> (가안)</span>
+              팔로우를 취소하면 더 이상 새 소식을 알 수 없어요.
             </p>
             <div className="mt-[24px] flex gap-[8px]">
               <button
@@ -142,7 +141,7 @@ export function FollowButton() {
       {toast && (
         <p
           role="status"
-          className="fixed top-[calc(env(safe-area-inset-top)+56px)] left-1/2 z-[70] w-max max-w-[400px] -translate-x-1/2 rounded-[22px] bg-[#222]/90 px-[16px] py-[10px] text-[14px] text-white"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+104px)] left-1/2 z-[70] flex w-[calc(100%-48px)] max-w-[392px] -translate-x-1/2 items-center justify-center rounded-[24px] bg-[#222]/90 px-[20px] py-[14px] text-center text-[15px] leading-[18px] font-medium text-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.12)]"
         >
           {toast}
         </p>
