@@ -349,7 +349,12 @@ export function SignalBoard({
                     }}
                     className="flex w-full flex-col text-left active:bg-zinc-50"
                   >
-                    <span className="flex h-[48px] w-full items-center gap-[8px] pt-[4px]">
+                    {/* 첫 종목은 머리 줄에 붙여요(12/7 석이 요청, 위 여백 10px 줄임) */}
+                    <span
+                      className={`flex w-full items-center gap-[8px] ${
+                        i === 0 ? "h-[38px] pb-[6px]" : "h-[48px] pt-[4px]"
+                      }`}
+                    >
                       <span className="flex min-w-0 flex-1 items-center gap-[8px]">
                         <StockMark name={r.name} domestic={r.domestic} />
                         <span className="flex min-w-0 flex-col items-start gap-px">
