@@ -17,6 +17,7 @@ import {
   type SortKey,
 } from "@/lib/demo-holdings";
 import { markJoined } from "@/lib/marks";
+import { stockLogo } from "@/lib/stock-logos";
 import { nicknameForProfile, saveNickname } from "@/lib/nickname";
 import { NICKNAME_TEXT, type NicknameCode } from "@/lib/nickname-text";
 import {
@@ -346,7 +347,11 @@ export function SignalBoard({
                   >
                     {/* 12/7 석이 요청: 로고 · 이름은 두 그래프의 가운데 높이에, 오른쪽 끝에 > */}
                     <span className="flex min-w-0 flex-1 items-center gap-[8px]">
-                      <StockMark name={r.name} domestic={r.domestic} />
+                      <StockMark
+                        stockId={r.stockId}
+                        name={r.name}
+                        domestic={r.domestic}
+                      />
                       <span className="flex min-w-0 flex-col items-start gap-px">
                         {/* 폭 420px 아래 폰에서는 이름 글씨를 16px로(12/7 석이 요청) */}
                         <span className="max-w-full truncate text-[18px] leading-[22px] font-medium text-[#222] max-[420px]:text-[16px]">
@@ -609,7 +614,12 @@ function StockSheet({
         <div className="flex flex-col gap-[14px] px-[19px] pt-[4px] max-[400px]:px-[16px]">
           <div className="flex items-center justify-between gap-[8px]">
             <div className="flex min-w-0 items-center gap-[8px]">
-              <StockMark name={row.name} domestic={row.domestic} size={44} />
+              <StockMark
+                stockId={row.stockId}
+                name={row.name}
+                domestic={row.domestic}
+                size={44}
+              />
               <h3
                 id={titleId}
                 className="truncate text-[22px] leading-[1.2] font-bold text-[#222]"
@@ -783,7 +793,12 @@ function StockRoomCard({
       className="flex flex-col gap-[12px] rounded-[16px] border border-[#e2e2e2] p-[16px] text-left active:bg-zinc-50"
     >
       <span className="flex w-full items-center gap-[12px]">
-        <StockMark name={row.name} domestic={row.domestic} size={44} />
+        <StockMark
+          stockId={row.stockId}
+          name={row.name}
+          domestic={row.domestic}
+          size={44}
+        />
         <span className="flex min-w-0 flex-1 flex-col gap-[4px]">
           <span className="truncate text-[18px] leading-[24px] font-semibold tracking-[-0.3px] text-[#222]">
             {row.name}
@@ -1365,22 +1380,35 @@ const MARK = {
 } as const;
 
 function StockMark({
+  stockId,
   name,
   domestic,
   size = 28,
 }: {
+  stockId: string;
   name: string;
   domestic: boolean;
   size?: 28 | 38 | 44;
 }) {
   const m = MARK[size];
+  const logo = stockLogo(stockId);
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <span
         className="flex items-center justify-center rounded-full border-[0.5px] border-[#e2e2e2] bg-[#eef0f4] font-bold text-[#6b6f7b]"
         style={{ width: m.circle, height: m.circle, fontSize: m.font }}
       >
-        {Array.from(name)[0]}
+        {logo ? (
+          // 석이가 준 종목 로고(lib/stock-logos.ts). 없으면 첫 글자.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={logo}
+            alt=""
+            className="size-full rounded-full object-cover"
+          />
+        ) : (
+          Array.from(name)[0]
+        )}
       </span>
       {domestic && (
         // eslint-disable-next-line @next/next/no-img-element
