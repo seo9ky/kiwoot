@@ -40,6 +40,7 @@ export type SignalRow = {
 export type NestDetail = NestSummary & {
   postBody: string | null;
   sourceUrl: string | null; // 발언 원문 주소(X 게시물). 게시물의 '출처 · 원문 보기'
+  country: "KR" | "US" | null; // 발언한 정부의 나라(게시물 제목 앞 '한국, ' · '미국, ')
 
   sectors: NestSector[];
   signals: SignalRow[];
@@ -56,12 +57,17 @@ type NestRow = {
   closes_at: string;
   closed_at: string | null;
   post_body?: string | null;
-  statements: { source_ref: string; url?: string | null } | null;
+  statements: {
+    source_ref: string;
+    url?: string | null;
+    actor?: "kr_gov" | "us_gov" | null;
+  } | null;
 };
 
 // nests와 statements는 두 길(nests.statement_id, nest_similar)로 이어져 있어서
 // 어느 길로 읽을지 외래 키 이름으로 적어 줘요. 안 적으면 Supabase가 300(모호함)을 돌려줘요.
-const NEST_STATEMENT = "statements!nests_statement_id_fkey(source_ref, url)";
+const NEST_STATEMENT =
+  "statements!nests_statement_id_fkey(source_ref, url, actor)";
 
 // '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
 function toSummary(row: NestRow): NestSummary {
@@ -232,6 +238,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
       ...toSummary(nestRes.data),
       postBody: nestRes.data.post_body ?? null,
       sourceUrl: safeUrl(nestRes.data.statements?.url ?? null),
+      country: ACTOR_COUNTRY[nestRes.data.statements?.actor ?? ""] ?? null,
       sectors: (sectorRes.data ?? []).map((s) => ({
         sectorId: s.sector_id,
         name: s.sectors?.name ?? s.sector_id,
@@ -254,6 +261,7 @@ function safeUrl(url: string | null): string | null {
 
 // 08 · 14 둥지 카드: 둥지 + 시가총액 상위 3종목의 과거 신호 + 참여 인원 · 모이 · 채팅 수
 export type BoardStock = {
+  stockId: string; // 종목 로고(lib/stock-logos.ts)와 투표 결과(vote_tally)를 맞춰요
   name: string;
   cases: number;
   up: number;
@@ -263,6 +271,7 @@ export type BoardStock = {
 
 export type NestBoardItem = NestCard & {
   topStocks: BoardStock[];
+  stockCount: number; // 관련 종목 수(nest_signals 줄 수, 05 '관련 종목 N'과 같아요)
   // 참여 인원(nest_people, DB 변경 20번). people은 투표 · 채팅 · 모이 가운데 하나라도 한 사람 수,
   // voters는 닫힌 둥지에서 결과에 센 표를 낸 사람 수(열린 둥지는 null). 함수가 아직 없으면 null.
   people: NestPeople | null;
@@ -415,12 +424,14 @@ export async function listNestBoard(
       return {
         ...n,
         topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
+          stockId: r.stock_id,
           name: r.stocks?.name ?? r.stock_id,
           cases: r.cases,
           up: r.up_count,
           down: r.down_count,
           none: r.none_count,
         })),
+        stockCount: rows.length,
         people: people.get(n.id) ?? null,
         votes: votes.get(n.id) ?? null,
         activity: activity.get(n.id) ?? null,
@@ -440,4 +451,20 @@ export async function listSectorNames(): Promise<string[]> {
     .returns<{ name: string }[]>();
   if (error || !data) return [];
   return data.map((r) => r.name);
+}
+
+// 둥지마다 게시물 하트 수(nest_like_info, DB 변경 22번). 서버는 로그인 없이 읽어 수만 써요.
+// 못 읽은 둥지는 Map에 없어요(카드는 하트 수를 빼요).
+export async function nestLikes(ids: number[]): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  const db = getSupabase();
+  if (!db || ids.length === 0) return map;
+  const rows = await Promise.all(
+    ids.map((id) => db.rpc("nest_like_info", { p_nest_id: id })),
+  );
+  rows.forEach((r, i) => {
+    const row = ((r.data ?? []) as { likes: number }[])[0];
+    if (!r.error && row) map.set(ids[i], Number(row.likes));
+  });
+  return map;
 }

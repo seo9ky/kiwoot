@@ -12,7 +12,6 @@ import {
   BoardFilterSheet,
   type SheetPage,
 } from "@/components/BoardFilterSheet";
-import { Img } from "@/components/community/Img";
 import {
   filterCount,
   matchesSearch,
@@ -23,7 +22,7 @@ import {
 } from "@/lib/board-filter";
 import { readJoined, readScraps, setScrap } from "@/lib/marks";
 
-// 08 둥지 목록과 14 닫힌 둥지 전체가 함께 쓰는 것: 검색 · 조회 조건 · 알(스크랩).
+// 08 둥지 보관함이 쓰는 것: 검색 · 조회 조건 · 스크랩(이 브라우저에만).
 export type BoardEntry = {
   id: number;
   open: boolean;
@@ -34,16 +33,10 @@ export type BoardEntry = {
   card: ReactNode;
 };
 
-// urlSheet: 주소의 ?find=로 바로 연 시트(14. 08 '전체 보기' 카드의 섹터로 찾기 · 날짜로 찾기).
-// 닫으면 주소에서 ?find=를 빼요. 그래야 08로 갔다가 다시 눌러도(이 화면이 숨었다 다시 보여도) 또 열려요.
-export function useBoard(
-  entries: BoardEntry[],
-  urlSheet: SheetPage | null = null,
-) {
+export function useBoard(entries: BoardEntry[]) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
-  const [ownSheet, setOwnSheet] = useState<SheetPage | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [sheet, setSheet] = useState<SheetPage | null>(null);
   const [scraps, setScraps] = useState<Set<number>>(new Set());
   const [joined, setJoined] = useState<Set<number>>(new Set());
   const filterButton = useRef<HTMLButtonElement>(null);
@@ -58,19 +51,9 @@ export function useBoard(
   }, []);
 
   // 다른 화면으로 갔다 오면 조회 버튼으로 연 시트는 닫혀 있어요.
-  useLayoutEffect(() => () => setOwnSheet(null), []);
+  useLayoutEffect(() => () => setSheet(null), []);
 
-  // 주소에서 ?find=가 빠지면 '닫음' 표시를 지워, 다음에 ?find=로 오면 다시 열려요.
-  if (!urlSheet && dismissed) setDismissed(false);
-  const sheet = (dismissed ? null : urlSheet) ?? ownSheet;
-  const closeSheet = () => {
-    setOwnSheet(null);
-    if (urlSheet) {
-      setDismissed(true);
-      // 서버에 다시 묻지 않고 주소만 바꿔요(뒤로 가기 기록도 늘지 않아요).
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  };
+  const closeSheet = () => setSheet(null);
 
   const terms = useMemo(() => parseSearch(query), [query]);
   const shown = entries.filter(
@@ -86,7 +69,7 @@ export function useBoard(
     filter,
     setFilter,
     sheet,
-    openSheet: () => setOwnSheet("main"),
+    openSheet: () => setSheet("main"),
     closeSheet,
     filterButton,
     scraps,
@@ -111,64 +94,8 @@ export function emptyText(
   if (filter.scrapOnly)
     return others
       ? `조건에 맞는 스크랩한 ${kind} 둥지가 없어요.`
-      : `알을 눌러 둔 ${kind} 둥지가 없어요.`;
+      : `스크랩한 ${kind} 둥지가 없어요.`;
   return others ? `조건에 맞는 ${kind} 둥지가 없어요.` : plain;
-}
-
-// 검색창(12: 검색어가 있으면 지우기) + 조회 버튼(09)
-export function SearchRow({ board }: { board: Board }) {
-  const { query, setQuery, active, filter, openSheet, filterButton } = board;
-  return (
-    <div className="flex items-center gap-[8px] px-[20px] pt-[4px] pb-[8px]">
-      <label className="flex h-[44px] min-w-0 flex-1 items-center gap-[8px] rounded-[16px] border border-[#ececf0] bg-white px-[14px]">
-        <Img
-          src="/figma/08/icon-search.svg"
-          width={18}
-          height={18}
-          className="size-[18px] shrink-0"
-        />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="국가, 섹터, 날짜로 둥지 찾기"
-          aria-label="둥지 찾기"
-          enterKeyHint="search"
-          className="min-w-0 flex-1 truncate bg-transparent text-[14px] leading-[20px] tracking-[-0.02em] text-[#222] outline-none placeholder:text-[#bbb]"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            aria-label="검색어 지우기"
-            className="size-[18px] shrink-0"
-          >
-            <Img
-              src="/figma/09/icon-clear.svg"
-              width={18}
-              height={18}
-              className="size-[18px]"
-            />
-          </button>
-        )}
-      </label>
-      <button
-        ref={filterButton}
-        type="button"
-        onClick={openSheet}
-        aria-label={active > 0 ? `조회 조건 ${active}개 적용 중` : "조회 조건"}
-        aria-haspopup="dialog"
-        className={`flex size-[44px] shrink-0 items-center justify-center rounded-[16px] border bg-white ${active - Number(filter.scrapOnly) > 0 ? "border-[#6a42de]" : "border-[#ececf0]"}`}
-      >
-        <Img
-          src="/figma/08/icon-filter.svg"
-          width={20}
-          height={20}
-          className="size-[20px]"
-        />
-      </button>
-    </div>
-  );
 }
 
 // 조회 시트(09 · 10 · 11). board.sheet가 있을 때만 떠요.
@@ -200,40 +127,5 @@ export function FilterSheet({
       }}
       onClose={closeSheet}
     />
-  );
-}
-
-// 카드 한 장 + 알(스크랩). 알은 피그마 카드의 '스크랩함 · 스크랩 안 함' 그림이고, 카드 아래 줄 오른쪽에 둬요.
-export function CardWithScrap({
-  entry,
-  board,
-  bottom,
-}: {
-  entry: BoardEntry;
-  board: Board;
-  bottom: number; // 카드 아래에서 알까지(px). 08 카드 17, 14 카드 15
-}) {
-  const on = board.scraps.has(entry.id);
-  return (
-    <div className="relative min-w-0 shrink-0 snap-start">
-      {entry.card}
-      <button
-        type="button"
-        onClick={() => board.toggleScrap(entry.id)}
-        aria-pressed={on}
-        aria-label={on ? "알 빼기(스크랩 취소)" : "알 누르기(스크랩)"}
-        style={{ bottom }}
-        className="absolute right-[16px] size-[24px]"
-      >
-        <Img
-          src={
-            on ? "/figma/09/icon-scrap-on.svg" : "/figma/09/icon-scrap-off.svg"
-          }
-          width={24}
-          height={24}
-          className="size-[24px]"
-        />
-      </button>
-    </div>
   );
 }

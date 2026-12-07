@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { CardActions } from "@/components/community/CardActions";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
 import { StoryRingSvg } from "@/components/MarkSeen";
@@ -30,8 +31,8 @@ const ROW =
 
 // 카드 머리는 피그마 04 '폴더 탭'(12/6): 앞쪽 흰 탭 '키웃키웃'(지금 카드) | 뒤쪽 보라 탭 '키움증권 알리미'
 // (영웅문S#에 원래 있던 카드). 알리미 탭은 앱의 화면이라 우리는 모양만 두고 누를 곳은 없어요.
-// 폭 406px(카드 368px) 이상은 피그마 그대로예요. 더 좁은 폰에서는 목록 아이콘을 오른쪽 끝에 붙이고
-// 알리미 탭의 여백을 줄여요. 388px보다 좁으면 알리미 그림을 빼서 글자가 잘리지 않게 해요.
+// 오른쪽에는 내 프로필 | 둥지 전체 알약이 있어요(12/8 A안, CardActions). 폭 406px 아래 폰에서는 알약을 오른쪽 끝에 붙이고
+// 알리미 탭의 여백 · 글씨를 줄이고 알리미 그림을 빼서 글자가 덜 잘리게 해요(360px 폭에서는 끝이 '…'로 줄어요).
 function CardShell({ children }: { children: React.ReactNode }) {
   return (
     <section
@@ -39,14 +40,14 @@ function CardShell({ children }: { children: React.ReactNode }) {
       className="flex w-full shrink-0 flex-col items-start"
     >
       <div className="relative h-[50px] w-full shrink-0">
-        <div className="absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-176px)] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[20px] max-[405px]:max-w-[calc(100%-166px)] max-[405px]:pr-[10px]">
+        <div className="absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[14px] max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px]">
           <Img
             src="/figma/04/icon-alrimi.svg"
             width={22}
             height={22}
-            className="block size-[22px] shrink-0 max-[387px]:hidden"
+            className="block size-[22px] shrink-0 max-[405px]:hidden"
           />
-          <span className="min-w-0 truncate text-[15px] font-medium leading-[1.2] text-[#8a86a3]">
+          <span className="min-w-0 truncate text-[15px] font-medium leading-[1.2] text-[#8a86a3] max-[405px]:text-[14px]">
             키움증권 알리미
           </span>
         </div>
@@ -66,20 +67,8 @@ function CardShell({ children }: { children: React.ReactNode }) {
             className="block h-[18.398px] w-[73.541px]"
           />
         </h2>
-        {/* 목록 아이콘(24px): 08 둥지 목록으로 가요. 누르는 곳은 아이콘 둘레 44px이에요.
-            피그마 자리(오른쪽에서 20px, 위에서 17px)를 오른쪽 기준으로 잡아 좁은 폰에서도 보여요. */}
-        <Link
-          href="/nests"
-          aria-label="둥지 목록"
-          className="absolute right-[10px] top-[7px] flex size-[44px] items-center justify-center rounded-[12px] max-[405px]:right-[2px]"
-        >
-          <Img
-            src="/figma/04/icon-list.svg"
-            width={24}
-            height={24}
-            className="block size-[24px]"
-          />
-        </Link>
+        {/* 오른쪽 두 버튼(내 프로필 | 둥지 전체, 12/8 A안). 피그마 목록 아이콘 자리(오른쪽에서 10px)를 오른쪽 기준으로 잡아 좁은 폰에서도 보여요. */}
+        <CardActions />
       </div>
       <div className="flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pb-[18px] pl-[12px] pt-[10px]">
         {children}
