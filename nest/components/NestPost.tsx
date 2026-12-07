@@ -72,13 +72,28 @@ export function NestPost({
         <FollowButton />
       </div>
 
-      <h1 className="text-[22px] leading-[30px] font-bold text-[#222]">
-        {title}
-        {/* 키무새가 발언을 요약했다는 표시(12/7 석이 요청). 제목 끝에 붙어 같이 줄을 바꿔요. */}
-        <span className="ml-[6px] inline-block translate-y-[-3px] rounded-[6px] bg-[#f4f1ff] px-[5px] align-middle text-[11px] leading-[17px] font-bold tracking-normal whitespace-nowrap text-[#6a42de]">
+      <div className="flex items-start justify-between gap-[10px]">
+        <h1 className="min-w-0 text-[20px] leading-[28px] font-bold break-keep text-[#222]">
+          {title}
+        </h1>
+        {/* 키무새가 발언을 요약했다는 표시. 제목이 길어도 늘 제목 오른쪽 첫 줄에 둬요(12/7 석이 요청, 영웅문S# 'AI says' 카드 모양). */}
+        <span className="mt-[4px] flex shrink-0 items-center gap-[3px] text-[14px] leading-[20px] tracking-normal whitespace-nowrap text-[#999]">
+          <svg
+            aria-hidden
+            viewBox="0 0 16 16"
+            className="size-[15px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+          >
+            <circle cx="8" cy="8" r="6.6" />
+            <path d="M8 4.6v4.2" />
+            <circle cx="8" cy="11.3" r="0.4" fill="currentColor" />
+          </svg>
           AI 요약
         </span>
-      </h1>
+      </div>
 
       {bullets.map((b, i) => (
         <p key={i} className="flex text-[16px] leading-[24px] text-[#222]">
