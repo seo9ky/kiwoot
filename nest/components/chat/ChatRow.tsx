@@ -106,8 +106,8 @@ function RowView({
     y: number;
   } | null>(null);
   const firstItem = useRef<HTMLButtonElement>(null);
-  // 지우기는 한 번 더 눌러야 해요(메뉴가 닫히면 처음으로). '삭제'를 한 번 누르면 왼쪽 '수정'이 사라지고
-  // 남은 분홍 '삭제'가 실제로 지우는 버튼이 돼요(12/7 석이 요청).
+  // 지우기는 한 번 더 눌러야 해요(메뉴가 닫히면 처음으로). '삭제'를 한 번 누르면 메뉴가 '삭제 | 취소'로 바뀌어,
+  // 왼쪽 분홍 '삭제'가 실제로 지우고 오른쪽 '취소'는 '수정 | 삭제'로 돌아가요(12/7 석이 요청).
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuOpen = Boolean(menu);
   const [wasOpen, setWasOpen] = useState(menuOpen);
@@ -307,46 +307,78 @@ function RowView({
         >
           {mine ? (
             <>
-              {line.state === "shown" && !confirmDelete && (
+              {confirmDelete ? (
                 <>
+                  {/* 삭제 확인(12/7 석이 요청): 왼쪽 '삭제'가 실제로 지우고, 오른쪽 '취소'는 처음 메뉴로 돌아가요. */}
                   <button
                     ref={firstItem}
                     type="button"
                     role="menuitem"
                     onClick={(e) => {
                       e.stopPropagation();
-                      actions.edit();
+                      actions.remove();
                     }}
                     disabled={busy !== null}
-                    className="flex h-[34px] items-center rounded-[10px] px-[12px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
+                    aria-label="삭제 확인"
+                    className="flex h-[34px] items-center rounded-[10px] px-[12px] font-bold text-[#e22d72] active:bg-[#fff1f3] disabled:text-[#bbb]"
                   >
-                    수정
+                    {busy === "delete" ? "지우는 중…" : "삭제"}
                   </button>
                   <i
                     className="mx-[2px] h-[14px] w-px bg-[#ececf2]"
                     aria-hidden
                   />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmDelete(false);
+                    }}
+                    disabled={busy !== null}
+                    className="flex h-[34px] items-center rounded-[10px] px-[12px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"
+                  >
+                    취소
+                  </button>
+                </>
+              ) : (
+                <>
+                  {line.state === "shown" && (
+                    <>
+                      <button
+                        ref={firstItem}
+                        type="button"
+                        role="menuitem"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          actions.edit();
+                        }}
+                        disabled={busy !== null}
+                        className="flex h-[34px] items-center rounded-[10px] px-[12px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
+                      >
+                        수정
+                      </button>
+                      <i
+                        className="mx-[2px] h-[14px] w-px bg-[#ececf2]"
+                        aria-hidden
+                      />
+                    </>
+                  )}
+                  <button
+                    ref={line.state === "shown" ? undefined : firstItem}
+                    type="button"
+                    role="menuitem"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmDelete(true);
+                    }}
+                    disabled={busy !== null}
+                    className="flex h-[34px] items-center rounded-[10px] px-[12px] font-medium text-[#888] active:bg-[#fff1f3] disabled:text-[#bbb]"
+                  >
+                    삭제
+                  </button>
                 </>
               )}
-              <button
-                ref={
-                  line.state === "shown" && !confirmDelete
-                    ? undefined
-                    : firstItem
-                }
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (confirmDelete) actions.remove();
-                  else setConfirmDelete(true);
-                }}
-                disabled={busy !== null}
-                aria-label={confirmDelete ? "삭제 확인" : undefined}
-                className={`flex h-[34px] items-center rounded-[10px] px-[12px] active:bg-[#fff1f3] disabled:text-[#bbb] ${confirmDelete ? "font-bold text-[#e22d72]" : "font-medium text-[#888]"}`}
-              >
-                {busy === "delete" ? "지우는 중…" : "삭제"}
-              </button>
             </>
           ) : (
             <>
