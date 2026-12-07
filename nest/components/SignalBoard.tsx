@@ -810,7 +810,7 @@ function VoteBox({
       : `${name}, 오를까요? 내릴까요?`;
 
   return (
-    <div className="flex flex-col gap-[12px] rounded-[16px] border-[1.5px] border-[#bc51de] bg-white p-[16px]">
+    <div className="flex flex-col gap-[12px] rounded-[16px] border border-[#e2e2e2] bg-white p-[16px]">
       <div className="flex items-center justify-between gap-[8px] whitespace-nowrap">
         <span className="truncate text-[18px] leading-[21px] font-medium text-[#222]">
           {title}
