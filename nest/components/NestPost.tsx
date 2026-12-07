@@ -79,7 +79,7 @@ export function NestPost({
           영웅문S# 'AI says' 카드의 회색 느낌표 모양을 작게 줄였어요. */}
       <h1 className="text-[20px] leading-[28px] font-bold break-keep text-[#222]">
         {title}
-        <span className="ml-[10px] inline-flex translate-y-[-1px] items-center gap-[2px] align-middle text-[11px] leading-[14px] font-normal tracking-normal whitespace-nowrap text-[#999]">
+        <span className="ml-[16px] inline-flex translate-y-[-1px] items-center gap-[2px] align-middle text-[11px] leading-[14px] font-normal tracking-normal whitespace-nowrap text-[#999]">
           <svg
             aria-hidden
             viewBox="0 0 16 16"
