@@ -997,6 +997,8 @@ export function ChatSheet({
         row.getBoundingClientRect().bottom;
       up = space < 44; // 맨 아래 줄은 위로 열어요
     }
+    // 내 글인지 아직 모르는 줄이면 바로 물어봐요. 답이 오면 메뉴가 '수정 | 삭제'로 바뀌어요(내 채팅에 모이를 주는 일은 DB도 막아요).
+    if (!info[line.id]) requestInfo([line.id]);
     setMenu({ id: line.id, up, byKeyboard });
   }
 
