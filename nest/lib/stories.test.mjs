@@ -12,8 +12,6 @@ import {
   bubbleTextWidth,
   glyphUnits,
   isOpenAt,
-  remainingRatio,
-  ringArc,
   splitStories,
   storyRing,
   thumbnailSrc,
@@ -56,12 +54,6 @@ test("열린 뒤 지난 시간", () => {
   assert.equal(agoLabel(h(-29 / 60), NOW), "29분 전");
   assert.equal(agoLabel(h(-2.5), NOW), "2시간 전");
   assert.equal(agoLabel(h(-49), NOW), "2일 전");
-});
-
-test("남은 시간 비율", () => {
-  assert.equal(remainingRatio({ openedAt: h(-6), closesAt: h(18), closedAt: null }, NOW), 0.75);
-  assert.equal(remainingRatio({ openedAt: h(-6), closesAt: h(18), closedAt: h(-1) }, NOW), 0);
-  assert.equal(remainingRatio({ openedAt: h(-30), closesAt: h(-6), closedAt: null }, NOW), 0);
 });
 
 test("말풍선: 피그마 04의 다섯 말풍선과 같아요", () => {
@@ -141,13 +133,6 @@ test("말풍선: 마지막 섹터만 둘째 줄, 두 줄에 안 들어가면 '�
   assert.deepEqual(bubbleLines(["반도체", "2차전지", "자동차"]), ["반도체 ·", "2차전지 외 1"]);
   assert.deepEqual(bubbleLines(["반도체", "2차전지", "자동차", "AI"]), ["반도체 ·", "2차전지 외 2"]);
   assert.deepEqual(bubbleLines([]), []);
-});
-
-test("테두리 호: 12시에서 시계 방향", () => {
-  assert.deepEqual(ringArc(0), { kind: "none" });
-  assert.deepEqual(ringArc(1), { kind: "full" });
-  assert.equal(ringArc(0.25).d, "M 34 1.5 A 32.5 32.5 0 0 1 66.5 34");
-  assert.equal(ringArc(0.75).d, "M 34 1.5 A 32.5 32.5 0 1 1 1.5 34");
 });
 
 test("테두리 모양: 들어가 봤으면 연회색", () => {

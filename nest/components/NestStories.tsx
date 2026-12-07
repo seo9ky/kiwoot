@@ -10,7 +10,6 @@ import {
   agoLabel,
   bubbleBoxWidth,
   bubbleLines,
-  remainingRatio,
   splitStories,
   storyRing,
   thumbnailSrc,
@@ -18,8 +17,8 @@ import {
 } from "@/lib/stories";
 
 // 04 커뮤니티 탭의 '키웃키웃' 카드(피그마 04 '키무새 둥지 줄'). 영웅문S# 커뮤니티 탭에서 우리가 바꾸는 곳은 이 카드뿐이에요.
-// 규칙(피그마 04 메모): 열린 둥지 전부 | 최근 5일 안에 닫힌 둥지. 안 들어가 본 둥지는 색 테두리,
-// 들어가 본 둥지는 연회색 테두리. 열린 둥지는 남은 시간만큼 색이 차고 OPEN 뱃지가 붙어요.
+// 규칙(피그마 04 메모): 열린 둥지 전부 | 최근 5일 안에 닫힌 둥지. 안 들어가 본 둥지는 색 테두리 한 바퀴,
+// 들어가 본 둥지는 연회색 테두리. 열린 둥지에는 OPEN 뱃지가 붙어요.
 
 // 피그마의 '자동' 줄 높이는 Noto Sans KR에서 글자 크기의 1.2배예요. 브라우저의 normal(약 1.45배)을
 // 그대로 쓰면 줄마다 2~3px씩 커져서, 04 화면은 normal 대신 1.2를 적어요.
@@ -194,8 +193,8 @@ function Divider() {
   );
 }
 
-// 화면 읽기 프로그램이 읽는 글: 섹터 전부(말풍선은 줄여 보여요) · 열림과 남은 시간(테두리로만
-// 보여요) · 나라 · 열린 때. 들어가 봤는지는 브라우저에서 바뀔 수 있어 넣지 않아요.
+// 화면 읽기 프로그램이 읽는 글: 섹터 전부(말풍선은 줄여 보여요) · 열림과 남은 시간(화면에는
+// 없어요) · 나라 · 열린 때. 들어가 봤는지는 브라우저에서 바뀔 수 있어 넣지 않아요.
 function storyLabel(nest: NestCard, open: boolean, now: Date): string {
   const name =
     nest.sectorNames.length > 0 ? `${nest.sectorNames.join(", ")} 둥지` : "둥지";
@@ -268,7 +267,6 @@ function Story({
           nestId={nest.id}
           thumbnailSvg={nest.thumbnailSvg}
           ring={storyRing(open, seen)}
-          ratio={open ? remainingRatio(nest, now) : 0}
         />
         <div className="relative flex shrink-0 flex-col items-center">
           {/* 나라 줄은 피그마처럼 국기 높이(14px)로 고정 */}
@@ -307,13 +305,11 @@ export function StoryIcon({
   id,
   thumbnailSvg,
   ring,
-  ratio,
   nestId,
 }: {
   id: number;
   thumbnailSvg: string | null;
   ring: StoryRing;
-  ratio: number;
   nestId?: number;
 }) {
   const thumb = thumbnailSrc(thumbnailSvg);
@@ -322,7 +318,6 @@ export function StoryIcon({
       <StoryRingSvg
         gradId={`kw-ring-${id}`}
         ring={ring}
-        ratio={ratio}
         nestId={nestId}
       />
       {/* 피그마 '썸네일': 56px 원. 그림이 없으면 회색 원이에요. */}

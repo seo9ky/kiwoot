@@ -50,14 +50,6 @@ export function agoLabel(openedAt: string, now: Date): string {
   return `${Math.floor(hours / 24)}일 전`;
 }
 
-// 열린 둥지의 남은 시간 비율(0~1). 테두리 색이 이만큼 차요.
-export function remainingRatio(n: StoryTimes, now: Date): number {
-  const start = new Date(n.openedAt).getTime();
-  const end = new Date(n.closesAt).getTime();
-  if (n.closedAt || end <= start) return 0;
-  return Math.min(1, Math.max(0, (end - now.getTime()) / (end - start)));
-}
-
 // 말풍선 줄(피그마 04의 말풍선에서 읽은 규칙):
 // - 섹터 하나면 한 줄. 둘 이상이면 마지막 섹터만 둘째 줄("반도체 · AI ·" / "소프트웨어").
 // - 줄 끝의 섹터 뒤에는 " ·"를 붙여 다음 줄로 이어져요.
@@ -145,26 +137,11 @@ export function thumbnailSrc(svg: string | null | undefined): string | null {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
 }
 
-// 테두리 호: 12시 방향에서 시계 방향으로 ratio만큼(지름 68, 굵기 3의 가운데 반지름 32.5)
+// 테두리 원: 지름 68, 굵기 3의 가운데 반지름 32.5
 export const RING_R = 32.5;
 
-export function ringArc(
-  ratio: number,
-): { kind: "none" } | { kind: "full" } | { kind: "arc"; d: string } {
-  if (!(ratio > 0)) return { kind: "none" };
-  if (ratio >= 0.999) return { kind: "full" };
-  const t = ratio * 2 * Math.PI;
-  const x = 34 + RING_R * Math.sin(t);
-  const y = 34 - RING_R * Math.cos(t);
-  const large = t > Math.PI ? 1 : 0;
-  const f = (v: number) => Number(v.toFixed(3));
-  return {
-    kind: "arc",
-    d: `M 34 ${34 - RING_R} A ${RING_R} ${RING_R} 0 ${large} 1 ${f(x)} ${f(y)}`,
-  };
-}
-
-// 스토리 테두리의 네 가지 모양(피그마 부품 '상태 × 읽음')
+// 스토리 테두리 모양(피그마 부품 '상태 × 읽음'). 안 들어가 본 둥지는 열렸든 닫혔든 보라색 한 바퀴,
+// 들어가 본 둥지는 연회색이에요(12/7 석이: 남은 시간만큼 덜 칠하던 것을 뺌).
 export type StoryRing = "open-unread" | "closed-unread" | "read";
 
 export function storyRing(open: boolean, seen: boolean): StoryRing {
