@@ -143,6 +143,14 @@ export function penaltyChatText(p: MyPenalty | null): string | null {
   return p ? `${chatTime(p.createdAt)}에 보낸 채팅 1개` : null;
 }
 
+// 카드 제목 문장. 조치 이름(채팅 금지 N분)은 따로 쓰지 않아요.
+function sanctionSentence(s: MySanction): string {
+  if (s.kind === "stop") return "규칙을 어긴 1명의 채팅을 정지시켰어요";
+  return s.minutes
+    ? `규칙을 어긴 1명의 채팅을 ${s.minutes}분 동안 금지시켰어요`
+    : "규칙을 어긴 1명의 채팅을 금지시켰어요";
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-[12px] py-[9px] text-[14px] leading-[19px]">
@@ -172,21 +180,9 @@ export function SanctionCard({
       <section className="flex flex-col gap-[12px] rounded-[18px] border border-[#ebe6ff] bg-white px-[16px] py-[14px] shadow-[0_4px_16px_rgba(64,40,160,0.08)]">
         <div className="flex items-center gap-[12px]">
           <KimusaeFace mood="danho" size={40} />
-          <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-            <span className="text-[13px] leading-[16px] font-medium text-[#8b8b99]">
-              키무새
-            </span>
-            <h3 className="flex min-w-0 items-center gap-[6px] text-[17px] leading-[22px] font-bold text-[#222]">
-              <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#fff0f3]">
-                <Icon16 src="/figma/06/icon-mute-16.svg" />
-              </span>
-              <span className="truncate">
-                {stop
-                  ? "이 둥지에서 채팅 정지예요"
-                  : `${sanctionTitle(sanction)}이에요`}
-              </span>
-            </h3>
-          </div>
+          <span className="min-w-0 flex-1 text-[15px] leading-[20px] font-bold text-[#222]">
+            키무새
+          </span>
           <button
             type="button"
             onClick={() => setFolded((v) => !v)}
@@ -202,6 +198,14 @@ export function SanctionCard({
             />
           </button>
         </div>
+
+        {/* 아이콘 + 한 줄 문장(12/7 석이 요청). 좁은 폰에서도 한 줄이 되게 글씨가 화면 폭을 따라 줄어요. */}
+        <h3 className="flex min-w-0 items-center gap-[6px] text-[clamp(12px,calc(4.1vw-2.5px),15px)] leading-[20px] font-bold whitespace-nowrap text-[#222]">
+          <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#fff0f3]">
+            <Icon16 src="/figma/06/icon-mute-16.svg" />
+          </span>
+          <span className="min-w-0 truncate">{sanctionSentence(sanction)}</span>
+        </h3>
 
         <div className="flex flex-col gap-[8px] rounded-[12px] bg-[#f4f1ff] px-[14px] py-[10px]">
           <div className="flex items-center justify-between gap-[8px]">
