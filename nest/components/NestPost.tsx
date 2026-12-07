@@ -1,9 +1,10 @@
 import { DemoBadge } from "@/components/Notice";
 import { FollowButton } from "@/components/FollowButton";
 import { postTime } from "@/lib/room";
+import { sectorIcon } from "@/lib/sector-icons";
 
 // 05 '키무새 게시물'(피그마 05 발언 카드). 작성자 줄 → 제목 → 요약 → 출처 → 관련 섹터.
-// 조회수는 DB에 없어서 넣지 않았어요(지어낸 숫자를 쓰지 않아요). 섹터 칩의 아이콘도 섹터마다 그림이 없어 글자만 둬요.
+// 조회수는 DB에 없어서 넣지 않았어요(지어낸 숫자를 쓰지 않아요). 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7).
 export function NestPost({
   title,
   oneLine,
@@ -97,8 +98,18 @@ export function NestPost({
           {sectors.map((s) => (
             <li
               key={s}
-              className="rounded-[14px] bg-[#f0ebfc] px-[10px] py-[5px] text-[14px] leading-[19px] font-medium text-[#6a42de]"
+              className="flex items-center gap-[4px] rounded-[14px] bg-[#f0ebfc] px-[10px] py-[5px] text-[14px] leading-[19px] font-medium text-[#6a42de]"
             >
+              {sectorIcon(s) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={sectorIcon(s)!}
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="size-[18px] shrink-0"
+                />
+              )}
               {s}
             </li>
           ))}
