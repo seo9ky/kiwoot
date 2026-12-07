@@ -111,46 +111,19 @@ export async function sendChat(input: {
 
   // 2 판정: 규칙은 바로, 모델은 0.3초까지만 기다려요. 그동안 프로필(닉네임)을 준비해요.
   const rules = applyRules(body);
-  const judging = callJudge(
-    rules.state === "shown"
-      ? normalize(body).trim()
-      : (rules.shownBody ?? body),
-    JUDGE_LATE_MS,
-  );
+  const judging = startJudge(body, rules);
   const [profile, early] = await Promise.all([
     ensureProfileFor(
       admin,
       userId,
       typeof input.nickname === "string" ? input.nickname : "",
     ),
-    Promise.race([
-      judging,
-      new Promise<"late">((resolve) =>
-        setTimeout(() => resolve("late"), JUDGE_WAIT_MS),
-      ),
-    ]),
+    Promise.race([judging, lateAfterWait()]),
   ]);
   if (!profile.ok) return { ok: false, code: profile.code };
   const nickname = profile.nickname;
   const answer: JudgeAnswer | null = early === "late" ? null : early;
-
-  let state = rules.state;
-  let shownBody = rules.shownBody;
-  let points = rules.points;
-  let reason = rules.reason;
-  const ruleHits = rules.hits.map((h) => h.rule);
-  if (
-    answer &&
-    modelActs() &&
-    answer.flags.length > 0 &&
-    (state === "shown" || state === "partly_masked")
-  ) {
-    state = "hidden";
-    shownBody = null;
-    points = Math.max(points, MODEL_POINTS);
-    reason = "둥지 지킴이 판정";
-    ruleHits.push(...answer.flags.map((f) => `model:${f}`));
-  }
+  const { state, shownBody, points, reason, ruleHits } = verdict(rules, answer);
 
   // 3 저장(문 앞 확인 포함)
   const { data, error } = await admin.rpc("post_chat", {
@@ -213,52 +186,7 @@ export async function sendChat(input: {
   await sendSanctionEvent(channel, row.sanction);
 
   // 판정이 늦으면: 먼저 보낸 뒤, 답이 오면 점수를 적고(모델이 걸면) 가려요.
-  if (early === "late") {
-    after(async () => {
-      const late = await judging;
-      if (!late) return;
-      if (
-        modelActs() &&
-        late.flags.length > 0 &&
-        (line.state === "shown" || line.state === "partly_masked")
-      ) {
-        const reasonText = "둥지 지킴이 판정(늦게 옴)";
-        let res = await admin.rpc("hide_chat_late", {
-          p_message_id: line.id,
-          p_hits: late.flags.map((f) => `model:${f}`),
-          p_model_scores: late.scores,
-          p_judge_ms: late.ms,
-          p_points: MODEL_POINTS,
-          p_reason: reasonText,
-        });
-        if (missingFunction(res.error)) {
-          res = await admin.rpc("hide_chat", {
-            p_message_id: line.id,
-            p_model_scores: late.scores,
-            p_judge_ms: late.ms,
-            p_points: MODEL_POINTS,
-            p_reason: reasonText,
-          });
-        }
-        const hidden = res.data as {
-          ok?: boolean;
-          sanction?: SanctionRow | null;
-        } | null;
-        if (hidden?.ok) {
-          await channel
-            .httpSend(CHANNEL_EVENTS.hide, { id: line.id })
-            .catch(() => undefined);
-          await sendSanctionEvent(channel, hidden.sanction ?? null);
-        }
-      } else {
-        await admin.rpc("record_chat_scores", {
-          p_message_id: line.id,
-          p_model_scores: late.scores,
-          p_judge_ms: late.ms,
-        });
-      }
-    });
-  }
+  if (early === "late") after(() => judgeLate(admin, channel, line, judging));
 
   if (line.state === "blocked") {
     return {
@@ -285,6 +213,230 @@ export async function sendChat(input: {
           reason: row.sanction.reason,
         }
       : null,
+  };
+}
+
+type Rules = ReturnType<typeof applyRules>;
+
+function startJudge(body: string, rules: Rules) {
+  return callJudge(
+    rules.state === "shown"
+      ? normalize(body).trim()
+      : (rules.shownBody ?? body),
+    JUDGE_LATE_MS,
+  );
+}
+
+function lateAfterWait() {
+  return new Promise<"late">((resolve) =>
+    setTimeout(() => resolve("late"), JUDGE_WAIT_MS),
+  );
+}
+
+// 규칙 결과에 모델 판정을 더해요(모델은 KEEPER_MODEL_ACTS가 켜졌을 때만 가려요).
+function verdict(rules: Rules, answer: JudgeAnswer | null) {
+  let state = rules.state;
+  let shownBody = rules.shownBody;
+  let points = rules.points;
+  let reason = rules.reason;
+  const ruleHits = rules.hits.map((h) => h.rule);
+  if (
+    answer &&
+    modelActs() &&
+    answer.flags.length > 0 &&
+    (state === "shown" || state === "partly_masked")
+  ) {
+    state = "hidden";
+    shownBody = null;
+    points = Math.max(points, MODEL_POINTS);
+    reason = "둥지 지킴이 판정";
+    ruleHits.push(...answer.flags.map((f) => `model:${f}`));
+  }
+  return { state, shownBody, points, reason, ruleHits };
+}
+
+// 늦게 온 판정: 점수를 적고, 모델이 걸면 그 글을 가려요(새 글 · 고친 글 같이 써요).
+async function judgeLate(
+  admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  channel: Channel,
+  line: ChatLine,
+  judging: Promise<JudgeAnswer | null>,
+) {
+  const late = await judging;
+  if (!late) return;
+  if (
+    modelActs() &&
+    late.flags.length > 0 &&
+    (line.state === "shown" || line.state === "partly_masked")
+  ) {
+    const reasonText = "둥지 지킴이 판정(늦게 옴)";
+    let res = await admin.rpc("hide_chat_late", {
+      p_message_id: line.id,
+      p_hits: late.flags.map((f) => `model:${f}`),
+      p_model_scores: late.scores,
+      p_judge_ms: late.ms,
+      p_points: MODEL_POINTS,
+      p_reason: reasonText,
+    });
+    if (missingFunction(res.error)) {
+      res = await admin.rpc("hide_chat", {
+        p_message_id: line.id,
+        p_model_scores: late.scores,
+        p_judge_ms: late.ms,
+        p_points: MODEL_POINTS,
+        p_reason: reasonText,
+      });
+    }
+    const hidden = res.data as {
+      ok?: boolean;
+      sanction?: SanctionRow | null;
+    } | null;
+    if (hidden?.ok) {
+      await channel
+        .httpSend(CHANNEL_EVENTS.hide, { id: line.id })
+        .catch(() => undefined);
+      await sendSanctionEvent(channel, hidden.sanction ?? null);
+    }
+  } else {
+    await admin.rpc("record_chat_scores", {
+      p_message_id: line.id,
+      p_model_scores: late.scores,
+      p_judge_ms: late.ms,
+    });
+  }
+}
+
+function toSanction(row: SanctionRow | null | undefined) {
+  return row
+    ? {
+        kind: row.kind,
+        minutes: row.minutes,
+        endsAt: row.ends_at,
+        reason: row.reason,
+      }
+    : null;
+}
+
+type EditChatRow =
+  | { ok: false; code: string; ends_at?: string; sanction?: SanctionRow | null }
+  | {
+      ok: true;
+      message: {
+        id: number;
+        nickname: string | null;
+        shown_body: string | null;
+        state: ChatLine["state"];
+        created_at: string;
+        edited_at: string;
+      };
+      sanction: SanctionRow | null;
+    };
+
+const EDIT_CODES = [
+  ...GATE_CODES,
+  "no_message",
+  "not_owner",
+  "deleted",
+  "not_editable",
+  "same",
+] as const;
+
+// 내 채팅 고치기(12/7 석이 요청, DB 변경 23번, 가안): 고친 글도 새 글과 같은 판정을 받고,
+// edit_chat()이 문 앞 확인 · 고치기 전 글 남기기 · 벌점을 한 번에 해요. 가린 뒤의 글만 'edit' 알림으로 내보내요.
+export async function editChat(input: {
+  nestId: number;
+  messageId: number;
+  body: string;
+  accessToken: string;
+}): Promise<SendResult> {
+  const pub = getSupabase();
+  const admin = getSupabaseAdmin();
+  if (!pub || !admin) return { ok: false, code: "no_config" };
+  if (
+    typeof input?.body !== "string" ||
+    typeof input.accessToken !== "string" ||
+    !Number.isInteger(input.messageId) ||
+    input.messageId <= 0
+  )
+    return { ok: false, code: "error" };
+  const body = input.body.trim();
+  if (isBlankChat(body)) return { ok: false, code: "empty" };
+  if (body.length > CHAT_MAX_CHARS) return { ok: false, code: "too_long" };
+  if (!Number.isInteger(input.nestId) || input.nestId <= 0)
+    return { ok: false, code: "no_nest" };
+
+  const { data: auth, error: authError } = await pub.auth.getUser(
+    input.accessToken,
+  );
+  if (authError || !auth.user) return { ok: false, code: "not_signed_in" };
+  const userId = auth.user.id;
+
+  const rules = applyRules(body);
+  const judging = startJudge(body, rules);
+  const early = await Promise.race([judging, lateAfterWait()]);
+  const answer: JudgeAnswer | null = early === "late" ? null : early;
+  const v = verdict(rules, answer);
+
+  const { data, error } = await admin.rpc("edit_chat", {
+    p_message_id: input.messageId,
+    p_user_id: userId,
+    p_body: body,
+    p_shown_body: v.shownBody,
+    p_state: v.state,
+    p_rule_hits: v.ruleHits,
+    p_model_scores: answer?.scores ?? null,
+    p_judge_ms: answer?.ms ?? null,
+    p_points: v.points,
+    p_reason: v.reason,
+  });
+  if (error || !data) {
+    console.error(
+      "[chat] edit_chat 실패",
+      safeLog(error?.code),
+      safeLog(error?.message),
+    );
+    return { ok: false, code: "error" };
+  }
+  const row = data as EditChatRow;
+  const channel = admin.channel(`nest:${input.nestId}`, {
+    config: { private: true },
+  });
+  if (!row.ok) {
+    await sendSanctionEvent(channel, row.sanction ?? null);
+    if (row.code === "blocked")
+      return { ok: false, code: "blocked", messageId: input.messageId };
+    const code = (EDIT_CODES as readonly string[]).includes(row.code)
+      ? (row.code as (typeof EDIT_CODES)[number])
+      : "error";
+    return { ok: false, code, endsAt: row.ends_at };
+  }
+
+  const line: ChatLine = {
+    id: row.message.id,
+    nickname: row.message.nickname,
+    shownBody: row.message.shown_body,
+    state: row.message.state,
+    createdAt: row.message.created_at,
+    editedAt: row.message.edited_at,
+  };
+  // 가려졌으면 'hide'로, 아니면 고친 글을 내보내요.
+  if (line.state === "hidden")
+    await channel
+      .httpSend(CHANNEL_EVENTS.hide, { id: line.id })
+      .catch(() => undefined);
+  else await channel.httpSend(CHANNEL_EVENTS.edit, line).catch(() => undefined);
+  await sendSanctionEvent(channel, row.sanction);
+  if (early === "late") after(() => judgeLate(admin, channel, line, judging));
+
+  return {
+    ok: true,
+    line,
+    nickname: null,
+    notice:
+      line.state === "shown"
+        ? null
+        : `${v.reason ?? "둥지 지킴이 판정"} 때문에 ${line.state === "hidden" ? "가린 채팅이 됐어요" : "일부를 가렸어요"}.`,
+    sanction: toSanction(row.sanction),
   };
 }
 

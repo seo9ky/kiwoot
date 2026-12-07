@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { explainChat, sendChat } from "@/app/nest/[id]/chat-actions";
+import { editChat, explainChat, sendChat } from "@/app/nest/[id]/chat-actions";
 import {
   CHANNEL_EVENTS,
   CHAT_MAX_CHARS,
@@ -102,9 +102,25 @@ const FAIL_TEXT: Record<FailCode, string> = {
   frozen: "채팅창이 얼어 있어요. 잠시 뒤에 보내 주세요.",
   too_fast: "너무 빨리 보내고 있어요. 1초 뒤에 다시 보내 주세요.",
   blocked: "보낼 수 없는 내용이라 전송을 막았어요.",
+  no_message: "채팅을 찾지 못했어요.",
+  not_owner: "내 채팅만 고칠 수 있어요.",
+  deleted: "지운 채팅이라 고칠 수 없어요.",
+  not_editable: "가린 채팅은 고칠 수 없어요.",
+  same: "고친 곳이 없어요.",
   ...NICKNAME_TEXT,
   error: "보내지 못했어요. 잠시 뒤 다시 보내 주세요.",
 };
+
+// 지우기 결과(delete_chat의 code, DB 변경 23번). 가안이에요.
+const DELETE_TEXT: Record<string, string> = {
+  done: "채팅을 지웠어요.",
+  closed: "닫힌 둥지의 채팅은 지울 수 없어요.",
+  not_deletable: "가린 채팅은 지울 수 없어요.",
+  not_owner: "내 채팅만 지울 수 있어요.",
+  no_message: "채팅을 찾지 못했어요.",
+  not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
+};
+const DELETE_FAIL = "지우지 못했어요. 잠시 뒤 다시 해 주세요.";
 
 // 신고 결과(report_chat의 code). 가안이에요.
 const REPORT_TEXT: Record<string, string> = {
@@ -170,6 +186,8 @@ type RecentRow = {
   shown_body: string | null;
   state: ChatLine["state"];
   created_at: string;
+  edited_at?: string | null; // chat_page()만(DB 변경 23번)
+  deleted?: boolean;
 };
 
 function toLines(data: unknown): ChatLine[] {
@@ -179,7 +197,30 @@ function toLines(data: unknown): ChatLine[] {
     shownBody: r.shown_body,
     state: r.state,
     createdAt: r.created_at,
+    editedAt: r.edited_at ?? null,
+    deleted: Boolean(r.deleted),
   }));
+}
+
+// 지난 채팅 한 쪽: 새 함수 chat_page()(고친 시각 · 지웠는지)로 읽고, 없으면(23번 전) recent_chat()으로 읽어요.
+let chatPageMissing = false;
+async function readChatPage(
+  db: NonNullable<ReturnType<typeof getSupabaseBrowser>>,
+  nestId: number,
+  beforeId: number | null,
+  limit: number,
+) {
+  const args = {
+    p_nest_id: nestId,
+    p_limit: limit,
+    ...(beforeId === null ? {} : { p_before_id: beforeId }),
+  };
+  if (!chatPageMissing) {
+    const res = await db.rpc("chat_page", args);
+    if (!missingFunction(res.error)) return res;
+    chatPageMissing = true;
+  }
+  return db.rpc("recent_chat", args);
 }
 
 // DB 함수가 아직 없을 때(DB 변경 20번 전)
@@ -297,7 +338,9 @@ export function ChatSheet({
     up: boolean;
     byKeyboard: boolean;
   } | null>(null);
-  const [busy, setBusy] = useState<"feed" | "report" | null>(null);
+  const [busy, setBusy] = useState<"feed" | "report" | "delete" | null>(null);
+  // 내 채팅 고치는 중(12/7 석이 요청): 입력창에 그 글을 넣고, 보내면 editChat()으로 가요.
+  const [editing, setEditing] = useState<{ id: number } | null>(null);
   const [reasons, setReasons] = useState<Record<number, string | null>>({});
   const [newBarId, setNewBarId] = useState<number | null>(null);
   const [appeal, setAppeal] = useState<{
@@ -588,10 +631,7 @@ export function ChatSheet({
       const start = seq;
       starts.push(start);
       try {
-        const { data, error } = await db.rpc("recent_chat", {
-          p_nest_id: nestId,
-          p_limit: PAGE_SIZE,
-        });
+        const { data, error } = await readChatPage(db, nestId, null, PAGE_SIZE);
         if (cancelled || error) return false;
         const page = toLines(data).reverse();
         const replay = log.filter((x) => x.seq > start).map((x) => x.ev);
@@ -677,7 +717,10 @@ export function ChatSheet({
           // 지금 채팅방에 있는 사람: 이용자 id 하나로 들어와 있다고 알리고, 모인 수를 세요(같은 사람의 여러 탭은 1명).
           // 채팅 알림 채널과 따로 둬서, 이 채널이 안 붙어도 채팅은 그대로 돼요(DB 변경 21번 전에는 수만 빠져요).
           const people = db.channel(`nest:${nestId}:people`, {
-            config: { private: true, presence: { key: uid ?? crypto.randomUUID() } },
+            config: {
+              private: true,
+              presence: { key: uid ?? crypto.randomUUID() },
+            },
           });
           presence = people;
           people
@@ -702,6 +745,16 @@ export function ChatSheet({
                 if (!atBottom.current) setNewBarId(line.id);
                 requestInfo([line.id]);
                 requestCounts();
+              },
+            )
+            .on("broadcast", { event: CHANNEL_EVENTS.edit }, ({ payload }) => {
+              apply({ type: "edit", line: payload as ChatLine });
+            })
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.remove },
+              ({ payload }) => {
+                apply({ type: "delete", id: (payload as { id: number }).id });
               },
             )
             .on("broadcast", { event: CHANNEL_EVENTS.hide }, ({ payload }) => {
@@ -935,7 +988,7 @@ export function ChatSheet({
   }
 
   function openMenu(line: ChatLine, row: HTMLElement, byKeyboard: boolean) {
-    if (!open || line.state === "hidden") return;
+    if (!open || line.state === "hidden" || line.deleted) return;
     const list = listRef.current;
     let up = false;
     if (list) {
@@ -1019,6 +1072,49 @@ export function ChatSheet({
     }
   }
 
+  // 내 채팅 고치기: 입력창에 그 글을 넣어요(보이는 채팅만).
+  function startEdit() {
+    const target = menu;
+    setMenu(null);
+    if (!target) return;
+    const line = linesRef.current.find((l) => l.id === target.id);
+    if (!line || line.state !== "shown" || line.deleted || !line.shownBody)
+      return;
+    setEditing({ id: line.id });
+    setText(line.shownBody);
+    setEditorOpen(false);
+  }
+
+  // 내 채팅 지우기: delete_chat()이 지우고 모두에게 알려요. 흔적('삭제된 채팅입니다')은 남아요.
+  async function removeChat() {
+    const target = menu;
+    const db = getSupabaseBrowser();
+    if (!db || !target || busy) return;
+    setBusy("delete");
+    try {
+      const { data, error } = await db.rpc("delete_chat", {
+        p_message_id: target.id,
+      });
+      const answer = data as { ok: boolean; code?: string } | null;
+      if (error || !answer) say(DELETE_FAIL);
+      else if (answer.ok) {
+        say(DELETE_TEXT.done);
+        setLines((prev) =>
+          applyLineEvent(prev, { type: "delete", id: target.id }),
+        );
+        if (editing?.id === target.id) {
+          setEditing(null);
+          setText("");
+        }
+      } else say(DELETE_TEXT[answer.code ?? ""] ?? DELETE_FAIL);
+    } catch {
+      say(DELETE_FAIL);
+    } finally {
+      setBusy(null);
+      setMenu(null);
+    }
+  }
+
   // 줄 컴포넌트에 넘기는 동작은 늘 같은 것(memo가 깨지지 않게)이고, 부를 때 최신 함수를 써요.
   const handlers = useRef<RowActions | null>(null);
   useEffect(() => {
@@ -1027,6 +1123,8 @@ export function ChatSheet({
       openMenu,
       feed: () => void giveFeed(),
       report: () => void sendReport(),
+      edit: () => startEdit(),
+      remove: () => void removeChat(),
     };
   });
   const rowActions = useMemo<RowActions>(
@@ -1035,6 +1133,8 @@ export function ChatSheet({
       openMenu: (l, el, k) => handlers.current?.openMenu(l, el, k),
       feed: () => handlers.current?.feed(),
       report: () => handlers.current?.report(),
+      edit: () => handlers.current?.edit(),
+      remove: () => handlers.current?.remove(),
     }),
     [],
   );
@@ -1113,11 +1213,12 @@ export function ChatSheet({
     if (!db || !first || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const { data, error } = await db.rpc("recent_chat", {
-        p_nest_id: nestId,
-        p_before_id: first.id,
-        p_limit: PAGE_SIZE,
-      });
+      const { data, error } = await readChatPage(
+        db,
+        nestId,
+        first.id,
+        PAGE_SIZE,
+      );
       if (error) {
         say("이전 채팅을 불러오지 못했어요. 다시 눌러 주세요.");
         return;
@@ -1156,10 +1257,64 @@ export function ChatSheet({
       blocked = { kind: "wait", text: "채팅에 들어가지 못해 읽기만 돼요" };
   }
 
+  function submitEdit(id: number, body: string) {
+    startTransition(async () => {
+      try {
+        const db = getSupabaseBrowser();
+        const { data } = (await db?.auth.getSession()) ?? { data: null };
+        const token = data?.session?.access_token;
+        if (!token) {
+          say(FAIL_TEXT.not_signed_in);
+          return;
+        }
+        const result = await editChat({
+          nestId,
+          messageId: id,
+          body,
+          accessToken: token,
+        });
+        if (result.ok) {
+          setEditing(null);
+          setText("");
+          setLines((prev) =>
+            result.line.state === "hidden"
+              ? applyLineEvent(prev, { type: "hide", id })
+              : applyLineEvent(prev, { type: "edit", line: result.line }),
+          );
+          if (result.line.state === "hidden") rememberMine(id, "hidden");
+          say(result.notice ?? "채팅을 고쳤어요.");
+          if (result.sanction) await loadMine();
+        } else {
+          say(
+            result.code === "blocked"
+              ? "보낼 수 없는 내용이라 고치지 않았어요."
+              : FAIL_TEXT[result.code],
+          );
+          if (
+            ["deleted", "not_editable", "no_message", "not_owner"].includes(
+              result.code,
+            )
+          ) {
+            setEditing(null);
+            setText("");
+          }
+          if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
+            await loadMine();
+        }
+      } catch {
+        say("고치지 못했어요. 잠시 뒤 다시 해 주세요.");
+      }
+    });
+  }
+
   function submit() {
     const db = getSupabaseBrowser();
     const body = text.trim();
     if (!db || isBlankChat(body) || pending || blocked) return;
+    if (editing) {
+      submitEdit(editing.id, body);
+      return;
+    }
     startTransition(async () => {
       try {
         const { data } = await db.auth.getSession();
@@ -1285,9 +1440,7 @@ export function ChatSheet({
         expanded={mode === "full"}
         toggleLabel={mode === "full" ? "채팅 줄이기" : "채팅 펼치기"}
         closesAt={closesAt}
-        counts={
-          counts && { ...counts, people: open ? here : counts.people }
-        }
+        counts={counts && { ...counts, people: open ? here : counts.people }}
         onToggle={() => onMode(TAP[mode])}
         onDragStart={dragStart}
         onDragEnd={dragEnd}
@@ -1526,6 +1679,11 @@ export function ChatSheet({
               blocked={blocked}
               pending={pending}
               onSubmit={submit}
+              editing={editing !== null}
+              onCancelEdit={() => {
+                setEditing(null);
+                setText("");
+              }}
             />
           ) : (
             <div className="flex h-[56px] shrink-0 items-center border-t border-[#eeeef2] px-[12px] py-[8px]">

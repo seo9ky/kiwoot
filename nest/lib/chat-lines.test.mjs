@@ -107,3 +107,38 @@ test("안내 줄은 그 시각까지 온 채팅 뒤에 와요", () => {
     ["b", 1, 2, "a", "d", 5, "c"],
   );
 });
+
+test("고친 글은 그 자리에서 바뀌고, 목록에 없으면 넣지 않아요", () => {
+  const edited = {
+    ...line(2),
+    shownBody: "고친 글",
+    editedAt: "2026-12-07T00:00:00Z",
+  };
+  let lines = applyLineEvent([line(1), line(2)], {
+    type: "edit",
+    line: edited,
+  });
+  assert.equal(lines[1].shownBody, "고친 글");
+  assert.equal(lines[1].editedAt, "2026-12-07T00:00:00Z");
+  const same = [line(1)];
+  assert.equal(applyLineEvent(same, { type: "edit", line: edited }), same);
+});
+
+test("지운 글은 흔적만 남고, 늦게 온 고침으로 되살아나지 않아요", () => {
+  let lines = applyLineEvent([line(1), line(2)], { type: "delete", id: 2 });
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1].deleted, true);
+  assert.equal(lines[1].shownBody, null);
+  const again = applyLineEvent(lines, { type: "delete", id: 2 });
+  assert.equal(again, lines);
+  lines = applyLineEvent(lines, {
+    type: "edit",
+    line: {
+      ...line(2),
+      shownBody: "고친 글",
+      editedAt: "2026-12-07T00:00:00Z",
+    },
+  });
+  assert.equal(lines[1].deleted, true);
+  assert.equal(lines[1].shownBody, null);
+});
