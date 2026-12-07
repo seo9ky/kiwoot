@@ -43,6 +43,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 23. `migrations/20261207170000_chat_edit_delete.sql` — 내 채팅 고치기 · 지우기(가안): `chat_messages`에 `edited_at` · `deleted_at` 칸, 고치기 전 글 `chat_message_edits`(운영자용, 정책 없음), 지난 채팅 새 읽기 `chat_page()`(고친 시각 · 지웠는지), 고치기 `edit_chat()`(서버만, 판정을 다시 받음, 새 글과 같은 문 앞 확인), 지우기 `delete_chat()`(본인, 원문은 남기고 화면에는 '삭제된 채팅입니다'). 옛 `recent_chat()`은 모양 그대로 두고 지운 글의 글만 감춰요. 지우는 SQL 없음. 적용 전에는 메뉴의 고치기 · 지우기가 '하지 못했어요'로 끝나고 채팅은 그대로 돼요
 24. `migrations/20261207180000_stock_room_brief.sql` — 종목 시트의 종목방 칸: `stock_room_brief()` 한 함수가 마지막 거래일 종가와 전 거래일 대비 %(키움 일봉, SQL이 계산), 이 둥지 채팅에서 종목 이름을 말한 사람 수, 그 가운데 최근 채팅 한 줄(가린 뒤 글)을 돌려줘요. 투표 수는 쓰지 않아요. 지우는 SQL 없음. 적용 전에는 종목방 칸에 이름만 나와요
 25. `migrations/20261207190000_feed_cancel.sql` — 모이 취소(가안): 취소하기 `take_back_feed()`(열린 둥지만, 본인이 준 모이 한 줄만 지움 · 1분에 10번), 취소 기록 `chat_feed_cancels`(정책 없음), 내가 모이를 준 글 `chat_my_feeds()`. **조건 있는 delete가 있어요(본인 모이 한 줄)**. drop · truncate · 조건 없는 delete 없음. 적용 전에는 메뉴가 늘 '모이 주기'이고 채팅은 그대로 돼요
+26. `migrations/20261207200000_community_join.sql` — 커뮤니티 가입(가안): `profiles`에 고른 그림 `avatar`(face-01~21만) · 가입 시각 `joined_at` 칸, 가입하기 `join_community()`(서버만, 닉네임은 바꾸지 않음), 내 가입 상태 `my_join()`(로그인한 본인), 채팅 줄 얼굴 `profile_avatars()`(닉네임 200개까지, 그림을 고른 사람만). 지우는 SQL 없음. 적용 전에는 04에서 가입 화면을 거치지 않고 전처럼 둥지로 가요
 
 그때그때 쓰는 파일:
 

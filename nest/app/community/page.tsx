@@ -9,6 +9,7 @@ import {
 } from "@/components/community/HostChrome";
 import { HostSections } from "@/components/community/HostSections";
 import { KiwootCard, KiwootCardFallback } from "@/components/NestStories";
+import { JoinGate } from "@/components/join/JoinGate";
 
 // 04 커뮤니티 탭(피그마 04). 키웃키웃은 영웅문S# 앱 안에 들어가는 서비스예요.
 // 영웅문S# 커뮤니티 탭에서 '키움증권알리미' 카드 자리를 '키웃키웃' 카드로 바꾼 화면이고,
@@ -24,9 +25,11 @@ export default function Home() {
       <AppHeader />
       <AppTabs />
       <div className="flex min-h-0 w-full flex-[1_0_0] flex-col items-start gap-[15px] overflow-y-auto overflow-x-clip px-[19px] pb-[96px] pt-[9px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <Suspense fallback={<KiwootCardFallback />}>
-          <KiwootCard />
-        </Suspense>
+        <JoinGate>
+          <Suspense fallback={<KiwootCardFallback />}>
+            <KiwootCard />
+          </Suspense>
+        </JoinGate>
         <HostSections />
       </div>
       <BottomBand />
