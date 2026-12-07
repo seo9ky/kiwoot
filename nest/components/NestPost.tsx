@@ -76,10 +76,12 @@ export function NestPost({
       </div>
 
       {/* 'AI 요약' 표시는 '원문 보기' 링크처럼 제목 마지막 낱말 뒤에 이어 붙고, 넘치면 통째로 다음 줄로 가요(12/7 석이 요청).
-          영웅문S# 'AI says' 카드의 회색 느낌표 모양을 작게 줄였어요. */}
+          영웅문S# 'AI says' 카드의 회색 느낌표 모양을 작게 줄였어요.
+          제목과의 틈(약 16px)은 여백이 아니라 넓힌 띄어쓰기라서, 다음 줄로 내려가면 앞 줄 끝에 남고 들여쓰기가 생기지 않아요. */}
       <h1 className="text-[20px] leading-[28px] font-bold break-keep text-[#222]">
         {title}
-        <span className="ml-[16px] inline-flex translate-y-[-1px] items-center gap-[2px] align-middle text-[11px] leading-[14px] font-normal tracking-normal whitespace-nowrap text-[#999]">
+        <span className="[word-spacing:11px]"> </span>
+        <span className="inline-flex translate-y-[-1px] items-center gap-[2px] align-middle text-[11px] leading-[14px] font-normal tracking-normal whitespace-nowrap text-[#999]">
           <svg
             aria-hidden
             viewBox="0 0 16 16"
