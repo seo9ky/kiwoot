@@ -84,6 +84,7 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         isDemo={nest.isDemo}
         post={
           <NestPost
+            nestId={nest.id}
             title={nest.title}
             oneLine={nest.oneLine}
             postBody={nest.postBody}
