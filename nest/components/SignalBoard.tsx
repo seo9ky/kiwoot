@@ -292,12 +292,10 @@ export function SignalBoard({
             )}
           </div>
           <div
-            className={`mt-[2px] flex h-[16px] items-center justify-between text-[12px] leading-[16px] font-medium ${
-              open ? "pr-[72px]" : "pr-[24px]"
-            }`}
+            className="mt-[2px] flex h-[16px] items-center justify-between text-[12px] leading-[16px] font-medium"
           >
             <span className="text-[#999]">종목</span>
-            <span className="flex w-[124px] justify-between">
+            <span className="flex w-[144px] justify-between">
               <span style={{ color: BLUE }}>하락</span>
               <span className="text-[#666]">무반응</span>
               <span style={{ color: PINK }}>상승</span>
@@ -368,23 +366,9 @@ export function SignalBoard({
                           )}
                         </span>
                       </span>
+                      {/* 12/7 석이 요청: 내 투표 뱃지 · 화살표를 빼고 그래프를 오른쪽 끝에 맞춰요 */}
+                      <RowLabel>과거 시그널</RowLabel>
                       <SignalCell row={r} />
-                      {open ? (
-                        <span className="flex w-[64px] shrink-0 justify-end">
-                          {tally[r.stockId]?.mine ? (
-                            <MyVoteTag direction={tally[r.stockId].mine!} />
-                          ) : (
-                            <Chevron color="#bbb" />
-                          )}
-                        </span>
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src="/figma/05/icon-chevron-16.svg"
-                          alt=""
-                          className="size-[16px] shrink-0"
-                        />
-                      )}
                     </span>
                     <VoteResultLine
                       tally={tally[r.stockId]}
@@ -1109,21 +1093,19 @@ function VoteResultLine({
           ? "투표하면 보여요"
           : "표 없음";
   return (
-    <span className="flex h-[24px] w-full items-start gap-[8px] pb-[8px]">
-      <span className="min-w-0 flex-1 truncate pl-[35px] text-[12px] leading-[16px] font-medium text-[#666]">
-        투표 결과
-      </span>
+    <span className="flex h-[24px] w-full items-start justify-end gap-[8px] pb-[8px]">
+      <RowLabel>{open ? "투표 진행 중" : "투표 결과"}</RowLabel>
       {pct ? (
-        <span className="flex h-[16px] w-[124px] shrink-0 items-center gap-[4px]">
+        <span className="flex h-[16px] w-[144px] shrink-0 items-center gap-[4px]">
           <span
-            className="flex w-[18px] justify-end text-[12px] leading-[16px] font-bold whitespace-nowrap"
+            className="flex w-[28px] justify-end text-[11px] leading-[16px] font-bold whitespace-nowrap"
             style={{ color: BLUE }}
           >
             {pct.down}%
           </span>
           <VoteMiniBar downPct={pct.down} />
           <span
-            className="flex w-[18px] justify-start text-[12px] leading-[16px] font-bold whitespace-nowrap"
+            className="flex w-[28px] justify-start text-[11px] leading-[16px] font-bold whitespace-nowrap"
             style={{ color: PINK }}
           >
             {pct.up}%
@@ -1131,14 +1113,10 @@ function VoteResultLine({
         </span>
       ) : (
         // 아직 비율이 없으면 회색 빈 막대 안에 까닭을 적어요.
-        <span className="flex h-[16px] w-[124px] shrink-0 items-center justify-center rounded-[8px] bg-[#f1f1f5] text-[11px] leading-[16px] text-[#999]">
+        <span className="flex h-[16px] w-[144px] shrink-0 items-center justify-center rounded-[8px] bg-[#f1f1f5] text-[11px] leading-[16px] text-[#999]">
           {hint}
         </span>
       )}
-      <span
-        aria-hidden
-        className={`shrink-0 ${open ? "w-[64px]" : "w-[16px]"}`}
-      />
     </span>
   );
 }
@@ -1272,18 +1250,27 @@ function StockMark({
 }
 
 // 하락 수 · 막대 · 상승 수(피그마 05). 근거가 모자라면 막대 대신 '근거 부족'.
+// 그래프 바로 왼쪽의 작은 제목(과거 시그널 · 투표 진행 중 · 투표 결과)
+function RowLabel({ children }: { children: string }) {
+  return (
+    <span className="shrink-0 text-[11px] leading-[16px] font-medium whitespace-nowrap text-[#999]">
+      {children}
+    </span>
+  );
+}
+
 function SignalCell({ row }: { row: StockRow }) {
   if (!row.enough)
     return (
-      <span className="flex w-[124px] shrink-0 justify-center text-[12px] leading-[19px] text-[#999]">
+      <span className="flex w-[144px] shrink-0 justify-center text-[12px] leading-[19px] text-[#999]">
         근거 부족 · {row.cases}건
       </span>
     );
   const parts = signalBar(row.down, row.none, row.up);
   return (
-    <span className="flex w-[124px] shrink-0 items-center gap-[4px]">
+    <span className="flex w-[144px] shrink-0 items-center gap-[4px]">
       <span
-        className="w-[18px] text-center text-[16px] leading-[19px] font-bold"
+        className="w-[28px] text-center text-[16px] leading-[19px] font-bold"
         style={{ color: row.down > 0 ? BLUE : "#999" }}
       >
         {row.down}
@@ -1302,49 +1289,11 @@ function SignalCell({ row }: { row: StockRow }) {
         ))}
       </span>
       <span
-        className="w-[18px] text-center text-[16px] leading-[19px] font-bold"
+        className="w-[28px] text-center text-[16px] leading-[19px] font-bold"
         style={{ color: row.up > 0 ? PINK : "#999" }}
       >
         {row.up}
       </span>
     </span>
-  );
-}
-
-function MyVoteTag({ direction }: { direction: "up" | "down" }) {
-  const up = direction === "up";
-  const color = up ? PINK : BLUE;
-  return (
-    <span
-      className="flex shrink-0 items-center gap-[2px] rounded-[6px] px-[5px] py-[2px] text-[11px] leading-[14px] font-medium whitespace-nowrap"
-      style={{ background: up ? "#ffeeee" : "#edf2ff", color }}
-    >
-      <svg viewBox="0 0 12 12" className="size-[10px]" aria-hidden>
-        <path
-          d="M2.5 6.2 4.9 8.5 9.5 3.6"
-          fill="none"
-          stroke={color}
-          strokeWidth="1.35"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {DIRECTION_TEXT[direction]}
-    </span>
-  );
-}
-
-function Chevron({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 14 14" className="size-[14px]" aria-hidden>
-      <path
-        d="M5.5 3 9.5 7l-4 4"
-        fill="none"
-        stroke={color}
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
