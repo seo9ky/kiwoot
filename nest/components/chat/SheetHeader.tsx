@@ -86,7 +86,7 @@ export function SheetHeader({
             {counts.people !== null && (
               <Count
                 icon="/figma/06/icon-people.svg"
-                label="참여"
+                label={open ? "지금 채팅방에 있는 사람" : "참여"}
                 value={counts.people}
               />
             )}

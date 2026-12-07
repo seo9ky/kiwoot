@@ -30,6 +30,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 18. `migrations/20261206230000_nest_thumbnails.sql` — 04 스토리 원 안 그림: `nests.thumbnail_svg`(SVG 글, 2만 자 이하, `<svg`로 시작). `report/thumbnail.py`가 채워요. 지우는 SQL 없음
 19. `migrations/20261206235000_chat_feeds.sql` — 모이 주기(가안): `chat_feeds` 테이블, 모이 주기 `give_feed()`(한 글에 한 사람 1번, 내 채팅·가린 채팅·닫힌 둥지 안 됨, 1분에 30번), 둥지마다 모이·채팅 수 `nest_activity()`. 지우는 SQL 없음
 20. `migrations/20261207000000_review_fixes.sql` — 12/6 전체 검토에서 찾은 DB 문제 고치기. 지우는 SQL 없음(drop·truncate·조건 없는 delete 없음). **권한을 거두는 revoke와 닉네임 길이 제약(1~20자)이 있어요**
+21. `migrations/20261207150000_chat_presence.sql` — 채팅방에 지금 있는 사람 수(Realtime Presence). `nest:<id>:people` 채널의 presence 받기 · 알리기 정책 두 개. 지우는 SQL 없음. 적용 전에는 채팅 시트 머리의 인원 수가 빠질 뿐 채팅은 그대로 돼요
     - 서버(service_role)가 채팅의 판정 칸(원문 빼고)을 읽게: '이유 보기'·운영자 '판정 현황'
     - 채팅창 자동 얼리기 기준 고침(분당 10건 · 같은 문장 3번 · 가린 채팅 2건 · 신고한 사람 5명, 가안), 알림에 얼린 시간·조건
     - 벌점·조치를 `add_penalty()` 하나로: 12점을 넘긴 뒤 다른 둥지, 늦은 판정(`hide_chat_late()`)도 조치를 따져요. 같은 사람의 보내기를 한 줄로 세워요

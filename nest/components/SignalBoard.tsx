@@ -244,8 +244,12 @@ export function SignalBoard({
     <>
       <section className="relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
         <div className="flex flex-col gap-[6px]">
-          <div className="flex h-[30px] items-center justify-between gap-[10px] max-[400px]:gap-[6px]">
-            <div className="flex min-w-0 flex-1 items-center gap-[8px] max-[400px]:gap-[6px]">
+          <div className="flex min-h-[30px] flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] max-[400px]:gap-x-[6px]">
+            <div
+              className={`flex h-[30px] items-center gap-[8px] max-[400px]:gap-[6px] ${
+                searching || q ? "min-w-0 flex-1" : ""
+              }`}
+            >
               <h2
                 className={`shrink-0 leading-[30px] font-bold text-[#222] max-[400px]:text-[17px] ${
                   open ? "text-[19px]" : "text-[22px]"
@@ -283,16 +287,20 @@ export function SignalBoard({
                     />
                   </button>
                 ))}
+              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요. */}
+              {open && !(searching || q) && (
+                <SortMenu value={sort} onChange={setSort} />
+              )}
             </div>
             {/* 하락 · 무반응 · 상승 머리글은 제목 줄 오른쪽에, 종목 줄의 신호 칸(144px)과 > 자리(24px) 위에 맞춰요(12/7 석이 요청).
                 검색창을 펼친 동안은 검색창이 줄 끝까지 쓰도록 숨겨요. */}
             {!(searching || q) && (
               <span
                 aria-hidden
-                className="mr-[24px] flex w-[144px] shrink-0 justify-between text-[12px] leading-[16px] font-medium"
+                className="mr-[24px] ml-auto grid w-[144px] shrink-0 grid-cols-[28px_80px_28px] gap-x-[4px] text-center text-[13px] leading-[16px] font-bold whitespace-nowrap"
               >
                 <span style={{ color: BLUE }}>하락</span>
-                <span className="text-[#666]">무반응</span>
+                <span className="text-[#555]">무반응</span>
                 <span style={{ color: PINK }}>상승</span>
               </span>
             )}
@@ -323,7 +331,7 @@ export function SignalBoard({
           <ul
             className={`flex flex-col overflow-y-auto overscroll-contain ${
               expanded || q ? "" : "max-h-[212px]"
-            } ${open ? "pb-[48px]" : ""}`}
+            }`}
           >
             {shown.map((r, i) => {
               const held = showHeld && isDemoHeld(r.name);
@@ -388,12 +396,6 @@ export function SignalBoard({
           <span className="text-[14px] leading-[19px] text-[#666]">
             투표 마감 · {footer}
           </span>
-        )}
-        {open && (
-          // 정렬 버튼은 카드 오른쪽 아래에 떠 있어요(12/7 석이 요청). 목록 끝에 자리를 비워 마지막 줄을 가리지 않아요.
-          <div className="absolute right-[16px] bottom-[16px] z-10">
-            <SortMenu value={sort} onChange={setSort} />
-          </div>
         )}
       </section>
 
@@ -468,14 +470,16 @@ function SortMenu({
         aria-expanded={show}
         onClick={() => setShow((v) => !v)}
         aria-label={`정렬 · ${SORT_LABEL[value]}`}
-        className={`flex h-[40px] items-center gap-[6px] rounded-full pr-[16px] pl-[13px] text-[14px] leading-[17px] font-bold text-white shadow-[0px_6px_16px_0px_rgba(106,66,222,0.35)] transition-colors ${
-          show ? "bg-[#5733c4]" : "bg-[#6a42de] active:bg-[#5733c4]"
+        className={`relative flex size-[26px] items-center justify-center rounded-full after:absolute after:-inset-[9px] after:content-[''] ${
+          show
+            ? "bg-[#f4f1ff] text-[#6a42de]"
+            : "bg-[#f4f4f7] text-[#666] active:bg-[#e9e9ef]"
         }`}
       >
         <svg
           aria-hidden
           viewBox="0 0 16 16"
-          className="size-[16px]"
+          className="size-[14px]"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
@@ -483,13 +487,12 @@ function SortMenu({
         >
           <path d="M2.5 4h11M4.5 8h7M6.5 12h3" />
         </svg>
-        {SORT_LABEL[value]}
       </button>
       {show && (
         <div
           role="menu"
           aria-label="정렬"
-          className="absolute right-0 bottom-[calc(100%+8px)] z-20 flex w-[132px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
+          className="absolute top-[calc(100%+8px)] left-0 z-20 flex w-[132px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
         >
           {SORT_KEYS.map((k) => {
             const on = k === value;
