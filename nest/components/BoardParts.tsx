@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BoardFilterSheet,
   type SheetPage,
@@ -8,7 +15,9 @@ import {
 import { Img } from "@/components/community/Img";
 import {
   filterCount,
+  matchesSearch,
   NO_FILTER,
+  parseSearch,
   passesFilter,
   type BoardFilter,
 } from "@/lib/board-filter";
@@ -19,18 +28,25 @@ export type BoardEntry = {
   id: number;
   open: boolean;
   recent: boolean; // 열린 둥지거나 닫힌 지 5일 안(08 닫힌 줄에 기본으로 나옴)
-  keys: string; // 검색할 글: 나라 이름, 섹터, 제목, 날짜("12/06", "12월 6일")
+  keys: string; // 검색할 글: 나라 이름, '시연용', 섹터, 제목, '열린' · '닫힌'(날짜는 day로 따로 맞춰요)
   sectorNames: string[];
   day: string; // 둥지가 열린 날(서울 날짜 "2026-12-06")
   card: ReactNode;
 };
 
-export function useBoard(entries: BoardEntry[], start: SheetPage | null) {
+// urlSheet: 주소의 ?find=로 바로 연 시트(14. 08 '전체 보기' 카드의 섹터로 찾기 · 날짜로 찾기).
+// 닫으면 주소에서 ?find=를 빼요. 그래야 08로 갔다가 다시 눌러도(이 화면이 숨었다 다시 보여도) 또 열려요.
+export function useBoard(
+  entries: BoardEntry[],
+  urlSheet: SheetPage | null = null,
+) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
-  const [sheet, setSheet] = useState<SheetPage | null>(start);
+  const [ownSheet, setOwnSheet] = useState<SheetPage | null>(null);
+  const [dismissed, setDismissed] = useState(false);
   const [scraps, setScraps] = useState<Set<number>>(new Set());
   const [joined, setJoined] = useState<Set<number>>(new Set());
+  const filterButton = useRef<HTMLButtonElement>(null);
 
   // 스크랩 · 참여 표시는 이 브라우저에만 있어요(lib/marks.ts).
   useEffect(() => {
@@ -41,36 +57,67 @@ export function useBoard(entries: BoardEntry[], start: SheetPage | null) {
     return () => clearTimeout(t);
   }, []);
 
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // 다른 화면으로 갔다 오면 조회 버튼으로 연 시트는 닫혀 있어요.
+  useLayoutEffect(() => () => setOwnSheet(null), []);
+
+  // 주소에서 ?find=가 빠지면 '닫음' 표시를 지워, 다음에 ?find=로 오면 다시 열려요.
+  if (!urlSheet && dismissed) setDismissed(false);
+  const sheet = (dismissed ? null : urlSheet) ?? ownSheet;
+  const closeSheet = () => {
+    setOwnSheet(null);
+    if (urlSheet) {
+      setDismissed(true);
+      // 서버에 다시 묻지 않고 주소만 바꿔요(뒤로 가기 기록도 늘지 않아요).
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  };
+
+  const terms = useMemo(() => parseSearch(query), [query]);
   const shown = entries.filter(
     (e) =>
-      words.every((w) => e.keys.toLowerCase().includes(w)) &&
-      passesFilter(e, filter, { scraps, joined }),
+      matchesSearch(e, terms) && passesFilter(e, filter, { scraps, joined }),
   );
   const active = filterCount(filter);
 
   return {
     query,
     setQuery,
-    words,
+    terms,
     filter,
     setFilter,
     sheet,
-    setSheet,
+    openSheet: () => setOwnSheet("main"),
+    closeSheet,
+    filterButton,
     scraps,
     toggleScrap: (id: number) =>
-      setScraps(new Set(setScrap(id, !scraps.has(id)))),
+      setScraps(new Set(setScrap(scraps, id, !scraps.has(id)))),
     shown,
     active,
-    searching: words.length > 0 || active > 0,
+    searching: terms.length > 0 || active > 0,
   };
 }
 
 export type Board = ReturnType<typeof useBoard>;
 
+// 빈 목록 문구. 스크랩만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
+export function emptyText(
+  board: Board,
+  kind: "열린" | "닫힌",
+  plain: string,
+): string {
+  const { filter, terms, active } = board;
+  const others = terms.length > 0 || active - Number(filter.scrapOnly) > 0;
+  if (filter.scrapOnly)
+    return others
+      ? `조건에 맞는 스크랩한 ${kind} 둥지가 없어요.`
+      : `알을 눌러 둔 ${kind} 둥지가 없어요.`;
+  return others ? `조건에 맞는 ${kind} 둥지가 없어요.` : plain;
+}
+
 // 검색창(12: 검색어가 있으면 지우기) + 조회 버튼(09)
 export function SearchRow({ board }: { board: Board }) {
-  const { query, setQuery, active, filter, setSheet } = board;
+  const { query, setQuery, active, filter, openSheet, filterButton } = board;
   return (
     <div className="flex items-center gap-[8px] px-[20px] pt-[4px] pb-[8px]">
       <label className="flex h-[44px] min-w-0 flex-1 items-center gap-[8px] rounded-[16px] border border-[#ececf0] bg-white px-[14px]">
@@ -106,8 +153,9 @@ export function SearchRow({ board }: { board: Board }) {
         )}
       </label>
       <button
+        ref={filterButton}
         type="button"
-        onClick={() => setSheet("main")}
+        onClick={openSheet}
         aria-label={active > 0 ? `조회 조건 ${active}개 적용 중` : "조회 조건"}
         aria-haspopup="dialog"
         className={`flex size-[44px] shrink-0 items-center justify-center rounded-[16px] border bg-white ${active - Number(filter.scrapOnly) > 0 ? "border-[#6a42de]" : "border-[#ececf0]"}`}
@@ -135,7 +183,7 @@ export function FilterSheet({
   sectors: string[];
   today: string;
 }) {
-  const { sheet, setSheet, filter, setFilter } = board;
+  const { sheet, closeSheet, filter, setFilter, filterButton } = board;
   const nestDays = useMemo(() => new Set(entries.map((e) => e.day)), [entries]);
   if (!sheet) return null;
   return (
@@ -145,11 +193,12 @@ export function FilterSheet({
       nestDays={nestDays}
       today={today}
       start={sheet}
+      returnFocus={filterButton}
       onApply={(f) => {
         setFilter(f);
-        setSheet(null);
+        closeSheet();
       }}
-      onClose={() => setSheet(null)}
+      onClose={closeSheet}
     />
   );
 }
@@ -166,7 +215,7 @@ export function CardWithScrap({
 }) {
   const on = board.scraps.has(entry.id);
   return (
-    <div className="relative shrink-0 snap-start">
+    <div className="relative min-w-0 shrink-0 snap-start">
       {entry.card}
       <button
         type="button"

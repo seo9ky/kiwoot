@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { BoardEntry } from "@/components/BoardParts";
 import { NestBoardCard } from "@/components/NestBoardCard";
 import { isOpen, remainingText, serviceNow } from "@/lib/clock";
@@ -10,7 +11,6 @@ import {
   type NestBoardItem,
   type Result,
 } from "@/lib/nests";
-import { postTime } from "@/lib/room";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
 import {
   agoLabel,
@@ -20,7 +20,8 @@ import {
 } from "@/lib/stories";
 
 // 08 둥지 목록과 14 닫힌 둥지 전체가 함께 쓰는 서버 쪽 준비: 둥지 카드와 검색 글, 섹터 62개.
-// 08은 최근에 연 순서, 14(grid)는 최근에 닫힌 순서예요.
+// 08은 최근에 연 순서이고 카드의 'N분 전'은 열린 뒤 지난 시간,
+// 14(grid)는 최근에 닫힌 순서이고 'N일 전'은 닫힌 뒤 지난 시간이에요.
 export async function loadBoard(grid: boolean): Promise<
   Result<{
     entries: BoardEntry[];
@@ -29,8 +30,10 @@ export async function loadBoard(grid: boolean): Promise<
     today: string;
   }>
 > {
-  // 쿠키를 먼저 읽어 요청 때 그리는 화면으로 정해요(빌드 때 '지금'을 굳히지 않게).
+  // 요청이 온 뒤에 '지금'을 읽어요. 쿠키만으로는 미리 그리기(바로 이동 검사)에서 시각이 굳을 수 있어
+  // connection()까지 기다려요(Next 16 'blocking-prerender-current-time').
   const jar = await cookies();
+  await connection();
   const now = serviceNow();
   const [res, sectorNames] = await Promise.all([
     listNestBoard((n) => !isOpen(n.closesAt, n.closedAt, now)),
@@ -49,28 +52,30 @@ export async function loadBoard(grid: boolean): Promise<
   const items = [...res.data].sort(grid ? byClosed : byOpened);
   const entries: BoardEntry[] = items.map((n) => {
     const open = isOpen(n.closesAt, n.closedAt, now);
-    const date = postTime(n.openedAt).split(" ")[0]; // "12/06"
-    const [mm, dd] = date.split("/").map(Number);
     return {
       id: n.id,
       open,
       recent: recent.has(n.id),
       sectorNames: n.sectorNames,
+      // 날짜 검색("12/6", "12월 6일")은 이 날과 맞춰요(lib/board-filter.ts matchesSearch).
       day: seoulDay(n.openedAt),
       keys: [
         n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
         n.isDemo ? "시연용" : "",
         ...n.sectorNames,
         n.title,
-        date,
-        `${mm}월 ${dd}일`,
         open ? "열린" : "닫힌",
-      ].join(" "),
+      ]
+        .join(" ")
+        .toLowerCase(),
       card: (
         <NestBoardCard
           nest={n}
           open={open}
-          ago={agoLabel(n.openedAt, now)}
+          ago={agoLabel(
+            grid && !open ? (n.closedAt ?? n.closesAt) : n.openedAt,
+            now,
+          )}
           left={open ? remainingText(n.closesAt, now) : null}
           ring={storyRing(open, seen.has(n.id))}
           ratio={open ? remainingRatio(n, now) : 0}

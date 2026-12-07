@@ -58,7 +58,7 @@ export function sectorSummary(selected: string[]): string | null {
 
 export type BoardFilter = {
   scrapOnly: boolean; // 알을 눌러 둔 둥지만(13)
-  joinedOnly: boolean; // 이 브라우저에서 채팅을 쓰거나 투표한 둥지만
+  joinedOnly: boolean; // 이 브라우저에서 투표하거나 채팅을 쓰거나 모이를 준 둥지만
   sectors: string[]; // 고른 섹터 가운데 하나라도 있는 둥지
   day: string | null; // 그날 열린 둥지
 };
@@ -95,6 +95,62 @@ export function passesFilter(
   return true;
 }
 
+// 08 · 14 검색창: 띄어 쓴 낱말이 모두 맞는 둥지만 남아요.
+// - 날짜로 쓴 낱말은 둥지가 열린 날(서울)과 그날로만 맞춰요: "12/6" · "12/06" · "12월 6일" · "12월6일" ·
+//   "2026-12-06". "12월"은 그달, "6일"은 그 날짜예요. 날짜를 글자로 찾지 않아 "1/2"가 11/25에 걸리지 않아요.
+// - 그 밖의 낱말은 나라 이름 · 섹터 · 제목 같은 글(keys)에 들어 있으면 맞아요. 영문은 대소문자를 가리지 않아요.
+export type SearchTerm =
+  | { kind: "word"; text: string }
+  | { kind: "day"; year: number | null; month: number; date: number }
+  | { kind: "month"; month: number }
+  | { kind: "date"; date: number };
+
+const okMonth = (m: number) => m >= 1 && m <= 12;
+const okDate = (d: number) => d >= 1 && d <= 31;
+
+function searchTerm(token: string): SearchTerm {
+  let m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/.exec(token);
+  if (m && okMonth(+m[2]) && okDate(+m[3]))
+    return { kind: "day", year: +m[1], month: +m[2], date: +m[3] };
+  m = /^(\d{1,2})\/(\d{1,2})$/.exec(token);
+  if (m && okMonth(+m[1]) && okDate(+m[2]))
+    return { kind: "day", year: null, month: +m[1], date: +m[2] };
+  m = /^(\d{1,2})월$/.exec(token);
+  if (m && okMonth(+m[1])) return { kind: "month", month: +m[1] };
+  m = /^(\d{1,2})일$/.exec(token);
+  if (m && okDate(+m[1])) return { kind: "date", date: +m[1] };
+  return { kind: "word", text: token };
+}
+
+export function parseSearch(query: string): SearchTerm[] {
+  const s = query
+    .toLowerCase()
+    .replace(/(\d+)\s*월\s*(\d+)\s*일/g, "$1/$2") // "12월 6일" · "12월6일" → "12/6"
+    .replace(/(\d+)\s*년\s*(\d+)\/(\d+)/g, "$1/$2/$3") // "2026년 12월 6일" → "2026/12/6"
+    .replace(/(\d)\s*([-./])\s*(?=\d)/g, "$1$2"); // "12 / 6" → "12/6"
+  return s.split(/\s+/).filter(Boolean).map(searchTerm);
+}
+
+export function matchesSearch(
+  nest: { keys: string; day: string },
+  terms: SearchTerm[],
+): boolean {
+  const [y, m, d] = nest.day.split("-").map(Number);
+  const text = nest.keys.toLowerCase();
+  return terms.every((t) => {
+    if (t.kind === "word") return text.includes(t.text);
+    if (t.kind === "month") return m === t.month;
+    if (t.kind === "date") return d === t.date;
+    return m === t.month && d === t.date && (t.year === null || y === t.year);
+  });
+}
+
+// 10 섹터 선택의 검색: 이름에 검색어가 든 섹터(영문 대소문자를 가리지 않아요, "ai" → "AI")
+export function searchSectors(all: string[], query: string): string[] {
+  const q = query.trim().toLowerCase();
+  return q ? all.filter((s) => s.toLowerCase().includes(q)) : all;
+}
+
 // 14 닫힌 둥지 전체: 한 페이지에 4개(2칸 × 2줄)
 export const PAGE_SIZE = 4;
 
@@ -102,11 +158,19 @@ export function pageCount(total: number): number {
   return Math.max(1, Math.ceil(total / PAGE_SIZE));
 }
 
-// 페이지 번호 줄(피그마 14 "1 2 3 4 5 … 32"): 지금 쪽 둘레 5개 + 처음 · 끝. 건너뛴 곳은 "…".
-export function pageList(current: number, total: number): (number | "…")[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const start = Math.max(1, Math.min(current - 2, total - 4));
-  const end = Math.min(total, start + 4);
+// 페이지 번호 줄(피그마 14 "1 2 3 4 5 … 32"): 지금 쪽 둘레 span개(기본 5, 좁은 화면 3) + 처음 · 끝.
+// 건너뛴 곳은 "…".
+export function pageList(
+  current: number,
+  total: number,
+  span = 5,
+): (number | "…")[] {
+  if (total <= span + 2) return Array.from({ length: total }, (_, i) => i + 1);
+  const start = Math.max(
+    1,
+    Math.min(current - Math.floor(span / 2), total - span + 1),
+  );
+  const end = Math.min(total, start + span - 1);
   const out: (number | "…")[] = [];
   if (start > 1) out.push(1);
   if (start > 2) out.push("…");

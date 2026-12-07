@@ -6,8 +6,12 @@ import { MIN_CASES, type BoardStock, type NestBoardItem } from "@/lib/nests";
 import { signalBar } from "@/lib/room";
 import type { StoryRing } from "@/lib/stories";
 
-// 08 둥지 목록의 카드 한 장(피그마 '둥지 목록/열린 둥지 카드' · '닫힌 둥지 줄', 186×338).
-// 피그마의 참여 인원 · 모이 수 · 채팅 수는 셀 곳이 없어 넣지 않아요(지어낸 숫자 금지).
+// 08 둥지 목록 · 14 닫힌 둥지 전체의 카드 한 장(피그마 '둥지 목록/열린 둥지 카드' · '닫힌 둥지 줄').
+// 08은 186×338, 14는 두 칸 격자에서 칸 폭(440px 화면에서 192)×316이에요. 좁은 화면에서 글이 넘치면 14 카드가 길어져요.
+// 오른쪽 줄은 피그마대로 열린 둥지 '남은 시간 · 참여 인원 · 모이 · 채팅', 닫힌 둥지 '모이 · 채팅'이에요.
+// 참여 인원은 nest_people(DB 변경 20번), 모이 · 채팅 수는 nest_activity(19번)에서 읽고, 없으면 그 줄만 빼요.
+// 아래 줄: 열린 둥지 '● 투표 중'(투표 전에 남의 표를 보여 주지 않아 수는 빼요), 닫힌 둥지 '투표 마감 · N명 참여'.
+// 같은 섹터의 둥지는 겉모습이 같아 보여서, 제목과 종목마다의 신호 문장은 링크의 읽기 글(aria-label)에 담아요.
 // 섹터 칩 아이콘은 섹터마다 그림이 없어 글자만이에요.
 
 const BLUE = "#1c4fde";
@@ -24,17 +28,18 @@ export function NestBoardCard({
 }: {
   nest: NestBoardItem;
   open: boolean;
-  ago: string;
+  ago: string; // 08은 열린 뒤 지난 시간, 14(grid)는 닫힌 뒤 지난 시간("1일 전")
   left: string | null; // 남은 시간("23시간 31분"), 열린 둥지만
   ring: StoryRing;
   ratio: number;
-  grid?: boolean; // 14 닫힌 둥지 전체의 두 칸 격자(192×316)
+  grid?: boolean; // 14 닫힌 둥지 전체의 두 칸 격자
 }) {
+  const vote = voteText(nest, open);
   return (
     <Link
       href={`/nest/${nest.id}`}
-      aria-label={`${nest.sectorNames.join(", ")} 둥지${open ? ", 열림" : ", 닫힘"} · ${nest.title}`}
-      className={`flex ${grid ? "h-[316px] w-[192px]" : "h-[338px] w-[186px] snap-start"} shrink-0 flex-col items-center gap-[10px] overflow-clip rounded-[22px] bg-white px-[10px] pt-[14px] pb-[12px] tracking-[-0.02em]`}
+      aria-label={cardLabel(nest, open, ago, left, grid, vote)}
+      className={`flex ${grid ? "h-full min-h-[316px] w-full" : "h-[338px] w-[186px] snap-start"} shrink-0 flex-col items-center gap-[10px] overflow-clip rounded-[22px] bg-white px-[10px] pt-[14px] pb-[12px] tracking-[-0.02em]`}
     >
       <div className="flex w-full items-center gap-[8px]">
         <div className="flex shrink-0 flex-col items-center gap-[6px]">
@@ -44,6 +49,7 @@ export function NestBoardCard({
               <div className="origin-top-left scale-[0.8824]">
                 <StoryIcon
                   id={nest.id + 100000}
+                  nestId={nest.id}
                   thumbnailSvg={nest.thumbnailSvg}
                   ring={ring}
                   ratio={ratio}
@@ -75,33 +81,23 @@ export function NestBoardCard({
         </div>
         <div className="flex min-w-0 flex-col items-start gap-[6px]">
           {open && left && (
-            <span className="flex items-center gap-[4px] text-[13px] leading-[18px] whitespace-nowrap text-[#666]">
-              <Img
-                src="/figma/08/icon-clock.svg"
-                width={14}
-                height={14}
-                className="size-[14px] shrink-0"
-              />
-              {left}
-            </span>
+            <CountLine icon="/figma/08/icon-clock.svg" text={left} />
           )}
-          {!open && (
-            <span className="text-[13px] leading-[18px] whitespace-nowrap text-[#999]">
-              닫힌 둥지
-            </span>
+          {open && nest.people && (
+            <CountLine
+              icon="/figma/08/icon-people.svg"
+              text={nest.people.people.toLocaleString("ko-KR")}
+            />
           )}
-          {/* 피그마의 참여 인원은 셀 곳이 없어 빼고, 모이 · 채팅 수만(DB nest_activity) */}
           {nest.activity && (
             <>
               <CountLine
                 icon="/figma/08/icon-moi.svg"
-                label="모이"
-                value={nest.activity.feeds}
+                text={nest.activity.feeds.toLocaleString("ko-KR")}
               />
               <CountLine
                 icon="/figma/08/icon-chat.svg"
-                label="채팅"
-                value={nest.activity.chats}
+                text={nest.activity.chats.toLocaleString("ko-KR")}
               />
             </>
           )}
@@ -121,10 +117,11 @@ export function NestBoardCard({
         ))}
       </div>
 
+      {/* 피그마: 열린 둥지 카드는 둥근 14 · 위아래 9, 닫힌 둥지 줄(08 · 14)은 둥근 12 · 위아래 7 */}
       <div
-        className={`flex min-h-0 w-full flex-1 flex-col justify-between bg-[#fafafc] px-[10px] ${grid ? "rounded-[12px] py-[7px]" : "rounded-[14px] py-[9px]"}`}
+        className={`flex min-h-0 w-full flex-1 flex-col justify-between bg-[#fafafc] px-[10px] ${open ? "rounded-[14px] py-[9px]" : "rounded-[12px] py-[7px]"}`}
       >
-        <div className="flex items-center justify-between whitespace-nowrap">
+        <div className="flex flex-wrap items-center justify-between gap-x-[6px] whitespace-nowrap">
           <span className="text-[13px] leading-[1.2] font-bold text-[#222]">
             과거 신호
           </span>
@@ -142,17 +139,27 @@ export function NestBoardCard({
           nest.topStocks.map((s) => <StockLine key={s.name} stock={s} />)
         )}
         {open ? (
-          <span className="flex items-center gap-[4px] text-[12px] leading-[17px] font-medium text-[#f04452]">
+          <span className="flex items-center gap-[4px] text-[12px] leading-[17px] font-medium tracking-[-0.24px] text-[#f04452]">
             <i className="size-[6px] rounded-full bg-[#f04452]" />
             투표 중
           </span>
         ) : (
-          <span className="flex items-center gap-[4px] text-[12px] leading-[17px] whitespace-nowrap">
-            <span className="font-medium text-[#222]">투표 마감 ·</span>
-            <span className="text-[#98989a]">
-              {nest.votes === null
-                ? "표를 불러오지 못했어요"
-                : `${nest.votes.toLocaleString("ko-KR")}표`}
+          // 오른쪽 아래의 알(24px) 자리는 비워 두고, 길면 다음 줄로 내려요.
+          <span className="flex min-w-0 flex-wrap items-center gap-x-[4px] pr-[30px] text-[12px] leading-[17px] tracking-[-0.24px]">
+            <span className="font-medium whitespace-nowrap text-[#222]">
+              투표 마감 ·
+            </span>
+            <span className="flex gap-[4px] whitespace-nowrap text-[#98989a]">
+              {vote.kind === "people" ? (
+                <>
+                  <span>{vote.count.toLocaleString("ko-KR")}명</span>
+                  <span>참여</span>
+                </>
+              ) : vote.kind === "votes" ? (
+                `${vote.count.toLocaleString("ko-KR")}표`
+              ) : (
+                "불러오지 못함"
+              )}
             </span>
           </span>
         )}
@@ -161,18 +168,66 @@ export function NestBoardCard({
   );
 }
 
+// 닫힌 둥지 아래 줄의 수: 결과에 센 표를 낸 사람 수(20번 뒤), 없으면 종목마다의 표를 더한 수(20번 전)
+type VoteText =
+  | { kind: "open" }
+  | { kind: "people" | "votes"; count: number }
+  | { kind: "unknown" };
+
+function voteText(nest: NestBoardItem, open: boolean): VoteText {
+  if (open) return { kind: "open" };
+  const voters = nest.people?.voters;
+  if (typeof voters === "number") return { kind: "people", count: voters };
+  if (nest.votes !== null) return { kind: "votes", count: nest.votes };
+  return { kind: "unknown" };
+}
+
+// 링크의 읽기 글: 제목, 나라, 섹터, 시간, 수, 종목마다 "○건 중 상승 ○ · 하락 ○ · 무반응 ○", 투표
+function cardLabel(
+  nest: NestBoardItem,
+  open: boolean,
+  ago: string,
+  left: string | null,
+  grid: boolean,
+  vote: VoteText,
+): string {
+  const country =
+    nest.country === "KR" ? "한국" : nest.country === "US" ? "미국" : null;
+  const parts = [
+    `${open ? "열린" : "닫힌"} 둥지 ${nest.title}`,
+    nest.isDemo ? "시연용" : country,
+    nest.sectorNames.length > 0 ? `섹터 ${nest.sectorNames.join(", ")}` : null,
+    `${ago} ${grid && !open ? "닫힘" : "열림"}`,
+    open && left ? `남은 시간 ${left}` : null,
+    open && nest.people ? `참여 ${nest.people.people}명` : null,
+    nest.activity
+      ? `모이 ${nest.activity.feeds}, 채팅 ${nest.activity.chats}`
+      : null,
+    nest.topStocks.length > 0
+      ? `과거 신호 ${nest.topStocks.map(stockSentence).join("; ")}`
+      : "과거 신호 없음",
+    vote.kind === "open"
+      ? "투표 중"
+      : vote.kind === "people"
+        ? `투표 마감, ${vote.count}명 참여`
+        : vote.kind === "votes"
+          ? `투표 마감, ${vote.count}표`
+          : "투표 마감",
+  ];
+  return parts.filter(Boolean).join(", ");
+}
+
+function stockSentence(s: BoardStock): string {
+  return s.cases >= MIN_CASES
+    ? `${s.name} ${s.cases}건 중 상승 ${s.up} · 하락 ${s.down} · 무반응 ${s.none}`
+    : `${s.name} ${s.cases}건, 근거 부족`;
+}
+
 // 종목 이름 · 하락 수 · 막대(36px) · 상승 수. 사례가 5건 미만이면 '근거 부족'.
 function StockLine({ stock }: { stock: BoardStock }) {
   const enough = stock.cases >= MIN_CASES;
   return (
-    <span
-      className="flex w-full items-center gap-[6px]"
-      aria-label={
-        enough
-          ? `${stock.name} · ${stock.cases}건 중 상승 ${stock.up} · 하락 ${stock.down} · 무반응 ${stock.none}`
-          : `${stock.name} · ${stock.cases}건 · 근거 부족`
-      }
-    >
+    <span className="flex w-full items-center gap-[6px]">
       <span className="min-w-0 flex-1 truncate text-[12px] leading-[17px] font-medium text-[#222]">
         {stock.name}
       </span>
@@ -211,23 +266,12 @@ function StockLine({ stock }: { stock: BoardStock }) {
   );
 }
 
-// 카드 오른쪽의 모이 수 · 채팅 수 한 줄(아이콘 14 · 13px)
-function CountLine({
-  icon,
-  label,
-  value,
-}: {
-  icon: string;
-  label: string;
-  value: number;
-}) {
+// 카드 오른쪽 줄 한 칸(아이콘 14 · 글 13px): 남은 시간 · 참여 인원 · 모이 · 채팅
+function CountLine({ icon, text }: { icon: string; text: string }) {
   return (
-    <span
-      className="flex items-center gap-[4px] text-[13px] leading-[18px] whitespace-nowrap text-[#666]"
-      aria-label={`${label} ${value.toLocaleString("ko-KR")}`}
-    >
+    <span className="flex max-w-full items-center gap-[4px] text-[13px] leading-[18px] whitespace-nowrap text-[#666]">
       <Img src={icon} width={14} height={14} className="size-[14px] shrink-0" />
-      {value.toLocaleString("ko-KR")}
+      <span className="min-w-0 truncate">{text}</span>
     </span>
   );
 }

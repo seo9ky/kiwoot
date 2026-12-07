@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   CardWithScrap,
+  emptyText,
   FilterSheet,
   SearchRow,
   useBoard,
@@ -29,21 +30,17 @@ export function NestBoard({
   today: string;
   allCard: ReactNode;
 }) {
-  const board = useBoard(entries, null);
-  const { shown, words, filter, setFilter, searching, query } = board;
+  const board = useBoard(entries);
+  const { shown, terms, filter, setFilter, searching, query } = board;
   const open = shown.filter((e) => e.open);
   const closed = shown.filter((e) => !e.open && (searching || e.recent));
 
-  const emptyOpen = filter.scrapOnly
-    ? "알을 눌러 둔 열린 둥지가 없어요."
-    : searching
-      ? "조건에 맞는 열린 둥지가 없어요."
-      : "지금 열린 둥지가 없어요.";
-  const emptyClosed = filter.scrapOnly
-    ? "알을 눌러 둔 닫힌 둥지가 없어요."
-    : searching
-      ? "조건에 맞는 닫힌 둥지가 없어요."
-      : "최근 5일 안에 닫힌 둥지가 없어요.";
+  const emptyOpen = emptyText(board, "열린", "지금 열린 둥지가 없어요.");
+  const emptyClosed = emptyText(
+    board,
+    "닫힌",
+    "최근 5일 안에 닫힌 둥지가 없어요.",
+  );
 
   return (
     <>
@@ -53,7 +50,7 @@ export function NestBoard({
       />
       <SearchRow board={board} />
 
-      {words.length > 0 && (
+      {terms.length > 0 && (
         <p className="px-[20px] pb-[4px] text-[13px] leading-[18px] text-[#666]">
           &quot;{query.trim()}&quot; 검색 결과 {open.length + closed.length}개
         </p>
