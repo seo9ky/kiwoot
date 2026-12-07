@@ -1,13 +1,45 @@
 // 05 열린 둥지 · 06 실시간 채팅 화면이 쓰는 작은 계산(서버·브라우저 둘 다). 시험: room.test.mjs
 
-// 채팅 프로필 그림: 피그마 '프로필 그림 원본'의 새 얼굴 13장(생성 이미지)을 잘라 둔 것.
-// 닉네임마다 늘 같은 그림이 나오게 닉네임으로 고르고, 이용자 정보는 쓰지 않아요.
-export const BIRD_COUNT = 13;
+// 채팅 프로필 그림(12/7 석이 요청): 피그마 '프로필 그림 원본'의 새 얼굴 13장 가운데 초록 풀
+// 바탕 4장(bird-10~13)을 빼고 9장, '프로필 그림 추가 · 새 얼굴 20종(12/7)' 프레임의 21장
+// (face-01~21)을 더해 30장이에요. 모두 생성 이미지를 96px로 자른 것이에요.
+// 이용자 정보는 쓰지 않고 닉네임으로만 골라요.
+const OLD_FACES = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(
+  (i) => `/figma/06/bird-${String(i).padStart(2, "0")}.jpg`,
+);
+const NEW_FACES = Array.from(
+  { length: 21 },
+  (_, i) => `/figma/06/face-${String(i + 1).padStart(2, "0")}.jpg`,
+);
+export const AVATARS: readonly string[] = [...OLD_FACES, ...NEW_FACES];
+
+// 12/7까지 프로필을 만든 사람(DB profiles 11명)은 서로 겹치지 않게 정해 둬요.
+// 전 그림이 풀 바탕이 아니고 겹치지 않던 5명은 그대로, 나머지 6명(풀 바탕 2 · 겹침 4)은
+// 새 얼굴 21장에서 무작위로 골랐어요.
+export const FIXED_AVATARS: Readonly<Record<string, string>> = {
+  둥지새1888: "/figma/06/bird-07.jpg",
+  둥지새8141: "/figma/06/bird-04.jpg",
+  둥지새1050: "/figma/06/bird-05.jpg",
+  둥지새6591: "/figma/06/bird-09.jpg",
+  둥지새6272: "/figma/06/bird-03.jpg",
+  둥지새8277: "/figma/06/face-09.jpg",
+  둥지새1338: "/figma/06/face-06.jpg",
+  둥지새5695: "/figma/06/face-03.jpg",
+  둥지새7967: "/figma/06/face-02.jpg",
+  둥지새8983: "/figma/06/face-07.jpg",
+  시험새: "/figma/06/face-05.jpg",
+};
+
+// 새로 오는 사람은 위 11명이 쓰지 않는 19장에서 닉네임으로 골라요(앞 사람들과는 안 겹쳐요).
+const TAKEN = new Set(Object.values(FIXED_AVATARS));
+export const FREE_AVATARS: readonly string[] = AVATARS.filter((a) => !TAKEN.has(a));
 
 export function birdAvatar(nickname: string): string {
+  const fixed = FIXED_AVATARS[nickname];
+  if (fixed) return fixed;
   let h = 0;
   for (const ch of nickname) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
-  return `/figma/06/bird-${String((h % BIRD_COUNT) + 1).padStart(2, "0")}.jpg`;
+  return FREE_AVATARS[h % FREE_AVATARS.length];
 }
 
 // 신호 막대(피그마 05): 폭 80px 안에 하락 · 무반응 · 상승 칸을 건수만큼 나눠요.
