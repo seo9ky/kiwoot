@@ -20,8 +20,6 @@ import { markJoined } from "@/lib/marks";
 import { nicknameForProfile, saveNickname } from "@/lib/nickname";
 import { NICKNAME_TEXT, type NicknameCode } from "@/lib/nickname-text";
 import {
-  birdAvatar,
-  chatTime,
   signalBar,
   signalDots,
   similarLabel,
@@ -767,34 +765,44 @@ function StockRoomCard({
   }, [nestId, row.stockId]);
 
   const pct = brief?.changePct ?? null;
-  const pctColor = pct === null || pct === 0 ? "#666" : pct > 0 ? PINK : BLUE;
+  // % 알약(12/7 석이가 준 예시): 오르면 분홍, 내리면 파랑, 0이면 회색. 바탕은 같은 색을 옅게.
+  const pctTone =
+    pct === null || pct === 0
+      ? { fg: "#666", bg: "#f2f2f4" }
+      : pct > 0
+        ? { fg: PINK, bg: "#fdedf3" }
+        : { fg: BLUE, bg: "#ebf1fe" };
+  const day = brief?.tradeDate
+    ? `${Number(brief.tradeDate.slice(5, 7))}/${Number(brief.tradeDate.slice(8, 10))} 종가`
+    : "";
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex flex-col gap-[10px] rounded-[16px] border border-[#e2e2e2] px-[16px] py-[12px] text-left active:bg-zinc-50"
+      aria-label={`${row.name} 종목방${day ? ` · ${day}` : ""}`}
+      className="flex flex-col gap-[12px] rounded-[16px] border border-[#e2e2e2] p-[16px] text-left active:bg-zinc-50"
     >
       <span className="flex w-full items-center gap-[12px]">
-        <StockMark name={row.name} domestic={row.domestic} size={38} />
-        <span className="flex min-w-0 flex-1 flex-col gap-px">
-          <span className="truncate text-[18px] leading-[24px] font-medium text-[#222]">
+        <StockMark name={row.name} domestic={row.domestic} size={44} />
+        <span className="flex min-w-0 flex-1 flex-col gap-[4px]">
+          <span className="truncate text-[18px] leading-[24px] font-semibold tracking-[-0.3px] text-[#222]">
             {row.name}
           </span>
           {brief && (
-            <span className="text-[14px] leading-[19px] text-[#666]">
-              {brief.people.toLocaleString("ko-KR")}명 참여 중
+            <span className="text-[15px] leading-[20px] text-[#999]">
+              {brief.people.toLocaleString("ko-KR")}명 참여중
             </span>
           )}
         </span>
         {brief?.close !== null && brief?.close !== undefined && (
-          <span className="flex shrink-0 flex-col items-end gap-px">
+          <span className="flex shrink-0 flex-col items-end gap-[4px]">
             <span
-              className="text-[16px] leading-[22px] font-bold"
-              style={{ color: pctColor }}
+              className="min-w-[96px] rounded-[6px] px-[12px] text-right text-[16px] leading-[24px] font-medium tabular-nums"
+              style={{ color: pctTone.fg, backgroundColor: pctTone.bg }}
             >
               {pct === null ? "-" : `${pct > 0 ? "+" : ""}${pct.toFixed(2)}%`}
             </span>
-            <span className="text-[13px] leading-[18px] text-[#666] tabular-nums">
+            <span className="text-[15px] leading-[20px] text-[#666] tabular-nums">
               {brief.close.toLocaleString("ko-KR", {
                 maximumFractionDigits: 0,
               })}
@@ -802,46 +810,23 @@ function StockRoomCard({
             </span>
           </span>
         )}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/icon-chevron-16.svg"
-          alt=""
-          className="size-[16px] shrink-0"
-        />
       </span>
       {brief && (
-        <span className="flex w-full items-center gap-[8px] rounded-[12px] bg-[#f7f7fa] px-[10px] py-[8px]">
+        <span className="flex w-full items-center gap-[12px] rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
           {brief.last ? (
             <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={birdAvatar(brief.last.nickname ?? "")}
-                alt=""
-                className="size-[20px] shrink-0 rounded-full object-cover"
-              />
-              <span className="max-w-[72px] shrink-0 truncate text-[13px] leading-[18px] text-[#888]">
+              <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
                 {brief.last.nickname}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[14px] leading-[19px] text-[#222]">
+              <span className="min-w-0 flex-1 truncate text-[15px] leading-[20px] text-[#222]">
                 {brief.last.body}
-              </span>
-              <span className="shrink-0 text-[12px] leading-[16px] text-[#999]">
-                {brief.last.edited && "(수정됨) "}
-                {chatTime(brief.last.at)}
               </span>
             </>
           ) : (
-            <span className="text-[13px] leading-[18px] text-[#999]">
-              아직 둥지 채팅에 이 종목 이야기가 없어요
+            <span className="text-[14px] leading-[20px] text-[#999]">
+              아직 이 종목 이야기가 없어요
             </span>
           )}
-        </span>
-      )}
-      {brief?.tradeDate && (
-        <span className="-mt-[4px] text-[11px] leading-[14px] text-[#aaa]">
-          {Number(brief.tradeDate.slice(5, 7))}/
-          {Number(brief.tradeDate.slice(8, 10))} 종가 · 참여와 채팅은 이 둥지
-          기준
         </span>
       )}
     </button>
