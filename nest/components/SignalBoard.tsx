@@ -242,18 +242,18 @@ export function SignalBoard({
 
   return (
     <>
-      <section className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
+      <section className="relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
         <div className="flex flex-col gap-[6px]">
-          <div className="flex h-[30px] items-center justify-between gap-[10px]">
-            <div className="flex min-w-0 flex-1 items-center gap-[8px]">
+          <div className="flex h-[30px] items-center justify-between gap-[10px] max-[400px]:gap-[6px]">
+            <div className="flex min-w-0 flex-1 items-center gap-[8px] max-[400px]:gap-[6px]">
               <h2
-                className={`shrink-0 leading-[30px] font-bold text-[#222] ${
+                className={`shrink-0 leading-[30px] font-bold text-[#222] max-[400px]:text-[17px] ${
                   open ? "text-[19px]" : "text-[22px]"
                 }`}
               >
                 관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
               </h2>
-              {open && isDemo && <DemoTag />}
+              {isDemo && <DemoTag />}
               {stocks.length > 3 &&
                 (searching || q ? (
                   <SearchBox
@@ -284,21 +284,18 @@ export function SignalBoard({
                   </button>
                 ))}
             </div>
-            {open ? (
-              // 검색창은 정렬 메뉴 바로 왼쪽까지 늘어나요(12/7 석이 요청).
-              <SortMenu value={sort} onChange={setSort} />
-            ) : (
-              isDemo && <DemoTag />
+            {/* 하락 · 무반응 · 상승 머리글은 제목 줄 오른쪽에, 종목 줄의 신호 칸(144px)과 > 자리(24px) 위에 맞춰요(12/7 석이 요청).
+                검색창을 펼친 동안은 검색창이 줄 끝까지 쓰도록 숨겨요. */}
+            {!(searching || q) && (
+              <span
+                aria-hidden
+                className="mr-[24px] flex w-[144px] shrink-0 justify-between text-[12px] leading-[16px] font-medium"
+              >
+                <span style={{ color: BLUE }}>하락</span>
+                <span className="text-[#666]">무반응</span>
+                <span style={{ color: PINK }}>상승</span>
+              </span>
             )}
-          </div>
-          <div
-            className="mt-[2px] flex h-[16px] items-center justify-end pr-[24px] text-[12px] leading-[16px] font-medium"
-          >
-            <span className="flex w-[144px] justify-between">
-              <span style={{ color: BLUE }}>하락</span>
-              <span className="text-[#666]">무반응</span>
-              <span style={{ color: PINK }}>상승</span>
-            </span>
           </div>
           {showHeld && (
             <span className="text-[12px] leading-[16px] text-[#999]">
@@ -326,7 +323,7 @@ export function SignalBoard({
           <ul
             className={`flex flex-col overflow-y-auto overscroll-contain ${
               expanded || q ? "" : "max-h-[212px]"
-            }`}
+            } ${open ? "pb-[48px]" : ""}`}
           >
             {shown.map((r, i) => {
               const held = showHeld && isDemoHeld(r.name);
@@ -391,6 +388,12 @@ export function SignalBoard({
           <span className="text-[14px] leading-[19px] text-[#666]">
             투표 마감 · {footer}
           </span>
+        )}
+        {open && (
+          // 정렬 버튼은 카드 오른쪽 아래에 떠 있어요(12/7 석이 요청). 목록 끝에 자리를 비워 마지막 줄을 가리지 않아요.
+          <div className="absolute right-[16px] bottom-[16px] z-10">
+            <SortMenu value={sort} onChange={setSort} />
+          </div>
         )}
       </section>
 
@@ -464,23 +467,29 @@ function SortMenu({
         aria-haspopup="menu"
         aria-expanded={show}
         onClick={() => setShow((v) => !v)}
-        className={`relative flex items-center gap-[4px] text-[14px] leading-[17px] font-medium after:absolute after:-inset-x-[6px] after:-inset-y-[13px] after:content-[''] ${
-          show ? "text-[#6a42de]" : "text-[#666]"
+        aria-label={`정렬 · ${SORT_LABEL[value]}`}
+        className={`flex h-[40px] items-center gap-[6px] rounded-full pr-[16px] pl-[13px] text-[14px] leading-[17px] font-bold text-white shadow-[0px_6px_16px_0px_rgba(106,66,222,0.35)] transition-colors ${
+          show ? "bg-[#5733c4]" : "bg-[#6a42de] active:bg-[#5733c4]"
         }`}
       >
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className="size-[16px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M2.5 4h11M4.5 8h7M6.5 12h3" />
+        </svg>
         {SORT_LABEL[value]}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/icon-sort-chevron.svg"
-          alt=""
-          className={`size-[10px] ${show ? "rotate-180" : ""}`}
-        />
       </button>
       {show && (
         <div
           role="menu"
           aria-label="정렬"
-          className="absolute top-[calc(100%+8px)] right-0 z-20 flex w-[132px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
+          className="absolute right-0 bottom-[calc(100%+8px)] z-20 flex w-[132px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
         >
           {SORT_KEYS.map((k) => {
             const on = k === value;
