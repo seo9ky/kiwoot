@@ -683,13 +683,10 @@ function StockSheet({
             />
           </button>
 
+          {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
           <p className="text-[14px] leading-[1.45] text-[#666]">
             키무새는 방향을 정해 주지 않아요. 과거 사례는 앞으로의 주가를
             보장하지 않고, 투자 판단과 책임은 본인에게 있어요.
-            <span className="text-[12px] text-[#999]">
-              {" "}
-              (준법 검토 전)
-            </span>
           </p>
         </div>
       </div>
