@@ -17,7 +17,7 @@ import {
 } from "@/lib/stories";
 
 // 04 커뮤니티 탭의 '키웃키웃' 카드(피그마 04 '키무새 둥지 줄'). 영웅문S# 커뮤니티 탭에서 우리가 바꾸는 곳은 이 카드뿐이에요.
-// 규칙(피그마 04 메모): 열린 둥지 전부 | 최근 5일 안에 닫힌 둥지. 안 들어가 본 둥지는 색 테두리 한 바퀴,
+// 규칙(피그마 04 메모): 열린 둥지 전부 | 닫힌 둥지 최근 5개. 안 들어가 본 둥지는 색 테두리 한 바퀴,
 // 들어가 본 둥지는 연회색 테두리. 열린 둥지에는 OPEN 뱃지가 붙어요.
 
 // 피그마의 '자동' 줄 높이는 Noto Sans KR에서 글자 크기의 1.2배예요. 브라우저의 normal(약 1.45배)을
@@ -139,7 +139,7 @@ export function KiwootCardView({
 }) {
   const { open, closed } = splitStories(nests, now);
 
-  // 열린 둥지도, 5일 안에 닫힌 둥지도 없을 때
+  // 열린 둥지도, 닫힌 둥지도 없을 때
   if (open.length + closed.length === 0) {
     return (
       <CardShell>

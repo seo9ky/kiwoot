@@ -41,7 +41,7 @@ export async function loadBoard(grid: boolean): Promise<
   if (!res.ok) return res;
 
   const seen = new Set(parseSeen(jar.get(SEEN_COOKIE)?.value));
-  // 04 스토리 줄과 같은 규칙: 닫힌 둥지는 닫힌 지 5일 안이면 '최근'
+  // 04 스토리 줄과 같은 규칙: 닫힌 둥지는 최근 5개면 '최근'
   const recent = new Set(
     Object.values(splitStories(res.data, now))
       .flat()

@@ -1,8 +1,9 @@
 // 04 커뮤니티 탭 '키웃키웃' 카드의 스토리 줄 규칙(피그마 04 메모, 12/6).
 // 화면 코드와 떼어 둔 순수 함수예요. 시험: lib/stories.test.mjs (npm test)
 
-// 닫힌 둥지는 닫힌 뒤 5일까지만 스토리 줄에 보여요(그 뒤에는 둥지 목록에만).
-export const CLOSED_DAYS = 5;
+// 닫힌 둥지는 최근에 열린 5개만 스토리 줄에 보여요(그 밖은 둥지 목록에만).
+// 12/7 석이 요청으로 '닫힌 지 5일 안'에서 '최근 5개'로 바꿨어요.
+export const CLOSED_COUNT = 5;
 
 export type StoryTimes = {
   openedAt: string;
@@ -20,20 +21,19 @@ export function isOpenAt(
   return !closedAt && new Date(closesAt).getTime() > now.getTime();
 }
 
-// 열린 둥지 전부(새것부터) | 최근 5일 안에 닫힌 둥지(새것부터)
+// 열린 둥지 전부(새것부터) | 닫힌 둥지 최근 5개(새것부터)
 export function splitStories<T extends StoryTimes>(
   nests: T[],
   now: Date,
 ): { open: T[]; closed: T[] } {
   const newest = (a: T, b: T) =>
     new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime();
-  const since = now.getTime() - CLOSED_DAYS * 24 * 60 * 60 * 1000;
   const isOpen = (n: T) => isOpenAt(n.closesAt, n.closedAt, now);
   const open = nests.filter(isOpen).sort(newest);
   const closed = nests
     .filter((n) => !isOpen(n))
-    .filter((n) => new Date(n.closedAt ?? n.closesAt).getTime() >= since)
-    .sort(newest);
+    .sort(newest)
+    .slice(0, CLOSED_COUNT);
   return { open, closed };
 }
 

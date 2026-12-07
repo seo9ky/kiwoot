@@ -17,7 +17,7 @@ export type { BoardEntry } from "@/components/BoardParts";
 
 // 08 둥지 목록 · 09~13 조회 조건: 검색, 조회 시트, 열린 둥지 · 닫힌 둥지 두 줄.
 // 카드는 서버에서 그려 받고, 여기서는 거르기만 해요.
-// 닫힌 줄은 닫힌 지 5일 안의 둥지와 맨 끝 '전체 보기' 카드(14로)예요.
+// 닫힌 줄은 닫힌 둥지 최근 5개와 맨 끝 '전체 보기' 카드(14로)예요.
 // 검색하거나 조회 조건을 걸면 오래된 닫힌 둥지까지 모두 찾아요.
 export function NestBoard({
   entries,
@@ -39,7 +39,7 @@ export function NestBoard({
   const emptyClosed = emptyText(
     board,
     "닫힌",
-    "최근 5일 안에 닫힌 둥지가 없어요.",
+    "닫힌 둥지가 없어요.",
   );
 
   return (

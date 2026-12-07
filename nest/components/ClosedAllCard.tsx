@@ -43,7 +43,7 @@ export function ClosedAllCard({
         닫힌 둥지 전체
       </p>
       <p className="text-[13px] leading-[19px] text-[#666]">
-        5일이 지난 둥지까지
+        오래된 둥지까지
         <br />
         모두{" "}
         <b className="font-bold text-[#6a42de]">
