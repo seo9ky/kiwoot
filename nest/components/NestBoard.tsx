@@ -86,7 +86,7 @@ export function BoardHeader({
   onLeaveScrap?: () => void;
 }) {
   return (
-    <header className="relative flex h-[38px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
+    <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
       <Link href="/community" aria-label="커뮤니티 탭으로" className="size-[30px]">
         <Img src="/figma/04/icon-back.svg" className="size-[30px]" />
       </Link>

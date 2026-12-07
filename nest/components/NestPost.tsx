@@ -72,28 +72,27 @@ export function NestPost({
         <FollowButton />
       </div>
 
-      <div className="flex items-start justify-between gap-[10px]">
-        <h1 className="min-w-0 text-[20px] leading-[28px] font-bold break-keep text-[#222]">
-          {title}
-        </h1>
-        {/* 키무새가 발언을 요약했다는 표시. 제목이 길어도 늘 제목 오른쪽 첫 줄에 둬요(12/7 석이 요청, 영웅문S# 'AI says' 카드 모양). */}
-        <span className="mt-[4px] flex shrink-0 items-center gap-[3px] text-[14px] leading-[20px] tracking-normal whitespace-nowrap text-[#999]">
+      {/* 'AI 요약' 표시는 '원문 보기' 링크처럼 제목 마지막 낱말 뒤에 이어 붙고, 넘치면 통째로 다음 줄로 가요(12/7 석이 요청).
+          영웅문S# 'AI says' 카드의 회색 느낌표 모양을 작게 줄였어요. */}
+      <h1 className="text-[20px] leading-[28px] font-bold break-keep text-[#222]">
+        {title}
+        <span className="ml-[6px] inline-flex translate-y-[-1px] items-center gap-[2px] align-middle text-[11px] leading-[14px] font-normal tracking-normal whitespace-nowrap text-[#999]">
           <svg
             aria-hidden
             viewBox="0 0 16 16"
-            className="size-[15px]"
+            className="size-[11px]"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.3"
+            strokeWidth="1.5"
             strokeLinecap="round"
           >
             <circle cx="8" cy="8" r="6.6" />
             <path d="M8 4.6v4.2" />
-            <circle cx="8" cy="11.3" r="0.4" fill="currentColor" />
+            <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
           </svg>
           AI 요약
         </span>
-      </div>
+      </h1>
 
       {bullets.map((b, i) => (
         <p key={i} className="flex text-[16px] leading-[24px] text-[#222]">
