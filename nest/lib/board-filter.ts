@@ -57,7 +57,7 @@ export function sectorSummary(selected: string[]): string | null {
 }
 
 export type BoardFilter = {
-  scrapOnly: boolean; // 알을 눌러 둔 둥지만(13)
+  scrapOnly: boolean; // 스크랩한(책갈피) 둥지만(13)
   joinedOnly: boolean; // 이 브라우저에서 투표하거나 채팅을 쓰거나 모이를 준 둥지만
   sectors: string[]; // 고른 섹터 가운데 하나라도 있는 둥지
   day: string | null; // 그날 열린 둥지

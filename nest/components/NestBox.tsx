@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   emptyText,
   FilterSheet,
@@ -9,9 +9,8 @@ import {
   type Board,
   type BoardEntry,
 } from "@/components/BoardParts";
-import { Pager } from "@/components/ClosedBoard";
 import { Img } from "@/components/community/Img";
-import { pageCount, PAGE_SIZE } from "@/lib/board-filter";
+import { pageCount, pageList, PAGE_SIZE } from "@/lib/board-filter";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안 '둥지 보관함'). 04 키웃키웃 카드 머리의 '둥지 전체' 아이콘에서 와요.
 // - 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 그 아래 왼쪽에 큰 제목, 오른쪽에 검색 · 필터 아이콘(05 리포트와 같은 모양).
@@ -252,4 +251,101 @@ function withPageReset(board: Board, reset: () => void): Board {
       board.setFilter(f);
     },
   };
+}
+
+// 이전 · 페이지 번호 · 다음(옛 14 닫힌 둥지 전체에서 옮겨 옴, 피그마 14 그림).
+// 좁은 화면(426px 아래)에서는 페이지 번호를 지금 쪽 둘레 3개로 줄여 한 줄에 들어가게 해요.
+const NARROW = "(max-width: 425px)";
+
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = window.matchMedia(NARROW);
+      m.addEventListener("change", onChange);
+      return () => m.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
+
+function Pager({
+  current,
+  pages,
+  onPage,
+}: {
+  current: number;
+  pages: number;
+  onPage: (p: number) => void;
+}) {
+  const narrow = useNarrow();
+  const first = current === 1;
+  const last = current === pages;
+  return (
+    <nav
+      aria-label="페이지"
+      className="mt-[1px] flex h-[44px] items-center justify-center gap-[6px]"
+    >
+      <button
+        type="button"
+        onClick={() => !first && onPage(current - 1)}
+        disabled={first}
+        aria-label="이전 페이지"
+        className={`size-[40px] ${first ? "cursor-default" : ""}`}
+      >
+        {/* 피그마의 '이전 페이지'는 1쪽이라 흐린 그림이에요. 넘길 수 있으면 '다음' 그림을 뒤집어 써요. */}
+        <Img
+          src={
+            first
+              ? "/figma/14/icon-page-prev.svg"
+              : "/figma/14/icon-page-next.svg"
+          }
+          width={40}
+          height={40}
+          className={`size-[40px] ${first ? "" : "rotate-180"}`}
+        />
+      </button>
+      <div className="flex items-center gap-[2px]">
+        {pageList(current, pages, narrow ? 3 : 5).map((p, i) =>
+          p === "…" ? (
+            <span
+              key={`gap-${i}`}
+              className="flex h-[34px] w-[20px] items-center justify-center text-[14px] leading-[1.2] font-medium text-[#bbb]"
+            >
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPage(p)}
+              aria-current={p === current ? "page" : undefined}
+              aria-label={`${p}쪽`}
+              className={`flex size-[34px] items-center justify-center rounded-[17px] text-[14px] leading-[1.2] ${p === current ? "bg-[#001e5a] font-bold text-white" : "font-medium text-[#666]"}`}
+            >
+              {p}
+            </button>
+          ),
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => !last && onPage(current + 1)}
+        disabled={last}
+        aria-label="다음 페이지"
+        className={`size-[40px] ${last ? "cursor-default" : ""}`}
+      >
+        <Img
+          src={
+            last
+              ? "/figma/14/icon-page-prev.svg"
+              : "/figma/14/icon-page-next.svg"
+          }
+          width={40}
+          height={40}
+          className={`size-[40px] ${last ? "rotate-180" : ""}`}
+        />
+      </button>
+    </nav>
+  );
 }

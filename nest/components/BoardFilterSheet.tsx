@@ -272,7 +272,7 @@ function MainSheet({
     >
       <ToggleRow
         title="스크랩한 둥지만"
-        sub="알을 눌러 둔 둥지"
+        sub="책갈피를 눌러 둔 둥지"
         on={draft.scrapOnly}
         onChange={(v) => setDraft({ ...draft, scrapOnly: v })}
       />
