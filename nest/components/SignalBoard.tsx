@@ -93,8 +93,6 @@ export function SignalBoard({
   voters,
   initialTally,
   expanded,
-  onShowAll,
-  widenedNotes,
   isDemo,
 }: {
   nestId: number;
@@ -104,8 +102,6 @@ export function SignalBoard({
   voters: number | null; // 닫힌 둥지에서 투표한 사람 수(nest_people). 없으면 표 수로 대신해요
   initialTally: TallyRow[] | null; // 닫힌 둥지는 서버가 미리 읽어 와요
   expanded: boolean; // 채팅을 내린 상태(05-5): 종목 박스가 커져요
-  onShowAll: () => void;
-  widenedNotes: string[];
   isDemo: boolean;
 }) {
   const [tally, setTally] = useState<Record<string, Tally>>(() =>
@@ -249,7 +245,7 @@ export function SignalBoard({
       <section className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
         <div className="flex flex-col gap-[6px]">
           <div className="flex h-[30px] items-center justify-between gap-[10px]">
-            <div className="flex min-w-0 items-center gap-[10px]">
+            <div className="flex min-w-0 items-center gap-[8px]">
               <h2
                 className={`shrink-0 leading-[30px] font-bold text-[#222] ${
                   open ? "text-[19px]" : "text-[22px]"
@@ -257,19 +253,7 @@ export function SignalBoard({
               >
                 관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
               </h2>
-              {stocks.length > 3 && (
-                <SearchBox
-                  value={query}
-                  active={searching || q.length > 0}
-                  onFocus={() => setSearching(true)}
-                  onBlur={() => setSearching(false)}
-                  onChange={setQuery}
-                  onClear={() => {
-                    setQuery("");
-                    setSearching(false);
-                  }}
-                />
-              )}
+              {open && isDemo && <DemoTag />}
             </div>
             {open ? (
               <SortMenu value={sort} onChange={setSort} />
@@ -277,12 +261,25 @@ export function SignalBoard({
               isDemo && <DemoTag />
             )}
           </div>
+          {stocks.length > 3 && (
+            <SearchBox
+              value={query}
+              active={searching || q.length > 0}
+              onFocus={() => setSearching(true)}
+              onBlur={() => setSearching(false)}
+              onChange={setQuery}
+              onClear={() => {
+                setQuery("");
+                setSearching(false);
+              }}
+            />
+          )}
           <div
-            className={`flex h-[16px] items-center text-[12px] leading-[16px] font-medium ${
-              open ? "justify-between pr-[72px]" : "justify-end pr-[24px]"
+            className={`mt-[2px] flex h-[16px] items-center justify-between text-[12px] leading-[16px] font-medium ${
+              open ? "pr-[72px]" : "pr-[24px]"
             }`}
           >
-            {open && <span className="text-[#999]">종목</span>}
+            <span className="text-[#999]">종목</span>
             <span className="flex w-[124px] justify-between">
               <span style={{ color: BLUE }}>하락</span>
               <span className="text-[#666]">무반응</span>
@@ -314,7 +311,7 @@ export function SignalBoard({
         ) : (
           <ul
             className={`flex flex-col overflow-y-auto overscroll-contain ${
-              expanded || q ? "" : open ? "max-h-[168px]" : "max-h-[196px]"
+              expanded || q ? "" : "max-h-[212px]"
             }`}
           >
             {shown.map((r, i) => {
@@ -335,11 +332,7 @@ export function SignalBoard({
                     }}
                     className="flex w-full flex-col text-left active:bg-zinc-50"
                   >
-                    <span
-                      className={`flex w-full items-center gap-[8px] ${
-                        open ? "h-[56px]" : "h-[40px]"
-                      }`}
-                    >
+                    <span className="flex h-[48px] w-full items-center gap-[8px] pt-[4px]">
                       <span className="flex min-w-0 flex-1 items-center gap-[8px]">
                         <StockMark name={r.name} domestic={r.domestic} />
                         <span className="flex min-w-0 flex-col items-start gap-px">
@@ -371,9 +364,11 @@ export function SignalBoard({
                         />
                       )}
                     </span>
-                    {!open && (
-                      <VoteResultLine tally={tally[r.stockId]} load={load} />
-                    )}
+                    <VoteResultLine
+                      tally={tally[r.stockId]}
+                      load={load}
+                      open={open}
+                    />
                   </button>
                 </li>
               );
@@ -381,41 +376,11 @@ export function SignalBoard({
           </ul>
         )}
 
-        <div className="flex flex-col gap-[4px]">
-          <div className="flex items-start justify-between gap-[6px]">
-            {open ? (
-              <span className="text-[12px] leading-[19px] font-medium text-[#999]">
-                비슷한 발언 뒤의 주가 · 장 마감 기준
-                {isDemo && " · 시연용 값"}
-              </span>
-            ) : (
-              <span className="text-[14px] leading-[19px] text-[#666]">
-                투표 마감 · {footer}
-              </span>
-            )}
-            {!expanded && !q && stocks.length > 3 && (
-              <button
-                type="button"
-                onClick={onShowAll}
-                className="relative flex shrink-0 items-center gap-px text-[14px] leading-[19px] font-medium after:absolute after:-inset-x-[6px] after:-inset-y-[12px] after:content-['']"
-                style={{ color: PURPLE }}
-              >
-                전체 {stocks.length}종목
-                <Chevron color={PURPLE} />
-              </button>
-            )}
-          </div>
-          {!open && (
-            <span className="text-[12px] leading-[16px] text-[#999]">
-              신호는 비슷한 발언 뒤의 주가 · 장 마감 기준
-            </span>
-          )}
-          {widenedNotes.map((n) => (
-            <span key={n} className="text-[12px] leading-[16px] text-[#999]">
-              {n}
-            </span>
-          ))}
-        </div>
+        {!open && (
+          <span className="text-[14px] leading-[19px] text-[#666]">
+            투표 마감 · {footer}
+          </span>
+        )}
       </section>
 
       {selected && (
@@ -1101,40 +1066,65 @@ function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
 }
 
 // 07 닫힌 둥지 종목 줄의 둘째 줄(피그마 421:4318): 투표 결과 내린다 % · 막대 · 오른다 %
+// 종목 줄 둘째 줄 '투표 결과'. 막대는 위 신호 막대와 같은 80px 자리에 맞춰요.
+// 열린 둥지는 내가 투표한 종목만 비율이 와요(`vote_tally`). 아직이면 빈 막대와 안내.
 function VoteResultLine({
   tally,
   load,
+  open,
 }: {
   tally: Tally | undefined;
   load: Load;
+  open: boolean;
 }) {
   const pct = tally ? votePercent(tally.up, tally.down) : null;
+  const hint =
+    load === "loading"
+      ? "불러오는 중"
+      : load === "error"
+        ? "불러오지 못했어요"
+        : open
+          ? "투표하면 보여요"
+          : "표 없음";
   return (
-    <span className="flex w-full items-center justify-between pr-[24px] pb-[8px] pl-[28px]">
-      <span className="text-[14px] leading-[1.2] text-[#666]">투표 결과</span>
+    <span className="flex h-[24px] w-full items-start gap-[8px] pb-[8px]">
+      <span className="min-w-0 flex-1 truncate pl-[35px] text-[12px] leading-[16px] font-medium text-[#666]">
+        투표 결과
+      </span>
       {pct ? (
-        <span className="flex items-center gap-[4px] text-[14px] leading-[1.2] font-bold">
-          <span style={{ color: BLUE }}>{pct.down}%</span>
+        <span className="flex h-[16px] w-[124px] shrink-0 items-center gap-[4px]">
+          <span
+            className="flex w-[18px] justify-end text-[12px] leading-[16px] font-bold whitespace-nowrap"
+            style={{ color: BLUE }}
+          >
+            {pct.down}%
+          </span>
           <VoteMiniBar downPct={pct.down} />
-          <span style={{ color: PINK }}>{pct.up}%</span>
+          <span
+            className="flex w-[18px] justify-start text-[12px] leading-[16px] font-bold whitespace-nowrap"
+            style={{ color: PINK }}
+          >
+            {pct.up}%
+          </span>
         </span>
       ) : (
-        <span className="text-[14px] leading-[1.2] text-[#999]">
-          {load === "loading"
-            ? "불러오는 중"
-            : load === "error"
-              ? "불러오지 못했어요"
-              : "표 없음"}
+        // 아직 비율이 없으면 회색 빈 막대 안에 까닭을 적어요.
+        <span className="flex h-[16px] w-[124px] shrink-0 items-center justify-center rounded-[8px] bg-[#f1f1f5] text-[11px] leading-[16px] text-[#999]">
+          {hint}
         </span>
       )}
+      <span
+        aria-hidden
+        className={`shrink-0 ${open ? "w-[64px]" : "w-[16px]"}`}
+      />
     </span>
   );
 }
 
 function VoteMiniBar({ downPct }: { downPct: number }) {
-  const w = voteBar(downPct, 60);
+  const w = voteBar(downPct, 80);
   return (
-    <span className="flex h-[8px] w-[60px] justify-between">
+    <span className="flex h-[8px] w-[80px] justify-between">
       {w.down > 0 && (
         <i
           className="h-[8px] rounded-[4px]"
@@ -1169,8 +1159,8 @@ function SearchBox({
 }) {
   return (
     <label
-      className={`flex h-[30px] w-[128px] min-w-[72px] shrink items-center gap-[6px] rounded-[15px] bg-white px-[10px] ${
-        active ? "border-[1.5px] border-[#6a42de]" : "border border-[#e2e2e2]"
+      className={`flex h-[36px] w-full items-center gap-[8px] rounded-[18px] bg-[#f7f7fa] px-[12px] ${
+        active ? "border-[1.5px] border-[#6a42de] bg-white" : "border border-transparent"
       }`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1188,7 +1178,7 @@ function SearchBox({
         placeholder="종목 검색"
         aria-label="관련 종목 검색"
         enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-[#222] outline-none placeholder:font-normal placeholder:text-[#aaa] [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-[#222] outline-none placeholder:font-normal placeholder:text-[#aaa] [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button

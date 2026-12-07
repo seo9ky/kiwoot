@@ -22,7 +22,6 @@ export function NestRoom({
   minCases,
   voters,
   initialTally,
-  widenedNotes,
   isDemo,
   post,
 }: {
@@ -34,7 +33,6 @@ export function NestRoom({
   minCases: number;
   voters: number | null; // 닫힌 둥지에서 결과에 센 표를 낸 사람 수(없으면 null)
   initialTally: TallyRow[] | null; // 닫힌 둥지의 투표 결과(서버가 미리 읽음, 못 읽었으면 null)
-  widenedNotes: string[];
   isDemo: boolean;
   post: ReactNode;
 }) {
@@ -58,8 +56,6 @@ export function NestRoom({
           voters={voters}
           initialTally={initialTally}
           expanded={mode === "mini"}
-          onShowAll={() => setMode("mini")}
-          widenedNotes={widenedNotes}
           isDemo={isDemo}
         />
       </div>

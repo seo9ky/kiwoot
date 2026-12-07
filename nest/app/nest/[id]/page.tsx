@@ -8,7 +8,7 @@ import type { StockRow } from "@/components/SignalBoard";
 import { isOpen } from "@/lib/clock";
 import { getNest, MIN_CASES } from "@/lib/nests";
 import { nestPeople } from "@/lib/people";
-import { parseNestId, widenedNotes } from "@/lib/room";
+import { parseNestId } from "@/lib/room";
 import { readTally } from "@/lib/votes";
 
 // 05 열린 둥지 · 06 실시간 채팅 · 07 닫힌 둥지(피그마 05·06·07 기준, 12/6).
@@ -81,7 +81,6 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         minCases={MIN_CASES}
         voters={open ? null : (people.get(nest.id)?.voters ?? null)}
         initialTally={open ? null : tally}
-        widenedNotes={widenedNotes(nest.sectors, MIN_CASES)}
         isDemo={nest.isDemo}
         post={
           <NestPost
