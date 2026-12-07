@@ -30,6 +30,8 @@
 - 섹터가 0개면 그 발언으로는 둥지를 열지 않아요. 인사·일정·선거 이야기처럼 산업에 닿는 정책이 없는 글이 그래요.
 - DB에는 `statement_sectors`를 먼저 쓰고 `statements.topic`을 나중에 써요. 중간에 끊겨도 다시 돌리면 이어서 해요.
 - 계정이 빈 발언('시연용')은 분류하지 않아요.
+- 한 줄 요약 말투(12/7 석이가 정함): 게시물을 올린 정부 계정이 직접 말하듯 1인칭 존댓말('~하겠습니다', '~합니다', '~했습니다')로, 60자 안팎 한 문장이에요. 느낌표 · 감탄 · 구호 · 과장 없이 담담하게, 원문에 없는 사실 · 숫자 · 약속 · 해석은 더하지 않아요. 이름과 직함은 쓰지 않아요. 규칙은 `classify.py`의 `ONE_LINE_RULE` 한 곳에 있어요. 제목은 전처럼 3인칭이에요.
+- 한 줄 요약만 다시 받기: `--resummarize nests`(둥지가 열린 적 있는 발언 모두) 또는 `--resummarize 7,12`. 섹터 · 유형 · 제목 · 번역은 그대로 두고 `statements.one_line`과, 둥지를 열 때 복사해 둔 `nests.one_line`을 같이 고쳐요. 느낌표나 쓰지 않는 말이 든 답은 버려요. `--dry-run`이면 Claude만 부르고 DB에 쓰지 않아요(건수만 찍어요).
 - 제목·한 줄 요약에 화면에 쓰지 않는 말(`scripts/check_wording.py`의 목록, 예: '대통령')이 있으면 그 답을 버리고 다음에 다시 해요. X의 HTML 기호(`&lt;` 등)는 되돌려서 보내요.
 - 같은 계정이 사흘 안에 거의 같은 글(90% 이상 같음, 주소 빼고)을 올리면 번역·요약은 글마다 받고, 주제·단계·섹터·방향은 먼저 올린 글에 맞춰요. 고쳐 다시 올린 글이 다른 칸으로 세어지지 않게 하려는 것이에요.
 - 세금: 깎거나 감면·보조금이면 `subsidy_tax`, 늘리거나 감면·유예를 끝내면 `reg_tighten`으로 고르게 했어요(값 목록은 그대로, 고르는 기준만 적음. 12/6 20건·50건 시험에서 갈려서).
@@ -45,6 +47,8 @@ uv sync
 uv run python -m report.classify --limit 20 --dry-run
 uv run python -m report.classify --limit 20
 uv run python -m report.classify
+uv run python -m report.classify --resummarize nests --dry-run
+uv run python -m report.classify --resummarize nests
 ```
 
 ## 스토리 원 안 그림 (`report/thumbnail.py`, 12/6)
@@ -227,7 +231,7 @@ uv run python -m report.kiwoom.market_cap
 - **섹터와 종목은 파일에서만.** `report/data/reference/`의 섹터 DB(섹터 62개 N01~N62, 종목 1,505개, 종목 ID는 U0001·K1018 같은 모양)를 읽어요. 종목코드를 기억으로 적지 않아요. 모델이 고른 섹터가 62개 안에 없으면 버려요.
 - **키가 필요한 실행은 석이가 해요.** Claude API, Supabase 적재, 키움 수집이 그래요. 예외: 시연 데이터 준비(둥지 열기·채우기, 원 안 그림)는 석이가 시키면 Claude가 돌려요(루트 `CLAUDE.md` 3절 4번). 팀원은 코드를 쓰고, 가짜 응답(fixture)으로 테스트해요. 실제 실행 결과는 석이가 PR에 적어 줘요.
 - **키움**: 수집 코드는 `report/kiwoom/`에 쓰기만 해요. 실행하지 않아요. 받은 원본은 `report/data/raw/`에 두고 저장소에는 올리지 않아요(.gitignore).
-- **실존 인물의 발언을 고치지 않아요.** 원문은 그대로 두고, 번역과 요약은 따로 칸을 둬요. 요약에 원문에 없는 내용을 더하지 않아요. 인물에 대한 평가를 적지 않아요.
+- **실존 인물의 발언을 고치지 않아요.** 원문은 그대로 두고, 번역과 요약은 따로 칸을 둬요. 요약에 원문에 없는 내용을 더하지 않아요. 인물에 대한 평가를 적지 않아요. 한 줄 요약은 1인칭 존댓말로 옮기지만(12/7 석이가 정함, 루트 `CLAUDE.md` 3절 9번) 실제 게시물의 뜻만 옮겨요.
 - 설치할 것이 생기면 저장소 맨 위 `pyproject.toml`에 적고 `uv lock`으로 `uv.lock`을 다시 만들어요(12/6부터. 예전 `report/requirements.txt`는 없어졌어요). 처음 한 번은 `brew install uv` → `uv sync`. 시험(`python3 -m unittest …`)은 표준 라이브러리만 써서 uv 없이도 돌아요.
 
 ## 아직 안 정해진 것 (정하기 전에 코드로 굳히지 않아요)
