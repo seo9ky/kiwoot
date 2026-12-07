@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import {
   BAR_WIDTH,
-  BIRD_COUNT,
+  AVATARS,
+  FIXED_AVATARS,
+  FREE_AVATARS,
   birdAvatar,
   chatTime,
   leftLabel,
@@ -76,11 +78,30 @@ test("신호 막대는 칸과 틈을 더하면 늘 80px이고, 0건은 빈 막�
 
 test("프로필 그림은 닉네임마다 같고, 파일이 모두 있어요", () => {
   assert.equal(birdAvatar("둥지새1234"), birdAvatar("둥지새1234"));
-  const seen = new Set();
-  for (let i = 1000; i < 1400; i++) seen.add(birdAvatar(`둥지새${i}`));
-  assert.equal(seen.size, BIRD_COUNT);
-  for (const src of seen)
+  assert.equal(AVATARS.length, 30);
+  assert.equal(new Set(AVATARS).size, 30);
+  for (const src of AVATARS)
     assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), src);
+  // 풀 바탕 그림은 쓰지 않아요
+  for (const i of [10, 11, 12, 13])
+    assert.ok(!AVATARS.includes(`/figma/06/bird-${i}.jpg`));
+  const seen = new Set();
+  for (let i = 1000; i < 1400; i++) {
+    const name = `둥지새${i}`;
+    if (!(name in FIXED_AVATARS)) seen.add(birdAvatar(name));
+  }
+  assert.equal(seen.size, FREE_AVATARS.length);
+});
+
+test("지금까지 온 사람들의 프로필 그림은 서로 겹치지 않고, 새 사람과도 겹치지 않아요", () => {
+  const fixed = Object.values(FIXED_AVATARS);
+  assert.equal(new Set(fixed).size, fixed.length);
+  for (const [name, src] of Object.entries(FIXED_AVATARS)) {
+    assert.equal(birdAvatar(name), src);
+    assert.ok(AVATARS.includes(src), src);
+    assert.ok(!FREE_AVATARS.includes(src), src);
+  }
+  assert.equal(FREE_AVATARS.length + fixed.length, AVATARS.length);
 });
 
 test("시각은 서울 시간으로 적어요", () => {
