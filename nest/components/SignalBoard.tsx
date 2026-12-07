@@ -1269,15 +1269,15 @@ function RowLabel({ children }: { children: string }) {
 }
 
 // 하락 · 무반응 · 상승 머리글(12/7 석이 요청으로 다시 그림): 글자 왼쪽에 작은 아이콘(▼ · – · ▲)을 두고,
-// 글자는 종목 줄 숫자(16px 굵게)보다 한 단계 가벼운 12px 반굵게로 맞춰요. 칸은 SignalCell과 같은 28 · 80 · 28px이고,
-// 아이콘이 붙어 칸보다 넓은 '하락' '상승'은 칸 가운데를 기준으로 양옆으로 조금 넘쳐요.
+// 글자는 종목 줄 숫자(16px 굵게)보다 한 단계 가벼운 12px 반굵게로 맞춰요.
+// 세 머리글은 8px 간격으로 붙여서 신호 칸(144px) 가운데에 모아요(12/7 석이 요청으로 칸 맞춤 대신 좁힘).
 function SignalLegend() {
   const item = (
     label: string,
     color: string,
     icon: "down" | "none" | "up",
   ) => (
-    <span className="flex justify-center">
+    <span className="flex">
       <span
         className="inline-flex items-center gap-[3px] text-[12px] leading-[16px] font-semibold tracking-[-0.2px]"
         style={{ color }}
@@ -1302,7 +1302,7 @@ function SignalLegend() {
   return (
     <span
       aria-hidden
-      className="mr-[24px] ml-auto grid w-[144px] shrink-0 grid-cols-[28px_80px_28px] gap-x-[4px] whitespace-nowrap"
+      className="mr-[24px] ml-auto flex w-[144px] shrink-0 justify-center gap-x-[8px] whitespace-nowrap"
     >
       {item("하락", BLUE, "down")}
       {item("무반응", "#8a8a8a", "none")}
