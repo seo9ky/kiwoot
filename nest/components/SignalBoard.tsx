@@ -20,6 +20,8 @@ import { markJoined } from "@/lib/marks";
 import { nicknameForProfile, saveNickname } from "@/lib/nickname";
 import { NICKNAME_TEXT, type NicknameCode } from "@/lib/nickname-text";
 import {
+  birdAvatar,
+  chatTime,
   signalBar,
   signalDots,
   similarLabel,
@@ -294,9 +296,7 @@ export function SignalBoard({
             </div>
             {/* 하락 · 무반응 · 상승 머리글은 제목 줄 오른쪽에, 종목 줄의 신호 칸(144px)과 > 자리(24px) 위에 맞춰요(12/7 석이 요청).
                 검색창을 펼친 동안은 검색창이 줄 끝까지 쓰도록 숨겨요. */}
-            {!(searching || q) && (
-              <SignalLegend />
-            )}
+            {!(searching || q) && <SignalLegend />}
           </div>
           {showHeld && (
             <span className="text-[12px] leading-[16px] text-[#999]">
@@ -394,6 +394,7 @@ export function SignalBoard({
 
       {selected && (
         <StockSheet
+          nestId={nestId}
           row={selected}
           open={open}
           isDemo={isDemo}
@@ -560,6 +561,7 @@ function useFocusTrap(
 
 // 05-1 · 05-2 종목 시트(피그마 685:9228 · 685:9332)
 function StockSheet({
+  nestId,
   row,
   open,
   isDemo,
@@ -572,6 +574,7 @@ function StockSheet({
   onClose,
   onOpenRoom,
 }: {
+  nestId: number;
   row: StockRow;
   open: boolean;
   isDemo: boolean;
@@ -661,27 +664,7 @@ function StockSheet({
           />
 
           {/* 05-3: 영웅문S#에 원래 있는 종목방 자리 표시로 가요. */}
-          <button
-            type="button"
-            onClick={onOpenRoom}
-            className="flex items-center gap-[12px] rounded-[16px] border border-[#e2e2e2] px-[16px] py-[12px] text-left active:bg-zinc-50"
-          >
-            <StockMark name={row.name} domestic={row.domestic} size={38} />
-            <span className="flex min-w-0 flex-1 flex-col gap-px">
-              <span className="truncate text-[18px] leading-[24px] font-medium text-[#222]">
-                {row.name} 종목방
-              </span>
-              <span className="text-[14px] leading-[19px] text-[#666]">
-                영웅문S# 기존 종목방
-              </span>
-            </span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/figma/05/icon-chevron-16.svg"
-              alt=""
-              className="size-[16px] shrink-0"
-            />
-          </button>
+          <StockRoomCard nestId={nestId} row={row} onOpen={onOpenRoom} />
 
           {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
           <p className="text-[14px] leading-[1.45] text-[#666]">
@@ -691,6 +674,177 @@ function StockSheet({
         </div>
       </div>
     </div>
+  );
+}
+
+// 종목 시트의 종목방 칸(12/7 석이 요청, DB 변경 24번 stock_room_brief()):
+// 이름 · 마지막 거래일 종가와 전 거래일 대비 %(키움 일봉, SQL이 계산), 이 둥지 채팅에서 종목 이름을 말한 사람 수,
+// 그 가운데 가장 최근 채팅 한 줄(가린 뒤 글). 둥지 채팅이 오가면(ChatSheet의 'kiwoot:chat' 신호) 다시 읽어요.
+type RoomBrief = {
+  tradeDate: string | null;
+  close: number | null;
+  changePct: number | null;
+  people: number;
+  last: {
+    nickname: string | null;
+    body: string;
+    at: string;
+    edited: boolean;
+  } | null;
+};
+
+function StockRoomCard({
+  nestId,
+  row,
+  onOpen,
+}: {
+  nestId: number;
+  row: StockRow;
+  onOpen: () => void;
+}) {
+  const [brief, setBrief] = useState<RoomBrief | null>(null);
+  useEffect(() => {
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const read = async () => {
+      try {
+        const { data, error } = await db.rpc("stock_room_brief", {
+          p_nest_id: nestId,
+          p_stock_id: row.stockId,
+        });
+        if (cancelled || error) return;
+        const r = (Array.isArray(data) ? data[0] : data) as {
+          trade_date: string | null;
+          close: number | string | null;
+          change_pct: number | string | null;
+          people: number | string | null;
+          last_body: string | null;
+          last_nickname: string | null;
+          last_at: string | null;
+          last_edited_at: string | null;
+        } | null;
+        if (!r) return;
+        const num = (v: number | string | null) =>
+          v === null || v === undefined || v === "" ? null : Number(v);
+        setBrief({
+          tradeDate: r.trade_date,
+          close: num(r.close),
+          changePct: num(r.change_pct),
+          people: num(r.people) ?? 0,
+          last:
+            r.last_body && r.last_at
+              ? {
+                  nickname: r.last_nickname,
+                  body: r.last_body,
+                  at: r.last_at,
+                  edited: Boolean(r.last_edited_at),
+                }
+              : null,
+        });
+      } catch {
+        // 못 읽으면 이름만 보여요.
+      }
+    };
+    void read();
+    // 채팅이 몰려도 1초에 한 번만 다시 읽어요.
+    const onChat = (e: Event) => {
+      if ((e as CustomEvent<{ nestId: number }>).detail?.nestId !== nestId)
+        return;
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void read();
+      }, 1000);
+    };
+    window.addEventListener("kiwoot:chat", onChat);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("kiwoot:chat", onChat);
+    };
+  }, [nestId, row.stockId]);
+
+  const pct = brief?.changePct ?? null;
+  const pctColor = pct === null || pct === 0 ? "#666" : pct > 0 ? PINK : BLUE;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex flex-col gap-[10px] rounded-[16px] border border-[#e2e2e2] px-[16px] py-[12px] text-left active:bg-zinc-50"
+    >
+      <span className="flex w-full items-center gap-[12px]">
+        <StockMark name={row.name} domestic={row.domestic} size={38} />
+        <span className="flex min-w-0 flex-1 flex-col gap-px">
+          <span className="truncate text-[18px] leading-[24px] font-medium text-[#222]">
+            {row.name}
+          </span>
+          {brief && (
+            <span className="text-[14px] leading-[19px] text-[#666]">
+              {brief.people.toLocaleString("ko-KR")}명 참여 중
+            </span>
+          )}
+        </span>
+        {brief?.close !== null && brief?.close !== undefined && (
+          <span className="flex shrink-0 flex-col items-end gap-px">
+            <span
+              className="text-[16px] leading-[22px] font-bold"
+              style={{ color: pctColor }}
+            >
+              {pct === null ? "-" : `${pct > 0 ? "+" : ""}${pct.toFixed(2)}%`}
+            </span>
+            <span className="text-[13px] leading-[18px] text-[#666] tabular-nums">
+              {brief.close.toLocaleString("ko-KR", {
+                maximumFractionDigits: 0,
+              })}
+              원
+            </span>
+          </span>
+        )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/figma/05/icon-chevron-16.svg"
+          alt=""
+          className="size-[16px] shrink-0"
+        />
+      </span>
+      {brief && (
+        <span className="flex w-full items-center gap-[8px] rounded-[12px] bg-[#f7f7fa] px-[10px] py-[8px]">
+          {brief.last ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={birdAvatar(brief.last.nickname ?? "")}
+                alt=""
+                className="size-[20px] shrink-0 rounded-full object-cover"
+              />
+              <span className="max-w-[72px] shrink-0 truncate text-[13px] leading-[18px] text-[#888]">
+                {brief.last.nickname}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] leading-[19px] text-[#222]">
+                {brief.last.body}
+              </span>
+              <span className="shrink-0 text-[12px] leading-[16px] text-[#999]">
+                {brief.last.edited && "(수정됨) "}
+                {chatTime(brief.last.at)}
+              </span>
+            </>
+          ) : (
+            <span className="text-[13px] leading-[18px] text-[#999]">
+              아직 둥지 채팅에 이 종목 이야기가 없어요
+            </span>
+          )}
+        </span>
+      )}
+      {brief?.tradeDate && (
+        <span className="-mt-[4px] text-[11px] leading-[14px] text-[#aaa]">
+          {Number(brief.tradeDate.slice(5, 7))}/
+          {Number(brief.tradeDate.slice(8, 10))} 종가 · 참여와 채팅은 이 둥지
+          기준
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -761,11 +915,6 @@ function PastSignal({
                 >
                   {c.label} {c.n}번
                 </span>
-                {c.kind === "none" && (
-                  <span className="text-[14px] leading-[19px] text-[#666]">
-                    거의 안 움직였어요
-                  </span>
-                )}
               </div>
             );
           })}
@@ -917,7 +1066,9 @@ function VoteBox({
 // 05-3 기존 종목방 자리 표시(피그마 305:3220). 영웅문S#에 원래 있는 화면이라 모양만 두고 누를 곳이 없어요.
 // 참여 인원(피그마 129)은 가상 수치라 회색 자리로, 위쪽 알약 줄도 회색 자리로 둬요.
 // 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 둥지에 돌아와요.
-const ROOM_BARS = [96, 150, 70, 188, 120, 84, 210, 132, 60, 174, 110, 146, 92, 200, 128, 76];
+const ROOM_BARS = [
+  96, 150, 70, 188, 120, 84, 210, 132, 60, 174, 110, 146, 92, 200, 128, 76,
+];
 
 function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
   const backRef = useRef<HTMLButtonElement>(null);
@@ -987,7 +1138,11 @@ function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
         className="flex h-[44px] shrink-0 items-center gap-[8px] px-[20px]"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/figma/05/room-search-28.svg" alt="" className="size-[28px]" />
+        <img
+          src="/figma/05/room-search-28.svg"
+          alt=""
+          className="size-[28px]"
+        />
         <span className="min-w-0 flex-1 truncate text-[16px] leading-[1.2] font-medium text-[#1c4fde]">
           {row.name}
         </span>
@@ -1167,7 +1322,9 @@ function SearchBox({
   return (
     <label
       className={`flex h-[30px] min-w-0 flex-1 items-center gap-[6px] rounded-[15px] bg-[#f7f7fa] px-[10px] ${
-        active ? "border-[1.5px] border-[#6a42de] bg-white" : "border border-transparent"
+        active
+          ? "border-[1.5px] border-[#6a42de] bg-white"
+          : "border border-transparent"
       }`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1272,11 +1429,7 @@ function RowLabel({ children }: { children: string }) {
 // 글자는 종목 줄 숫자(16px 굵게)보다 한 단계 가벼운 12px 반굵게로 맞춰요.
 // 세 머리글은 8px 간격으로 붙여서 신호 칸(144px) 가운데에 모아요(12/7 석이 요청으로 칸 맞춤 대신 좁힘).
 function SignalLegend() {
-  const item = (
-    label: string,
-    color: string,
-    icon: "down" | "none" | "up",
-  ) => (
+  const item = (label: string, color: string, icon: "down" | "none" | "up") => (
     <span className="flex">
       <span
         className="inline-flex items-center gap-[3px] text-[12px] leading-[16px] font-semibold tracking-[-0.2px]"
@@ -1284,7 +1437,14 @@ function SignalLegend() {
       >
         <svg aria-hidden viewBox="0 0 8 8" className="size-[8px] shrink-0">
           {icon === "none" ? (
-            <rect x="0.5" y="3" width="7" height="2" rx="1" fill="currentColor" />
+            <rect
+              x="0.5"
+              y="3"
+              width="7"
+              height="2"
+              rx="1"
+              fill="currentColor"
+            />
           ) : (
             <path
               d={icon === "up" ? "M4 1 7.2 6.6H.8Z" : "M4 7 .8 1.4h6.4Z"}
