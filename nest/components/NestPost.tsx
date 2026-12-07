@@ -78,20 +78,19 @@ export function NestPost({
       {bullets.map((b, i) => (
         <p key={i} className="flex text-[16px] leading-[24px] text-[#222]">
           <span className="w-[14px] shrink-0">•</span>
-          <span className="min-w-0 break-words">{b}</span>
+          <span className="min-w-0 break-words">
+            {b}
+            {sourceUrl && i === bullets.length - 1 && (
+              <>
+                {" "}
+                <SourceLink href={sourceUrl} />
+              </>
+            )}
+          </span>
         </p>
       ))}
 
-      {sourceUrl && (
-        <a
-          href={sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="relative self-start text-[14px] leading-[19px] font-medium text-[#6a42de] after:absolute after:inset-x-0 after:-inset-y-[12px] after:content-['']"
-        >
-          출처 · 원문 보기 &gt;
-        </a>
-      )}
+      {sourceUrl && bullets.length === 0 && <SourceLink href={sourceUrl} />}
 
       {sectors.length > 0 && (
         <ul className="flex flex-wrap gap-[6px]">
@@ -106,5 +105,26 @@ export function NestPost({
         </ul>
       )}
     </article>
+  );
+}
+
+// 출처 링크는 문장 뒤에 이어 붙어요. 한글은 글자마다 줄이 바뀔 수 있어서
+// 글자 사이에 단어 잇기 문자(U+2060)를, 띄어쓰기 자리에 줄 안 바뀌는 공백을 넣어
+// 링크가 "출 / 처"처럼 갈라지지 않고 늘 한 덩어리로 다음 줄에 가요.
+const SOURCE_TEXT = Array.from("출처 · 원문 보기 >")
+  .map((c) => (c === " " ? "\u00a0" : c))
+  .join("\u2060");
+
+function SourceLink({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="출처 · 원문 보기"
+      className="relative text-[14px] leading-[19px] font-medium whitespace-nowrap text-[#6a42de] after:absolute after:inset-x-0 after:-inset-y-[12px] after:content-['']"
+    >
+      {SOURCE_TEXT}
+    </a>
   );
 }
