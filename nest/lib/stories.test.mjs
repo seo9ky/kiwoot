@@ -30,17 +30,20 @@ import {
 const NOW = new Date("2026-12-06T12:00:00Z");
 const h = (hours) => new Date(NOW.getTime() + hours * 3600_000).toISOString();
 
-test("열린 둥지와 5일 안에 닫힌 둥지만, 새것부터", () => {
+test("열린 둥지 전부와 닫힌 둥지 최근 5개, 새것부터", () => {
   const nests = [
     { id: 1, openedAt: h(-2), closesAt: h(22), closedAt: null }, // 열림
     { id: 2, openedAt: h(-0.5), closesAt: h(23.5), closedAt: null }, // 열림(더 새것)
     { id: 3, openedAt: h(-30), closesAt: h(-6), closedAt: null }, // 시각이 지나 닫힘
     { id: 4, openedAt: h(-10), closesAt: h(14), closedAt: h(-1) }, // 운영자가 닫음
-    { id: 5, openedAt: h(-24 * 7), closesAt: h(-24 * 6), closedAt: null }, // 6일 전에 닫힘 → 빠짐
+    { id: 5, openedAt: h(-24 * 7), closesAt: h(-24 * 6), closedAt: null }, // 6일 전에 닫혀도 5개 안이면 보여요
+    { id: 6, openedAt: h(-24 * 8), closesAt: h(-24 * 7), closedAt: null },
+    { id: 7, openedAt: h(-24 * 9), closesAt: h(-24 * 8), closedAt: null },
+    { id: 8, openedAt: h(-24 * 30), closesAt: h(-24 * 29), closedAt: null }, // 여섯째 → 빠짐
   ];
   const { open, closed } = splitStories(nests, NOW);
   assert.deepEqual(open.map((n) => n.id), [2, 1]);
-  assert.deepEqual(closed.map((n) => n.id), [4, 3]);
+  assert.deepEqual(closed.map((n) => n.id), [4, 3, 5, 6, 7]);
 });
 
 test("열려 있는지: 운영자가 닫지 않았고 닫히는 시각 전(clock.isOpen도 이 규칙)", () => {

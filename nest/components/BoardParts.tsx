@@ -26,7 +26,7 @@ import { readJoined, readScraps, setScrap } from "@/lib/marks";
 export type BoardEntry = {
   id: number;
   open: boolean;
-  recent: boolean; // 열린 둥지거나 닫힌 지 5일 안(08 닫힌 줄에 기본으로 나옴)
+  recent: boolean; // 열린 둥지거나 닫힌 둥지 최근 5개(08 닫힌 줄에 기본으로 나옴)
   keys: string; // 검색할 글: 나라 이름, '시연용', 섹터, 제목, '열린' · '닫힌'(날짜는 day로 따로 맞춰요)
   sectorNames: string[];
   day: string; // 둥지가 열린 날(서울 날짜 "2026-12-06")
