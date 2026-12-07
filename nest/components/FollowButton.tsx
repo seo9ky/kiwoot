@@ -1,29 +1,60 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { storageGet, storageSet } from "@/lib/safe-storage";
 
 // 05 게시물의 '팔로우'(피그마 05-7 · 05-8 · 05-9 · 05-10). 이 브라우저에만 남기고 DB에는 쓰지 않아요.
-// 실제 알림은 보내지 않아요. 토스트 문구는 가안이에요.
+// 알림은 보내지 않아서, 소식을 받는다는 말은 쓰지 않아요. 문구는 가안이에요.
 const KEY = "kiwoot-follow-kimusae";
+const EVENT = "kiwoot:follow";
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(EVENT, onChange);
+  };
+}
+
+// 서버에서는 모르니 null. 그동안 버튼을 숨겨 '팔로우 → 팔로잉'으로 바뀌어 보이지 않게 해요.
+function useFollowing(): boolean | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => storageGet(KEY) === "1",
+    () => null,
+  );
+}
 
 export function FollowButton() {
-  const [following, setFollowing] = useState(false);
+  const following = useFollowing();
   const [toast, setToast] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(
-      () => setFollowing(window.localStorage.getItem(KEY) === "1"),
-      0,
-    );
-    return () => clearTimeout(t);
-  }, []);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    if (!confirming) return;
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setConfirming(false);
+      buttonRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirming]);
+
+  function close() {
+    setConfirming(false);
+    buttonRef.current?.focus();
+  }
 
   // 팔로잉을 누르면 먼저 묻고(05-9), 확인하면 취소해요.
   function press() {
@@ -32,22 +63,29 @@ export function FollowButton() {
   }
 
   function set(next: boolean) {
-    setConfirming(false);
-    setFollowing(next);
-    window.localStorage.setItem(KEY, next ? "1" : "0");
+    close();
+    if (!storageSet(KEY, next ? "1" : "0")) {
+      setToast("이 브라우저에서는 팔로우를 남기지 못해요");
+      return;
+    }
+    window.dispatchEvent(new Event(EVENT));
     setToast(
       next
-        ? "오늘부터 새 소식을 받아볼 수 있어요."
-        : "더 이상 새 소식을 알 수 없어요.",
+        ? "팔로우했어요 · 이 기기에만 남아요 (가안)"
+        : "팔로우를 취소했어요 (가안)",
     );
   }
 
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         onClick={press}
-        className={`shrink-0 rounded-[16px] border px-[12px] py-[6px] text-[14px] leading-[19px] font-medium ${
+        aria-pressed={following ?? false}
+        className={`relative shrink-0 rounded-[16px] border px-[12px] py-[6px] text-[14px] leading-[19px] font-medium after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] ${
+          following === null ? "invisible" : ""
+        } ${
           following
             ? "border-[#dcdce3] text-[#888]"
             : "border-[#2d82fb] text-[#2d82fb]"
@@ -58,12 +96,13 @@ export function FollowButton() {
       {confirming && (
         <div
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 px-[48px]"
-          onClick={() => setConfirming(false)}
+          onClick={close}
         >
           <div
             role="alertdialog"
-            aria-modal
+            aria-modal="true"
             aria-labelledby="follow-cancel-title"
+            aria-describedby="follow-cancel-desc"
             className="flex w-full max-w-[344px] flex-col rounded-[26px] bg-white px-[24px] pt-[28px] pb-[24px] tracking-normal"
             onClick={(e) => e.stopPropagation()}
           >
@@ -73,13 +112,18 @@ export function FollowButton() {
             >
               팔로우를 취소할까요?
             </p>
-            <p className="mt-[10px] text-[16px] leading-[23px] text-[#666]">
-              팔로우를 취소하면 더 이상 새 소식을 알 수 없어요.
+            <p
+              id="follow-cancel-desc"
+              className="mt-[10px] text-[16px] leading-[23px] text-[#666]"
+            >
+              이 기기에 남긴 팔로우 표시를 지워요.
+              <span className="text-[12px] text-[#999]"> (가안)</span>
             </p>
             <div className="mt-[24px] flex gap-[8px]">
               <button
+                ref={cancelRef}
                 type="button"
-                onClick={() => setConfirming(false)}
+                onClick={close}
                 className="h-[52px] w-[96px] rounded-[16px] bg-[#ececf0] text-[16px] leading-[22px] font-bold text-[#222]"
               >
                 취소

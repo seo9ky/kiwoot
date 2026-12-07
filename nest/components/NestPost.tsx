@@ -32,7 +32,7 @@ export function NestPost({
   ];
 
   return (
-    <article className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] py-[20px] tracking-[-0.02em]">
+    <article className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] py-[20px] tracking-[-0.02em] max-[400px]:px-[16px]">
       <div className="flex items-center gap-[10px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -87,7 +87,7 @@ export function NestPost({
           href={sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="self-start text-[14px] leading-[19px] font-medium text-[#6a42de]"
+          className="relative self-start text-[14px] leading-[19px] font-medium text-[#6a42de] after:absolute after:inset-x-0 after:-inset-y-[12px] after:content-['']"
         >
           출처 · 원문 보기 &gt;
         </a>

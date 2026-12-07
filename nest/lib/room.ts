@@ -18,6 +18,11 @@ export const BAR_GAP = 2;
 
 export type BarPart = { kind: "down" | "none" | "up"; width: number };
 
+// 큰 나머지 방식: 칸마다 내림한 폭을 주고, 남는 px은 나머지가 큰 칸부터 1px씩 줘요.
+// - 하락과 상승 건수가 같으면 둘이 함께 받거나 함께 안 받아요(한쪽만 길어지지 않게).
+// - 나머지가 같으면 무반응 칸, 그다음 건수가 많은 칸이 먼저예요.
+// - 하락 = 상승이고 무반응이 없는데 남는 px이 홀수면 그 1px은 칸 사이 틈에 둬요.
+//   그래서 그리는 쪽은 막대 상자에 justify-between을 써요(08 카드의 36px · 틈 1px에서만 생겨요).
 // 08 둥지 목록 카드의 작은 막대는 폭 36px · 틈 1px로 같은 계산을 써요.
 export function signalBar(
   down: number,
@@ -36,15 +41,57 @@ export function signalBar(
   const total = parts.reduce((s, [, n]) => s + n, 0);
   if (total === 0) return [];
   const room = width - gap * (parts.length - 1);
-  const out: BarPart[] = [];
-  let used = 0;
-  parts.forEach(([kind, n], i) => {
-    const width =
-      i === parts.length - 1 ? room - used : Math.round((n * room) / total);
-    used += width;
-    out.push({ kind, width });
-  });
-  return out;
+  const base = parts.map(([, n]) => Math.floor((n * room) / total));
+  const rest = parts.map(([, n]) => (n * room) % total);
+  const left = room - base.reduce((s, w) => s + w, 0);
+  const pair =
+    down > 0 && down === up
+      ? [
+          parts.findIndex(([k]) => k === "down"),
+          parts.findIndex(([k]) => k === "up"),
+        ]
+      : null;
+  const extra = pickExtra(parts, rest, left, pair);
+  return parts.map(([kind], i) => ({
+    kind,
+    width: base[i] + (extra.includes(i) ? 1 : 0),
+  }));
+}
+
+// 남는 px을 받을 칸 고르기(칸은 많아야 3개라 모든 짝을 견줘요).
+function pickExtra(
+  parts: readonly (readonly ["down" | "none" | "up", number])[],
+  rest: number[],
+  left: number,
+  pair: number[] | null,
+): number[] {
+  let best: number[] = [];
+  let bestKey: number[] = [-1];
+  for (let mask = 0; mask < 1 << parts.length; mask++) {
+    const pick = parts.map((_, i) => i).filter((i) => mask & (1 << i));
+    if (pick.length > left) continue;
+    if (pair && pick.includes(pair[0]) !== pick.includes(pair[1])) continue;
+    const key = [
+      pick.length,
+      pick.reduce((s, i) => s + rest[i], 0),
+      pick.some((i) => parts[i][0] === "none") ? 1 : 0,
+      pick.reduce((s, i) => s + parts[i][1], 0),
+    ];
+    if (greater(key, bestKey)) {
+      best = pick;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+function greater(a: number[], b: number[]): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? -1;
+    const y = b[i] ?? -1;
+    if (x !== y) return x > y;
+  }
+  return false;
 }
 
 const SEOUL = "Asia/Seoul";
@@ -89,19 +136,36 @@ export function leftLabel(closesAt: string, now: number): string | null {
   return h > 0 ? `${h}시간 ${m}분` : `${m}분`;
 }
 
+// 둘로 나누기(큰 나머지 방식): a · b를 합 room에 맞춰 나눠요. 남는 1은 나머지가 큰 쪽,
+// 나머지가 같으면 수가 큰 쪽이 받아요(오른다 · 내린다 어느 쪽으로도 늘 기울지 않게).
+// 수도 같은데 1이 남으면(합이 홀수) 아무도 받지 않아요.
+function splitTwo(a: number, b: number, room: number): [number, number] {
+  const total = a + b;
+  let x = Math.floor((a * room) / total);
+  let y = Math.floor((b * room) / total);
+  if (x + y < room) {
+    const ra = (a * room) % total;
+    const rb = (b * room) % total;
+    if (ra > rb || (ra === rb && a > b)) x += 1;
+    else if (rb > ra || (ra === rb && b > a)) y += 1;
+  }
+  return [x, y];
+}
+
 // 투표 비율(피그마 05-2 · 07). 투표는 이용자의 생각이라 신호 건수와 따로 세요.
-// 오른다 쪽을 반올림하고 내린다는 100에서 빼서, 둘을 더하면 늘 100이에요. 표가 없으면 null.
+// 큰 나머지 방식이라 둘을 더하면 늘 100이에요. 표가 없으면 null.
 export function votePercent(
   up: number,
   down: number,
 ): { up: number; down: number } | null {
   const total = up + down;
   if (total <= 0) return null;
-  const upPct = Math.round((up * 100) / total);
-  return { up: upPct, down: 100 - upPct };
+  const [upPct, downPct] = splitTwo(up, down, 100);
+  return { up: upPct, down: downPct };
 }
 
-// 투표 막대 폭: width 안에 내린다 · 오른다를 비율만큼(사이 2px). 0%인 쪽은 그리지 않아요.
+// 투표 막대 폭: width 안에 내린다 · 오른다를 비율만큼(사이 2px). 0%인 쪽은 그리지 않고,
+// 0%가 아닌 쪽은 1px 이상이에요.
 export function voteBar(
   downPct: number,
   width: number,
@@ -109,11 +173,50 @@ export function voteBar(
   if (downPct <= 0) return { down: 0, up: width };
   if (downPct >= 100) return { down: width, up: 0 };
   const room = width - BAR_GAP;
-  const down = Math.min(
-    room - 1,
-    Math.max(1, Math.round((downPct * room) / 100)),
-  );
-  return { down, up: room - down };
+  let [down, up] = splitTwo(downPct, 100 - downPct, room);
+  if (down < 1) [down, up] = [1, up - 1];
+  if (up < 1) [down, up] = [down - 1, 1];
+  return { down, up };
+}
+
+// 둥지 주소의 번호: 1부터 시작하는 숫자만(1e3 · 0x1A · 0 · 음수 · 아주 큰 수는 받지 않아요).
+export function parseNestId(raw: string): number | null {
+  if (!/^[1-9][0-9]{0,15}$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+// 비슷한 과거 발언을 어디까지 넓혀 찾았는지(nest_sectors.match_level, report/similar.py LEVEL_KEYS).
+// 섹터는 늘 같아요. 0 = 주제·방향·단계·인물까지 같은 '같은 유형'이라 밝힐 것이 없어요.
+export const WIDENED_TEXT: Record<number, string> = {
+  1: "단계를 넓혀 찾음",
+  2: "단계·인물을 넓혀 찾음",
+  3: "섹터·방향만 같은 발언으로 넓혀 찾음",
+};
+
+// 종목 시트 '과거 신호' 머리의 말: 0단계면 피그마 그대로 '같은 유형 발언', 넓혔으면 '비슷한 발언'.
+export function similarLabel(level: number | null): string {
+  return level === 0 ? "같은 유형 발언" : "비슷한 발언";
+}
+
+// 05 · 07 종목 카드 아래에 밝히는 줄: 넓혀 찾은 섹터는 단계마다 한 줄, 근거가 모자란 섹터도 한 줄.
+export function widenedNotes(
+  sectors: { name: string; matchLevel: number | null }[],
+  minCases: number,
+): string[] {
+  const notes: string[] = [];
+  for (const level of [1, 2, 3]) {
+    const names = sectors
+      .filter((s) => s.matchLevel === level)
+      .map((s) => s.name);
+    if (names.length) notes.push(`${names.join(" · ")}: ${WIDENED_TEXT[level]}`);
+  }
+  const none = sectors.filter((s) => s.matchLevel === null).map((s) => s.name);
+  if (none.length)
+    notes.push(
+      `${none.join(" · ")}: 근거 부족(비슷한 발언 ${minCases}건 미만)이라 종목을 빼요`,
+    );
+  return notes;
 }
 
 // 종목 시트 '과거 신호'의 점(사례 하나에 점 하나). 칸이 좁아 5개까지 그리고 넘으면 '+'를 붙여요.
