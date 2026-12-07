@@ -74,7 +74,7 @@ export function NestRoom({
 // 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 없는 둥지 화면(not-found.tsx)도 같이 써요.
 export function NestHeader() {
   return (
-    <header className="relative flex h-[38px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
+    <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
       <BackButton />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
