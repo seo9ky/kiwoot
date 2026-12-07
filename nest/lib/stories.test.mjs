@@ -22,6 +22,7 @@ import {
   parseSeen,
   parseSeenCookie,
   SEEN_COOKIE,
+  seenClearLine,
   seenCookieLine,
   seenCookieRaw,
 } from "./seen.ts";
@@ -178,6 +179,8 @@ test("읽음 쿠키: 깨진 값이 와도 멈추지 않고 번호만", () => {
     seenCookieLine([5, 3]),
     `${SEEN_COOKIE}=5.3; path=/; max-age=2592000; samesite=lax`,
   );
+  // 지우는 줄: 같은 이름 · 같은 path, 바로 만료
+  assert.equal(seenClearLine(), `${SEEN_COOKIE}=; path=/; max-age=0; samesite=lax`);
 });
 
 test("원 안 그림: svg만 data 주소로, 아니면 회색 원", () => {
