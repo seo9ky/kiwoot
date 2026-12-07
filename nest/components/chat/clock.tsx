@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { leftLabel } from "@/lib/room";
+import { leftClock } from "@/lib/room";
 import { clockLeft, wordsLeft } from "@/lib/chat-text";
 
 // 1초 시계는 이 작은 조각들만 다시 그려요(채팅 시트 전체가 매초 다시 그려지지 않게).
@@ -84,13 +84,17 @@ export function LeftBar({
   );
 }
 
-// 머리의 둥지 남은 시간 "23시간 23분"(빨간 시계 14 + 글 14/18)
+// 머리의 둥지 남은 시간 "23:23:05"(빨간 시계 14 + 글 14/18). 초까지 매초 줄어요(12/7 석이 요청).
 export function SheetLeftTime({ closesAt }: { closesAt: string }) {
   const now = useNow(1000);
-  const left = now > 0 ? leftLabel(closesAt, now) : null;
+  const left = now > 0 ? leftClock(closesAt, now) : null;
   if (!left) return null;
   return (
-    <span className="flex items-center gap-[4px] text-[14px] leading-[18px] whitespace-nowrap text-[#666]">
+    <span
+      role="timer"
+      aria-label={`남은 시간 ${left}`}
+      className="flex items-center gap-[4px] text-[14px] leading-[18px] whitespace-nowrap text-[#666] tabular-nums"
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/figma/06/icon-clock.svg"

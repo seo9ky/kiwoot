@@ -136,6 +136,18 @@ export function leftLabel(closesAt: string, now: number): string | null {
   return h > 0 ? `${h}시간 ${m}분` : `${m}분`;
 }
 
+// 채팅 시트 머리의 남은 시간 "23:31:05"(초까지, 매초 줄어요). 다 지나면 null.
+export function leftClock(closesAt: string, now: number): string | null {
+  const ms = new Date(closesAt).getTime() - now;
+  if (ms <= 0) return null;
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${h}:${two(m)}:${two(s)}`;
+}
+
 // 둘로 나누기(큰 나머지 방식): a · b를 합 room에 맞춰 나눠요. 남는 1은 나머지가 큰 쪽,
 // 나머지가 같으면 수가 큰 쪽이 받아요(오른다 · 내린다 어느 쪽으로도 늘 기울지 않게).
 // 수도 같은데 1이 남으면(합이 홀수) 아무도 받지 않아요.

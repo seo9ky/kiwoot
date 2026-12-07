@@ -8,6 +8,7 @@ import {
   birdAvatar,
   chatTime,
   leftLabel,
+  leftClock,
   parseNestId,
   postTime,
   signalBar,
@@ -89,6 +90,9 @@ test("시각은 서울 시간으로 적어요", () => {
   assert.equal(leftLabel("2026-12-06T23:31:30Z", now), "23시간 31분");
   assert.equal(leftLabel("2026-12-06T00:05:00Z", now), "5분");
   assert.equal(leftLabel("2026-12-05T23:00:00Z", now), null);
+  assert.equal(leftClock("2026-12-06T23:31:30Z", now), "23:31:30");
+  assert.equal(leftClock("2026-12-06T00:05:09Z", now), "0:05:09");
+  assert.equal(leftClock("2026-12-05T23:00:00Z", now), null);
 });
 
 test("투표 비율은 더하면 100이고, 표가 없으면 비율이 없어요", () => {

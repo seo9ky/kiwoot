@@ -70,7 +70,8 @@ import {
 // 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바, 06-2 얼리기, 06-3 내 조치, 06-4 이의제기).
 // 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로, 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
 // 채널에 붙은 뒤(다시 붙을 때와 화면으로 돌아올 때도) 최근 글을 다시 읽어 합쳐요. 서버 것이 이기고, 읽는 동안 온 알림은 다시 적용해요.
-// 머리의 수: 모이·채팅은 nest_activity(), 참여 인원은 nest_people()(DB 변경 20번 전이면 빼요).
+// 머리의 수: 모이·채팅은 nest_activity(). 사람 수는 열린 둥지면 지금 채팅방에 있는 사람(채널 'nest:<id>:people'의 presence, DB 변경 21번),
+// 닫힌 둥지면 참여한 사람 nest_people()(DB 변경 20번 전이면 빼요).
 
 export type SheetMode = "mini" | "half" | "full";
 
@@ -287,6 +288,8 @@ export function ChatSheet({
     {},
   );
   const [counts, setCounts] = useState<Counts | null>(null);
+  // 열린 둥지: 지금 채팅방에 들어와 있는 사람 수(Realtime Presence, 12/7). 모르면 null이라 머리에서 빼요.
+  const [here, setHere] = useState<number | null>(null);
   const [menu, setMenu] = useState<{
     id: number;
     up: boolean;
@@ -557,6 +560,7 @@ export function ChatSheet({
     const db = getSupabaseBrowser();
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
+    let presence: RealtimeChannel | null = null;
     // 다시 읽는 동안 온 알림을 적어 두었다가 합친 뒤 다시 적용해요.
     let seq = 0;
     const log: { seq: number; ev: LineEvent }[] = [];
@@ -668,6 +672,22 @@ export function ChatSheet({
           }
           await db.realtime.setAuth(token);
           if (cancelled) return;
+          // 지금 채팅방에 있는 사람: 이용자 id 하나로 들어와 있다고 알리고, 모인 수를 세요(같은 사람의 여러 탭은 1명).
+          // 채팅 알림 채널과 따로 둬서, 이 채널이 안 붙어도 채팅은 그대로 돼요(DB 변경 21번 전에는 수만 빠져요).
+          const people = db.channel(`nest:${nestId}:people`, {
+            config: { private: true, presence: { key: uid ?? crypto.randomUUID() } },
+          });
+          presence = people;
+          people
+            .on("presence", { event: "sync" }, () => {
+              if (!cancelled)
+                setHere(Object.keys(people.presenceState()).length);
+            })
+            .subscribe((status) => {
+              if (cancelled) return;
+              if (status === "SUBSCRIBED") void people.track({});
+              else setHere(null);
+            });
           channel = db
             .channel(`nest:${nestId}`, { config: { private: true } })
             .on(
@@ -781,6 +801,8 @@ export function ChatSheet({
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
       if (db && channel) void db.removeChannel(channel);
+      if (db && presence) void db.removeChannel(presence);
+      setHere(null);
     };
   }, [
     nestId,
@@ -1261,7 +1283,9 @@ export function ChatSheet({
         expanded={mode === "full"}
         toggleLabel={mode === "full" ? "채팅 줄이기" : "채팅 펼치기"}
         closesAt={closesAt}
-        counts={counts}
+        counts={
+          counts && { ...counts, people: open ? here : counts.people }
+        }
         onToggle={() => onMode(TAP[mode])}
         onDragStart={dragStart}
         onDragEnd={dragEnd}
