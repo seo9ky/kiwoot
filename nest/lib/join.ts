@@ -24,8 +24,10 @@ async function read(): Promise<JoinState | null> {
   if (!db) return null;
   try {
     const { data } = await db.auth.getSession();
-    if (!data.session) return { joined: false, nickname: null, avatar: null };
     const res = await db.rpc("my_join");
+    // 26번 전이면 함수가 없어요(PGRST202) → 모름. 로그인 전이면 익명 역할이라 권한이 없다고 와요 → 가입 전.
+    if (res.error?.code === "PGRST202" || res.error?.code === "42883") return null;
+    if (!data.session) return { joined: false, nickname: null, avatar: null };
     if (res.error || !res.data) return null;
     const row = res.data as { joined?: boolean; nickname?: string | null; avatar?: string | null };
     return {
