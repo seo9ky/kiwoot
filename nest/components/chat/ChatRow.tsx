@@ -15,6 +15,7 @@ export type RowActions = {
   report: () => void;
   edit: () => void; // 내 채팅 고치기(입력창으로)
   remove: () => void; // 내 채팅 지우기
+  closeMenu: () => void; // 메뉴 닫기
 };
 
 const LONG_PRESS_MS = 500;
@@ -107,7 +108,7 @@ function RowView({
   } | null>(null);
   const firstItem = useRef<HTMLButtonElement>(null);
   // 지우기는 한 번 더 눌러야 해요(메뉴가 닫히면 처음으로). '삭제'를 한 번 누르면 메뉴가 '삭제 | 취소'로 바뀌어,
-  // 왼쪽 분홍 '삭제'가 실제로 지우고 오른쪽 '취소'는 '수정 | 삭제'로 돌아가요(12/7 석이 요청).
+  // 왼쪽 분홍 '삭제'가 실제로 지우고 오른쪽 '취소'는 메뉴를 닫아요(12/7 석이 요청).
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuOpen = Boolean(menu);
   const [wasOpen, setWasOpen] = useState(menuOpen);
@@ -309,7 +310,7 @@ function RowView({
             <>
               {confirmDelete ? (
                 <>
-                  {/* 삭제 확인(12/7 석이 요청): 왼쪽 '삭제'가 실제로 지우고, 오른쪽 '취소'는 처음 메뉴로 돌아가요. */}
+                  {/* 삭제 확인(12/7 석이 요청): 왼쪽 '삭제'가 실제로 지우고, 오른쪽 '취소'는 메뉴를 닫아요. */}
                   <button
                     ref={firstItem}
                     type="button"
@@ -333,7 +334,7 @@ function RowView({
                     role="menuitem"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setConfirmDelete(false);
+                      actions.closeMenu();
                     }}
                     disabled={busy !== null}
                     className="flex h-[34px] items-center rounded-[10px] px-[12px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"

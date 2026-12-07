@@ -1219,6 +1219,7 @@ export function ChatSheet({
       report: () => void sendReport(),
       edit: () => startEdit(),
       remove: () => void removeChat(),
+      closeMenu: () => setMenu(null),
     };
   });
   const rowActions = useMemo<RowActions>(
@@ -1230,6 +1231,7 @@ export function ChatSheet({
       report: () => handlers.current?.report(),
       edit: () => handlers.current?.edit(),
       remove: () => handlers.current?.remove(),
+      closeMenu: () => handlers.current?.closeMenu(),
     }),
     [],
   );
