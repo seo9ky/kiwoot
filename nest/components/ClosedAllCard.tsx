@@ -28,7 +28,6 @@ export function ClosedAllCard({
                 id={t.id + 200000}
                 thumbnailSvg={t.thumbnailSvg}
                 ring="read"
-                ratio={0}
               />
             </div>
           </div>

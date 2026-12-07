@@ -14,7 +14,6 @@ import {
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
 import {
   agoLabel,
-  remainingRatio,
   splitStories,
   storyRing,
 } from "@/lib/stories";
@@ -78,7 +77,6 @@ export async function loadBoard(grid: boolean): Promise<
           )}
           left={open ? remainingText(n.closesAt, now) : null}
           ring={storyRing(open, seen.has(n.id))}
-          ratio={open ? remainingRatio(n, now) : 0}
           grid={grid}
         />
       ),

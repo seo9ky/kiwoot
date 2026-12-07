@@ -23,7 +23,6 @@ export function NestBoardCard({
   ago,
   left,
   ring,
-  ratio,
   grid = false,
 }: {
   nest: NestBoardItem;
@@ -31,7 +30,6 @@ export function NestBoardCard({
   ago: string; // 08은 열린 뒤 지난 시간, 14(grid)는 닫힌 뒤 지난 시간("1일 전")
   left: string | null; // 남은 시간("23시간 31분"), 열린 둥지만
   ring: StoryRing;
-  ratio: number;
   grid?: boolean; // 14 닫힌 둥지 전체의 두 칸 격자
 }) {
   const vote = voteText(nest, open);
@@ -52,7 +50,6 @@ export function NestBoardCard({
                   nestId={nest.id}
                   thumbnailSvg={nest.thumbnailSvg}
                   ring={ring}
-                  ratio={ratio}
                 />
               </div>
             </div>

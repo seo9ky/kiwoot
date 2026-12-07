@@ -7,7 +7,7 @@ import {
   seenCookieLine,
   seenCookieRaw,
 } from "@/lib/seen";
-import { RING_R, ringArc, type StoryRing } from "@/lib/stories";
+import { RING_R, type StoryRing } from "@/lib/stories";
 
 // '들어가 봄'(쿠키 kiwoot_seen)을 브라우저에서 쓰고 읽는 곳이에요.
 // 쓰기: 둥지 화면의 MarkSeen. 읽기: 04 스토리 원의 테두리(StoryRingSvg).
@@ -72,22 +72,16 @@ function useSeenIds(): number[] | null {
   return useMemo(() => (raw === null ? null : parseSeenCookie(raw)), [raw]);
 }
 
-// 안 들어가 본 열린 둥지의 지나간 부분: 같은 보라색을 옅게(피그마의 바탕 #E2E2E2 대신).
-// 회색이면 남은 시간이 적을 때(호가 말풍선에 가려질 만큼 짧을 때) 들어가 본 둥지의 연회색과 같아 보여요.
-// 피그마처럼 거의 다 남은 둥지는 옅은 부분이 말풍선 아래 작은 조각뿐이라 모양이 같아요.
-const TRACK_OPACITY = 0.3;
-
-// 원 테두리(68px 상자, 굵기 3). 피그마 04: 열린 둥지는 남은 시간만큼 보라색 호, 닫힌 둥지는 보라색
-// 한 바퀴, 들어가 본 둥지는 연회색(#E0E0E8). nestId를 주면 위처럼 브라우저에서 '들어가 봄'을 다시 봐요.
+// 원 테두리(68px 상자, 굵기 3). 안 들어가 본 둥지는 열렸든 닫혔든 보라색 한 바퀴, 들어가 본 둥지는
+// 연회색(#E0E0E8)이에요(12/7 석이: 남은 시간만큼 덜 칠하던 것을 뺌). nestId를 주면 위처럼 브라우저에서
+// '들어가 봄'을 다시 봐요.
 export function StoryRingSvg({
   gradId,
   ring,
-  ratio,
   nestId,
 }: {
   gradId: string;
   ring: StoryRing;
-  ratio: number;
   nestId?: number;
 }) {
   const seenIds = useSeenIds();
@@ -95,7 +89,6 @@ export function StoryRingSvg({
     ring !== "read" && nestId !== undefined && seenIds?.includes(nestId)
       ? "read"
       : ring;
-  const arc = ringArc(ratio);
   const stroke = { fill: "none", strokeWidth: 3 } as const;
   const grad = `url(#${gradId})`;
   return (
@@ -122,26 +115,8 @@ export function StoryRingSvg({
       {shown === "read" && (
         <circle cx={34} cy={34} r={RING_R} stroke="#E0E0E8" {...stroke} />
       )}
-      {shown === "closed-unread" && (
+      {shown !== "read" && (
         <circle cx={34} cy={34} r={RING_R} stroke={grad} {...stroke} />
-      )}
-      {shown === "open-unread" && (
-        <>
-          <circle
-            cx={34}
-            cy={34}
-            r={RING_R}
-            stroke={grad}
-            strokeOpacity={TRACK_OPACITY}
-            {...stroke}
-          />
-          {arc.kind === "full" && (
-            <circle cx={34} cy={34} r={RING_R} stroke={grad} {...stroke} />
-          )}
-          {arc.kind === "arc" && (
-            <path d={arc.d} stroke={grad} strokeLinecap="butt" {...stroke} />
-          )}
-        </>
       )}
     </svg>
   );
