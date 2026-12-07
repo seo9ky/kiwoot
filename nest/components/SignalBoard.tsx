@@ -246,11 +246,8 @@ export function SignalBoard({
       <section className="relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
         <div className="flex flex-col gap-[6px]">
           <div className="flex min-h-[30px] flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] max-[400px]:gap-x-[6px]">
-            <div
-              className={`flex h-[30px] items-center gap-[8px] max-[400px]:gap-[6px] ${
-                searching || q ? "min-w-0 flex-1" : ""
-              }`}
-            >
+            {/* 12/8 석이 요청(설문 시안): 검색 · 필터 아이콘은 제목 줄 맨 오른쪽에, 하락 · 무반응 · 상승 머리글은 뺐어요. */}
+            <div className="flex h-[30px] min-w-0 flex-1 items-center gap-[8px] max-[400px]:gap-[6px]">
               <h2
                 className={`shrink-0 leading-[30px] font-bold text-[#222] max-[400px]:text-[17px] ${
                   open ? "text-[19px]" : "text-[22px]"
@@ -259,6 +256,7 @@ export function SignalBoard({
                 관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
               </h2>
               {isDemo && <DemoTag />}
+              {!(searching || q) && <span aria-hidden className="flex-1" />}
               {stocks.length > 3 &&
                 (searching || q ? (
                   <SearchBox
@@ -293,9 +291,6 @@ export function SignalBoard({
                 <SortMenu value={sort} onChange={setSort} />
               )}
             </div>
-            {/* 하락 · 무반응 · 상승 머리글은 제목 줄 오른쪽에, 종목 줄의 신호 칸(144px)과 > 자리(24px) 위에 맞춰요(12/7 석이 요청).
-                검색창을 펼친 동안은 검색창이 줄 끝까지 쓰도록 숨겨요. */}
-            {!(searching || q) && <SignalLegend />}
           </div>
           {showHeld && (
             <span className="text-[12px] leading-[16px] text-[#999]">
@@ -489,7 +484,7 @@ function SortMenu({
         <div
           role="menu"
           aria-label="정렬"
-          className="absolute top-[calc(100%+8px)] left-0 z-20 flex w-[132px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
+          className="absolute top-[calc(100%+8px)] right-0 z-20 flex w-[132px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
         >
           {SORT_KEYS.map((k) => {
             const on = k === value;
@@ -1434,52 +1429,6 @@ function RowLabel({ children }: { children: string }) {
   return (
     <span className="shrink-0 text-[11px] leading-[16px] font-medium whitespace-nowrap text-[#999]">
       {children}
-    </span>
-  );
-}
-
-// 하락 · 무반응 · 상승 머리글(12/7 석이 요청으로 다시 그림): 글자 왼쪽에 작은 아이콘(▼ · – · ▲)을 두고,
-// 글자는 종목 줄 숫자(16px 굵게)보다 한 단계 가벼운 12px 반굵게로 맞춰요.
-// 세 머리글은 8px 간격으로 붙여서 신호 칸(144px) 가운데에 모아요(12/7 석이 요청으로 칸 맞춤 대신 좁힘).
-function SignalLegend() {
-  const item = (label: string, color: string, icon: "down" | "none" | "up") => (
-    <span className="flex">
-      <span
-        className="inline-flex items-center gap-[3px] text-[12px] leading-[16px] font-semibold tracking-[-0.2px]"
-        style={{ color }}
-      >
-        <svg aria-hidden viewBox="0 0 8 8" className="size-[8px] shrink-0">
-          {icon === "none" ? (
-            <rect
-              x="0.5"
-              y="3"
-              width="7"
-              height="2"
-              rx="1"
-              fill="currentColor"
-            />
-          ) : (
-            <path
-              d={icon === "up" ? "M4 1 7.2 6.6H.8Z" : "M4 7 .8 1.4h6.4Z"}
-              fill="currentColor"
-              stroke="currentColor"
-              strokeWidth="0.8"
-              strokeLinejoin="round"
-            />
-          )}
-        </svg>
-        {label}
-      </span>
-    </span>
-  );
-  return (
-    <span
-      aria-hidden
-      className="mr-[24px] ml-auto flex w-[144px] shrink-0 justify-center gap-x-[8px] whitespace-nowrap"
-    >
-      {item("하락", BLUE, "down")}
-      {item("무반응", "#8a8a8a", "none")}
-      {item("상승", PINK, "up")}
     </span>
   );
 }

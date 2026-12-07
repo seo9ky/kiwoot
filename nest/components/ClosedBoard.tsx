@@ -120,7 +120,7 @@ function useNarrow(): boolean {
   );
 }
 
-function Pager({
+export function Pager({
   current,
   pages,
   onPage,
