@@ -25,8 +25,8 @@ import {
   similarLabel,
   voteBar,
   votePercent,
-  WIDENED_TEXT,
 } from "@/lib/room";
+import { sectorIcon } from "@/lib/sector-icons";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 import { toTallyRows, type TallyRow } from "@/lib/tally";
 
@@ -615,8 +615,19 @@ function StockSheet({
               >
                 {row.name}
               </h3>
+              {/* 섹터는 키무새 게시물의 섹터 알약과 같은 모양(그림 + 이름, 12/7 석이 요청) */}
               {row.sector && (
-                <span className="shrink-0 rounded-[6px] bg-[#f5f5f5] px-[6px] py-[2px] text-[14px] leading-[1.2] font-medium text-[#666]">
+                <span className="flex shrink-0 items-center gap-[4px] rounded-[14px] bg-[#f0ebfc] px-[10px] py-[5px] text-[14px] leading-[19px] font-medium text-[#6a42de]">
+                  {sectorIcon(row.sector) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={sectorIcon(row.sector)!}
+                      alt=""
+                      width={18}
+                      height={18}
+                      className="size-[18px] shrink-0"
+                    />
+                  )}
                   {row.sector}
                 </span>
               )}
@@ -672,13 +683,10 @@ function StockSheet({
             />
           </button>
 
+          {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
           <p className="text-[14px] leading-[1.45] text-[#666]">
             키무새는 방향을 정해 주지 않아요. 과거 사례는 앞으로의 주가를
             보장하지 않고, 투자 판단과 책임은 본인에게 있어요.
-            <span className="text-[12px] text-[#999]">
-              {" "}
-              (준법 검토 전)
-            </span>
           </p>
         </div>
       </div>
@@ -708,7 +716,6 @@ function PastSignal({
     },
     { kind: "up", label: "상승", n: row.up, color: PINK, dot: PINK },
   ] as const;
-  const widened = row.level != null ? WIDENED_TEXT[row.level] : undefined;
   return (
     <div
       aria-label={`과거 신호 · ${signalText(row)}`}
@@ -722,15 +729,9 @@ function PastSignal({
           </span>
           <span className="text-[14px] leading-[1.2] text-[#666]">
             {similarLabel(row.level)}{" "}
-            <b className="font-bold text-[#222]">{row.cases}번</b> · 장 마감
-            기준
+            <b className="font-bold text-[#222]">{row.cases}번</b>
           </span>
         </div>
-        {widened && (
-          <span className="text-[12px] leading-[16px] text-[#999]">
-            {widened}
-          </span>
-        )}
       </div>
       {row.enough ? (
         <div className="flex items-start justify-between">
@@ -821,9 +822,6 @@ function VoteBox({
           </span>
         )}
       </div>
-      <p className="text-[14px] leading-[19px] text-[#666]">
-        기준: 발언 전 종가와 다음 장 마감 종가를 견줘요
-      </p>
 
       {showResult ? (
         pct ? (
