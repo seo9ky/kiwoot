@@ -96,8 +96,10 @@ test("프로필 그림은 닉네임마다 같고, 파일이 모두 있어요", (
 });
 
 test("지금까지 온 사람들의 프로필 그림은 서로 겹치지 않고, 새 사람과도 겹치지 않아요", () => {
-  const fixed = Object.values(FIXED_AVATARS);
-  assert.equal(new Set(fixed).size, fixed.length);
+  // 옛 닉네임(DB 변경 27번 전)과 새 닉네임은 같은 사람이라 같은 그림이에요. 사람은 11명이에요.
+  const fixed = [...new Set(Object.values(FIXED_AVATARS))];
+  assert.equal(fixed.length, 11);
+  assert.equal(FIXED_AVATARS["둥지새1050"], FIXED_AVATARS["느긋한거북이"]);
   for (const [name, src] of Object.entries(FIXED_AVATARS)) {
     assert.equal(birdAvatar(name), src);
     assert.ok(AVATARS.includes(src), src);

@@ -17,17 +17,28 @@ export const AVATARS: readonly string[] = [...OLD_FACES, ...NEW_FACES];
 // 전 그림이 풀 바탕이 아니고 겹치지 않던 5명은 그대로, 나머지 6명(풀 바탕 2 · 겹침 4)은
 // 새 얼굴 21장에서 무작위로 골랐어요.
 export const FIXED_AVATARS: Readonly<Record<string, string>> = {
-  둥지새1888: "/figma/06/bird-07.jpg",
-  둥지새8141: "/figma/06/bird-04.jpg",
-  둥지새1050: "/figma/06/bird-05.jpg",
-  둥지새6591: "/figma/06/bird-09.jpg",
-  둥지새6272: "/figma/06/bird-03.jpg",
-  둥지새8277: "/figma/06/face-09.jpg",
-  둥지새1338: "/figma/06/face-06.jpg",
-  둥지새5695: "/figma/06/face-03.jpg",
-  둥지새7967: "/figma/06/face-02.jpg",
-  둥지새8983: "/figma/06/face-07.jpg",
+  소심한개미: "/figma/06/bird-07.jpg",
+  출근길시황: "/figma/06/bird-04.jpg",
+  느긋한거북이: "/figma/06/bird-05.jpg",
+  커피한잔개미: "/figma/06/bird-09.jpg",
+  공부하는개미: "/figma/06/bird-03.jpg",
+  새내기주주: "/figma/06/face-09.jpg",
+  장기투자곰: "/figma/06/face-06.jpg",
+  배당좋아: "/figma/06/face-03.jpg",
+  퇴근후차트: "/figma/06/face-02.jpg",
+  아침시황러: "/figma/06/face-07.jpg",
   시험새: "/figma/06/face-05.jpg",
+  // 옛 닉네임(DB 변경 27번 전). 27번을 적용한 뒤에도 그대로 둬도 돼요.
+  둥지새1050: "/figma/06/bird-05.jpg",
+  둥지새1338: "/figma/06/face-06.jpg",
+  둥지새1888: "/figma/06/bird-07.jpg",
+  둥지새5695: "/figma/06/face-03.jpg",
+  둥지새6272: "/figma/06/bird-03.jpg",
+  둥지새6591: "/figma/06/bird-09.jpg",
+  둥지새7967: "/figma/06/face-02.jpg",
+  둥지새8141: "/figma/06/bird-04.jpg",
+  둥지새8277: "/figma/06/face-09.jpg",
+  둥지새8983: "/figma/06/face-07.jpg",
 };
 
 // 새로 오는 사람은 위 11명이 쓰지 않는 19장에서 닉네임으로 골라요(앞 사람들과는 안 겹쳐요).
