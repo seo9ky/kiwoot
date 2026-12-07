@@ -40,6 +40,7 @@ export type SignalRow = {
 export type NestDetail = NestSummary & {
   postBody: string | null;
   sourceUrl: string | null; // 발언 원문 주소(X 게시물). 게시물의 '출처 · 원문 보기'
+  country: "KR" | "US" | null; // 발언한 정부의 나라(게시물 제목 앞 '한국, ' · '미국, ')
 
   sectors: NestSector[];
   signals: SignalRow[];
@@ -56,12 +57,17 @@ type NestRow = {
   closes_at: string;
   closed_at: string | null;
   post_body?: string | null;
-  statements: { source_ref: string; url?: string | null } | null;
+  statements: {
+    source_ref: string;
+    url?: string | null;
+    actor?: "kr_gov" | "us_gov" | null;
+  } | null;
 };
 
 // nests와 statements는 두 길(nests.statement_id, nest_similar)로 이어져 있어서
 // 어느 길로 읽을지 외래 키 이름으로 적어 줘요. 안 적으면 Supabase가 300(모호함)을 돌려줘요.
-const NEST_STATEMENT = "statements!nests_statement_id_fkey(source_ref, url)";
+const NEST_STATEMENT =
+  "statements!nests_statement_id_fkey(source_ref, url, actor)";
 
 // '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
 function toSummary(row: NestRow): NestSummary {
@@ -232,6 +238,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
       ...toSummary(nestRes.data),
       postBody: nestRes.data.post_body ?? null,
       sourceUrl: safeUrl(nestRes.data.statements?.url ?? null),
+      country: ACTOR_COUNTRY[nestRes.data.statements?.actor ?? ""] ?? null,
       sectors: (sectorRes.data ?? []).map((s) => ({
         sectorId: s.sector_id,
         name: s.sectors?.name ?? s.sector_id,
