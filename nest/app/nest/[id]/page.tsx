@@ -93,6 +93,7 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
             sectors={nest.sectors.map((s) => s.name)}
             open={open}
             isDemo={nest.isDemo}
+            country={nest.country}
           />
         }
       />
