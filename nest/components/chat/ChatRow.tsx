@@ -11,6 +11,7 @@ export type RowActions = {
   reason: (line: ChatLine) => void;
   openMenu: (line: ChatLine, row: HTMLElement, byKeyboard: boolean) => void;
   feed: () => void;
+  unfeed: () => void; // 내가 준 모이 취소
   report: () => void;
   edit: () => void; // 내 채팅 고치기(입력창으로)
   remove: () => void; // 내 채팅 지우기
@@ -25,8 +26,9 @@ type Props = {
   mine: boolean;
   feeds: number;
   badge: boolean;
+  fed: boolean; // 내가 이 글에 모이를 줬는지
   menu: null | { up: boolean; byKeyboard: boolean };
-  busy: "feed" | "report" | "delete" | null;
+  busy: "feed" | "unfeed" | "report" | "delete" | null;
   reason: string | null | undefined; // undefined: 닫힘, null: 불러오는 중
   actions: RowActions;
 };
@@ -91,6 +93,7 @@ function RowView({
   mine,
   feeds,
   badge,
+  fed,
   menu,
   busy,
   reason,
@@ -103,7 +106,8 @@ function RowView({
     y: number;
   } | null>(null);
   const firstItem = useRef<HTMLButtonElement>(null);
-  // 지우기는 한 번 더 눌러야 해요(메뉴가 닫히면 처음으로).
+  // 지우기는 한 번 더 눌러야 해요(메뉴가 닫히면 처음으로). '삭제'를 한 번 누르면 왼쪽 '수정'이 사라지고
+  // 남은 분홍 '삭제'가 실제로 지우는 버튼이 돼요(12/7 석이 요청).
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuOpen = Boolean(menu);
   const [wasOpen, setWasOpen] = useState(menuOpen);
@@ -303,7 +307,7 @@ function RowView({
         >
           {mine ? (
             <>
-              {line.state === "shown" && (
+              {line.state === "shown" && !confirmDelete && (
                 <>
                   <button
                     ref={firstItem}
@@ -325,7 +329,11 @@ function RowView({
                 </>
               )}
               <button
-                ref={line.state === "shown" ? undefined : firstItem}
+                ref={
+                  line.state === "shown" && !confirmDelete
+                    ? undefined
+                    : firstItem
+                }
                 type="button"
                 role="menuitem"
                 onClick={(e) => {
@@ -334,13 +342,10 @@ function RowView({
                   else setConfirmDelete(true);
                 }}
                 disabled={busy !== null}
-                className={`flex h-[34px] items-center rounded-[10px] px-[12px] font-medium active:bg-[#fff1f3] disabled:text-[#bbb] ${confirmDelete ? "text-[#e22d72]" : "text-[#888]"}`}
+                aria-label={confirmDelete ? "삭제 확인" : undefined}
+                className={`flex h-[34px] items-center rounded-[10px] px-[12px] active:bg-[#fff1f3] disabled:text-[#bbb] ${confirmDelete ? "font-bold text-[#e22d72]" : "font-medium text-[#888]"}`}
               >
-                {busy === "delete"
-                  ? "지우는 중…"
-                  : confirmDelete
-                    ? "정말 삭제"
-                    : "삭제"}
+                {busy === "delete" ? "지우는 중…" : "삭제"}
               </button>
             </>
           ) : (
@@ -351,7 +356,8 @@ function RowView({
                 role="menuitem"
                 onClick={(e) => {
                   e.stopPropagation();
-                  actions.feed();
+                  if (fed) actions.unfeed();
+                  else actions.feed();
                 }}
                 disabled={busy !== null}
                 className="flex h-[34px] items-center gap-[6px] rounded-[10px] px-[10px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
@@ -362,7 +368,13 @@ function RowView({
                   draggable={false}
                   className="size-[16px] shrink-0"
                 />
-                {busy === "feed" ? "주는 중…" : "모이 주기"}
+                {busy === "feed"
+                  ? "주는 중…"
+                  : busy === "unfeed"
+                    ? "취소 중…"
+                    : fed
+                      ? "모이 취소"
+                      : "모이 주기"}
               </button>
               <i className="mx-[2px] h-[14px] w-px bg-[#ececf2]" aria-hidden />
               <button
