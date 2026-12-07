@@ -5,7 +5,7 @@ import { NestHeader } from "@/components/NestRoom";
 // 둥지 화면은 머리를 먼저 보내고 둥지를 나중에 읽어서, 이 화면도 상태 코드는 200이에요(페이지에 noindex가 붙어요).
 export default function NestNotFound() {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[env(safe-area-inset-top)]">
+    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)]">
       <NestHeader />
       <section className="mx-[19px] mt-[12px] flex flex-col items-center gap-[12px] rounded-[26px] bg-white px-[25px] py-[40px] text-center tracking-[-0.02em]">
         {/* eslint-disable-next-line @next/next/no-img-element */}

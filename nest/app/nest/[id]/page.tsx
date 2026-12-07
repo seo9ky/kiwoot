@@ -15,7 +15,7 @@ import { readTally } from "@/lib/votes";
 // 위는 키무새 게시물과 관련 종목, 아래는 실시간 채팅 시트예요.
 export default function NestPage({ params }: PageProps<"/nest/[id]">) {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[env(safe-area-inset-top)]">
+    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)]">
       <NestHeader />
       <Suspense
         fallback={
