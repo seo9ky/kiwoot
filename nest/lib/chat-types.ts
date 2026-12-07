@@ -25,6 +25,7 @@ export type SendResult =
       line: ChatLine;
       notice: string | null;
       sanction: Sanction | null;
+      nickname: string | null; // DB 프로필 이름(가린 채팅이어도 와요). 화면은 이 이름으로 잠가요.
     }
   | {
       ok: false;
@@ -46,6 +47,8 @@ export type SendResult =
         | "nickname_not_allowed"
         | "error";
       endsAt?: string;
+      nickname?: string; // 프로필을 정한 뒤에 막혔으면 그 이름
+      messageId?: number; // 전송 차단 글 번호(보낸 본인 화면의 조치 카드가 써요)
     };
 
 // 채널 'nest:<id>'로 오가는 알림

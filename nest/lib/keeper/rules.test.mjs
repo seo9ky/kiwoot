@@ -94,3 +94,16 @@ test("0단계: 자모 묶기", () => {
 test("0단계: 보이지 않는 문자를 끼운 글", () => {
   assert.equal(applyRules("오​픈‍채팅 오세요").state, "blocked");
 });
+
+test("걸린 것이 없으면 쓴 글을 바꾸지 않아요(NFKC로 바꾸지 않음)", () => {
+  for (const t of [
+    "x² 넓이예요",
+    "① 먼저 보고 ② 다음",
+    "반도체ㆍ2차전지",
+    "ｆｕｌｌ 폭 글자",
+  ]) {
+    const r = applyRules(`  ${t}  `);
+    assert.equal(r.state, "shown");
+    assert.equal(r.shownBody, t);
+  }
+});

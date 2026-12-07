@@ -3,39 +3,93 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { explainChat, sendChat } from "@/app/nest/[id]/chat-actions";
 import {
   CHANNEL_EVENTS,
   CHAT_MAX_CHARS,
   type ChatLine,
+  type FeedEvent,
+  type FreezeEvent,
+  type SanctionEvent,
   type SendResult,
 } from "@/lib/chat-types";
-import { defaultNickname, savedNickname, saveNickname } from "@/lib/nickname";
-import { markJoined } from "@/lib/marks";
-import { birdAvatar, chatTime, leftLabel } from "@/lib/room";
+import {
+  afterIdAt,
+  applyLineEvent,
+  applyLineEvents,
+  mergeServerPage,
+  placeNotes,
+  trimLines,
+  type LineEvent,
+} from "@/lib/chat-lines";
+import {
+  freezeLineText,
+  isBlankChat,
+  sanctionLineText,
+  type AppealReason,
+} from "@/lib/chat-text";
+import {
+  draftNickname,
+  saveDraftNickname,
+  savedNickname,
+  saveNickname,
+} from "@/lib/nickname";
 import { NICKNAME_TEXT } from "@/lib/nickname-text";
+import { markJoined } from "@/lib/marks";
+import { storageGet, storageSet } from "@/lib/safe-storage";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
+import { AppealSheet } from "@/components/chat/AppealSheet";
+import { ChatRow, type RowActions } from "@/components/chat/ChatRow";
+import { useActiveUntil } from "@/components/chat/clock";
+import { InputBar, type Blocked } from "@/components/chat/InputBar";
+import {
+  ClosedNote,
+  KimusaeNote,
+  type NoteKind,
+} from "@/components/chat/KimusaeNote";
+import { SheetHeader, type Counts } from "@/components/chat/SheetHeader";
+import {
+  FreezeCard,
+  penaltyChatText,
+  SanctionCard,
+  sanctionTitle,
+  type FreezeInfo,
+  type MyPenalty,
+  type MySanction,
+} from "@/components/chat/StatusCards";
 
-// 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바).
-// 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로,
-// 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
-// 머리의 모이 수 · 채팅 수는 nest_activity()가 센 값이에요. 참여 인원은 셀 곳이 없어 빼요.
+// 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바, 06-2 얼리기, 06-3 내 조치, 06-4 이의제기).
+// 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로, 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
+// 채널에 붙은 뒤(다시 붙을 때와 화면으로 돌아올 때도) 최근 글을 다시 읽어 합쳐요. 서버 것이 이기고, 읽는 동안 온 알림은 다시 적용해요.
+// 머리의 수: 모이·채팅은 nest_activity(), 참여 인원은 nest_people()(DB 변경 20번 전이면 빼요).
 
 export type SheetMode = "mini" | "half" | "full";
 
 // 시트 높이(홈 막대 자리 safe-area는 빼고). 피그마 05: 손잡이 16 + 머리 40 + 목록 178 + 입력창 52
 export const SHEET_HEIGHT = { mini: 56, half: 286 } as const;
 
-type Status = "loading" | "ready" | "no_config" | "auth_error";
+const PAGE_SIZE = 50;
+const MAX_LINES = 300; // 화면에 들고 있는 최근 채팅 줄
+const DRAG_STEP = 40;
+const NOTICE_MS = 5000; // 안내 줄이 저절로 사라지는 시간
+const COUNTS_GAP = 3000; // 머리 수를 다시 읽는 가장 짧은 간격(throttle)
+const INFO_DELAY = 800; // 줄 정보(모이 수·배지·내 글)를 모아 읽는 시간
+const MINE_MAX = 100;
+const MAX_DELAY = 2 ** 31 - 1;
+const NAVY = "#001e5a";
 
-const FAIL_TEXT: Record<Exclude<SendResult, { ok: true }>["code"], string> = {
+type FailCode = Exclude<SendResult, { ok: true }>["code"];
+
+const FAIL_TEXT: Record<FailCode, string> = {
   no_config: "채팅 서버 설정 전이에요.",
   not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
   empty: "보낼 글을 적어 주세요.",
@@ -51,19 +105,6 @@ const FAIL_TEXT: Record<Exclude<SendResult, { ok: true }>["code"], string> = {
   error: "보내지 못했어요. 잠시 뒤 다시 보내 주세요.",
 };
 
-function leftText(endsAt: string | null, now: number): string | null {
-  if (!endsAt || now === 0) return null;
-  const s = Math.ceil((new Date(endsAt).getTime() - now) / 1000);
-  if (s <= 0) return null;
-  const m = Math.floor(s / 60);
-  return m > 0 ? `${m}분 ${s % 60}초` : `${s}초`;
-}
-
-const PAGE_SIZE = 50;
-const LONG_PRESS_MS = 500;
-const DRAG_STEP = 40;
-const NAVY = "#001e5a";
-
 // 신고 결과(report_chat의 code). 가안이에요.
 const REPORT_TEXT: Record<string, string> = {
   done: "신고했어요. 운영자가 확인해요.",
@@ -75,6 +116,7 @@ const REPORT_TEXT: Record<string, string> = {
   no_message: "채팅을 찾지 못했어요.",
   not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
 };
+const REPORT_FAIL = "신고하지 못했어요. 잠시 뒤 다시 해 주세요.";
 
 // 모이 주기 결과(give_feed의 code). 가안이에요.
 const FEED_TEXT: Record<string, string> = {
@@ -88,6 +130,38 @@ const FEED_TEXT: Record<string, string> = {
   not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
 };
 const FEED_FAIL = "모이를 주지 못했어요. 잠시 뒤 다시 해 주세요.";
+
+// 이의제기 결과(send_appeal · appeal_sanction의 code). 가안이에요.
+const APPEAL_TEXT: Record<string, string> = {
+  ended: "이미 끝난 조치예요.",
+  no_sanction: "조치를 찾지 못했어요.",
+  bad_reason: "사유를 하나 골라 주세요.",
+  not_signed_in: "로그인이 풀렸어요. 화면을 새로 열어 주세요.",
+};
+const APPEAL_FAIL = "이의제기를 보내지 못했어요. 잠시 뒤 다시 해 주세요.";
+
+type Notice = {
+  id: number;
+  text: string;
+  sticky?: boolean; // 저절로 사라지지 않아요(다시 시도 버튼이 있는 안내)
+  action?: { label: string; run: () => void };
+};
+
+type LineInfo = { feeds: number; badge: boolean; mine: boolean };
+
+type SanctionNote = {
+  key: string;
+  afterId: number;
+  kind: "mute" | "stop";
+  minutes: number | null;
+};
+
+type TimelineItem = {
+  key: string;
+  afterId: number;
+  kind: NoteKind;
+  text: string;
+};
 
 type RecentRow = {
   id: number;
@@ -107,9 +181,46 @@ function toLines(data: unknown): ChatLine[] {
   }));
 }
 
-function mergeLine(lines: ChatLine[], line: ChatLine): ChatLine[] {
-  if (lines.some((l) => l.id === line.id)) return lines;
-  return [...lines, line].sort((a, b) => a.id - b.id);
+// DB 함수가 아직 없을 때(DB 변경 20번 전)
+function missingFunction(error: { code?: string } | null): boolean {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
+// 이 브라우저에서 보낸 내 채팅 번호(둥지마다 최근 100개). 가린 내 채팅을 '내 채팅'으로 보여 주고, 메뉴를 열지 않으려고 써요.
+const mineKey = (nestId: number) => `kiwoot-mine:${nestId}`;
+function readMine(nestId: number): number[] {
+  try {
+    const v = JSON.parse(storageGet(mineKey(nestId)) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => Number.isInteger(x)) : [];
+  } catch {
+    return [];
+  }
+}
+
+type FreezeRow = {
+  id: number;
+  minutes: number | null;
+  starts_at: string;
+  ends_at: string;
+  reasons: string[] | null;
+};
+
+// DB에서 읽은 얼림과 알림으로 받은 얼림을 합쳐요(같은 끝 시각이면 DB 것). 최근 10개.
+function mergeFreezes(prev: FreezeInfo[], rows: FreezeRow[]): FreezeInfo[] {
+  const fromDb: FreezeInfo[] = rows.map((r) => ({
+    key: `db-${r.id}`,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    minutes: r.minutes,
+    reasons: r.reasons ?? [],
+  }));
+  const ends = new Set(fromDb.map((f) => Date.parse(f.endsAt)));
+  const events = prev.filter(
+    (f) => f.key.startsWith("ev-") && !ends.has(Date.parse(f.endsAt)),
+  );
+  return [...fromDb, ...events]
+    .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+    .slice(0, 10);
 }
 
 const UP: Record<SheetMode, SheetMode> = {
@@ -143,41 +254,633 @@ export function ChatSheet({
   mode: SheetMode;
   onMode: (m: SheetMode) => void;
 }) {
-  const [status, setStatus] = useState<Status>("loading");
+  const router = useRouter();
+  const [load, setLoad] = useState<"loading" | "ready" | "error" | "no_config">(
+    "loading",
+  );
+  const [authState, setAuthState] = useState<"idle" | "ok" | "failed">("idle");
+  const [connectKey, setConnectKey] = useState(0);
+  const [lines, setLines] = useState<ChatLine[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [lines, setLines] = useState<ChatLine[]>([]);
   const [text, setText] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [nickLocked, setNickLocked] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [freezeUntil, setFreezeUntil] = useState<string | null>(null);
-  const [sanction, setSanction] = useState<{
+  const [nick, setNick] = useState({ name: "", locked: false });
+  // 투표하면서 닉네임이 정해지면(SignalBoard가 보내는 신호) 입력창의 닉네임도 같이 굳혀요.
+  useEffect(() => {
+    const onNickname = (e: Event) => {
+      const name = (e as CustomEvent<unknown>).detail;
+      if (typeof name === "string" && name.trim())
+        setNick({ name, locked: true });
+    };
+    window.addEventListener("kiwoot:nickname", onNickname);
+    return () => window.removeEventListener("kiwoot:nickname", onNickname);
+  }, []);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [freezes, setFreezes] = useState<FreezeInfo[]>([]);
+  const [sanction, setSanction] = useState<MySanction | null>(null);
+  const [penalty, setPenalty] = useState<Omit<MyPenalty, "state"> | null>(null);
+  const [notes, setNotes] = useState<SanctionNote[]>([]);
+  const [info, setInfo] = useState<Record<number, LineInfo>>({});
+  const [mineIds, setMineIds] = useState<number[]>([]);
+  const [myStates, setMyStates] = useState<Record<number, ChatLine["state"]>>(
+    {},
+  );
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [menu, setMenu] = useState<{
     id: number;
-    kind: "mute" | "stop";
-    endsAt: string;
-    reason: string;
-    appealState: "none" | "requested" | "accepted" | "rejected";
+    up: boolean;
+    byKeyboard: boolean;
   } | null>(null);
-  const [appealing, setAppealing] = useState(false);
-  const appealWaiting = useRef(false);
-  const [now, setNow] = useState(0);
+  const [busy, setBusy] = useState<"feed" | "report" | null>(null);
+  const [reasons, setReasons] = useState<Record<number, string | null>>({});
+  const [newBarId, setNewBarId] = useState<number | null>(null);
+  const [appeal, setAppeal] = useState<{
+    busy: boolean;
+    error: string | null;
+  } | null>(null);
+  const [closing, setClosing] = useState(false);
   const [pending, startTransition] = useTransition();
+
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-  const [newBar, setNewBar] = useState<ChatLine | null>(null);
-  const [menuFor, setMenuFor] = useState<ChatLine | null>(null);
-  const [reporting, setReporting] = useState(false);
-  const [feeding, setFeeding] = useState(false);
-  // 머리의 모이 수 · 채팅 수. 못 읽으면(함수가 아직 없는 DB 등) null이라 빼요.
-  const [activity, setActivity] = useState<{
-    feeds: number;
-    chats: number;
-  } | null>(null);
-  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasMoreRef = useRef(false);
+  const linesRef = useRef<ChatLine[]>([]);
+  const sanctionRef = useRef<MySanction | null>(null);
+  const prepend = useRef<{ height: number; top: number } | null>(null);
   const drag = useRef<{ y: number } | null>(null);
-  // '이유 보기'로 받은 까닭(글 id → 문장). 받는 중이면 null
-  const [reasons, setReasons] = useState<Record<number, string | null>>({});
+  const noticeSeq = useRef(0);
+  const infoQueue = useRef(new Set<number>());
+  const infoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const infoOff = useRef(false);
+  const countsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countsAt = useRef(0);
+
+  // 시트 높이가 바뀌면 메뉴를 닫아요(그리는 중에 앞 값과 견줘요).
+  const [seenMode, setSeenMode] = useState(mode);
+  if (seenMode !== mode) {
+    setSeenMode(mode);
+    setMenu(null);
+  }
+
+  useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
+  useEffect(() => {
+    sanctionRef.current = sanction;
+  }, [sanction]);
+
+  const setMore = useCallback((v: boolean) => {
+    hasMoreRef.current = v;
+    setHasMore(v);
+  }, []);
+
+  const say = useCallback(
+    (text: string | null, extra?: Omit<Notice, "id" | "text">) => {
+      if (!text) return;
+      noticeSeq.current += 1;
+      setNotice({ id: noticeSeq.current, text, ...extra });
+    },
+    [],
+  );
+
+  // 안내 줄은 몇 초 뒤 저절로 사라져요(조치·얼리기 카드는 그대로).
+  useEffect(() => {
+    if (!notice || notice.sticky) return;
+    const id = notice.id;
+    const timer = setTimeout(
+      () => setNotice((n) => (n?.id === id ? null : n)),
+      NOTICE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const rememberMine = useCallback(
+    (id: number, state: ChatLine["state"]) => {
+      const next = [...readMine(nestId).filter((x) => x !== id), id].slice(
+        -MINE_MAX,
+      );
+      storageSet(mineKey(nestId), JSON.stringify(next));
+      setMineIds(next);
+      setMyStates((s) => ({ ...s, [id]: state }));
+    },
+    [nestId],
+  );
+
+  const lockNickname = useCallback((name: string) => {
+    saveNickname(name);
+    setNick({ name, locked: true });
+  }, []);
+
+  // 줄 정보(모이 수 · 모이 배지 · 내 글): 모아서 한 번에 읽어요. 함수가 없으면(20번 전) 그만 읽어요.
+  const requestInfo = useCallback(
+    (ids: number[]) => {
+      if (infoOff.current || ids.length === 0) return;
+      for (const id of ids) infoQueue.current.add(id);
+      if (infoTimer.current) return;
+      const schedule = () => {
+        infoTimer.current = setTimeout(async () => {
+          infoTimer.current = null;
+          const db = getSupabaseBrowser();
+          const batch = [...infoQueue.current].slice(0, 200);
+          for (const id of batch) infoQueue.current.delete(id);
+          if (!db || batch.length === 0) return;
+          try {
+            const { data, error } = await db.rpc("chat_line_info", {
+              p_nest_id: nestId,
+              p_message_ids: batch,
+            });
+            if (error) {
+              if (missingFunction(error)) infoOff.current = true;
+              return;
+            }
+            const rows = (data ?? []) as {
+              message_id: number;
+              feeds: number;
+              badge: boolean;
+              mine: boolean;
+            }[];
+            setInfo((prev) => {
+              const next = { ...prev };
+              for (const r of rows)
+                next[Number(r.message_id)] = {
+                  feeds: Number(r.feeds),
+                  badge: Boolean(r.badge),
+                  mine: Boolean(r.mine),
+                };
+              return next;
+            });
+          } catch {
+            // 못 읽으면 줄 정보 없이 보여요.
+          }
+          if (infoQueue.current.size > 0) schedule();
+        }, INFO_DELAY);
+      };
+      schedule();
+    },
+    [nestId],
+  );
+
+  // 머리의 수: 자주 바뀌어도 COUNTS_GAP에 한 번은 꼭 읽어요(throttle).
+  const loadCounts = useCallback(async () => {
+    countsAt.current = Date.now();
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    try {
+      const [act, people] = await Promise.all([
+        db.rpc("nest_activity", { p_nest_ids: [nestId] }),
+        db.rpc("nest_people", { p_nest_ids: [nestId] }),
+      ]);
+      const row = (act.data ?? [])[0] as
+        { feeds: number; chats: number } | undefined;
+      if (act.error || !row) return;
+      const p = people.error
+        ? undefined
+        : ((people.data ?? [])[0] as { people: number } | undefined);
+      setCounts({
+        feeds: Number(row.feeds),
+        chats: Number(row.chats),
+        people: p ? Number(p.people) : null,
+      });
+    } catch {
+      // 못 읽으면 머리의 수를 빼요.
+    }
+  }, [nestId]);
+
+  const requestCounts = useCallback(() => {
+    if (countsTimer.current) return;
+    const wait = Math.max(0, COUNTS_GAP - (Date.now() - countsAt.current));
+    countsTimer.current = setTimeout(() => {
+      countsTimer.current = null;
+      void loadCounts();
+    }, wait);
+  }, [loadCounts]);
+
+  // 내 조치·얼림을 다시 읽어요. 지난 조치가 끝났으면 왜 끝났는지(운영자가 풀었는지) 알려요.
+  const loadMine = useCallback(async () => {
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    try {
+      const nowIso = new Date().toISOString();
+      const { data: session } = await db.auth.getSession();
+      const signed = Boolean(session.session);
+      const [fz, mine, pen] = await Promise.all([
+        db
+          .from("nest_freezes")
+          .select("id, minutes, starts_at, ends_at, reasons")
+          .eq("nest_id", nestId)
+          .order("starts_at", { ascending: false })
+          .limit(10),
+        signed
+          ? db
+              .from("sanctions")
+              .select(
+                "id, kind, minutes, starts_at, ends_at, reason, nest_id, appeal_state",
+              )
+              .gt("ends_at", nowIso)
+              .order("ends_at", { ascending: false })
+          : null,
+        signed
+          ? db
+              .from("penalties")
+              .select("message_id, created_at, reason")
+              .order("created_at", { ascending: false })
+              .limit(1)
+          : null,
+      ]);
+      if (!fz.error)
+        setFreezes((prev) =>
+          mergeFreezes(prev, (fz.data ?? []) as FreezeRow[]),
+        );
+      if (pen && !pen.error) {
+        const p = (pen.data ?? [])[0] as
+          | { message_id: number | null; created_at: string; reason: string }
+          | undefined;
+        setPenalty(
+          p
+            ? {
+                messageId: p.message_id,
+                createdAt: p.created_at,
+                reason: p.reason,
+              }
+            : null,
+        );
+      }
+      if (!mine || mine.error) return;
+      type Row = {
+        id: number;
+        kind: "mute" | "stop";
+        minutes: number | null;
+        starts_at: string | null;
+        ends_at: string;
+        reason: string;
+        nest_id: number;
+        appeal_state: MySanction["appealState"];
+      };
+      const active = ((mine.data ?? []) as Row[]).find(
+        (s) => s.kind === "mute" || s.nest_id === nestId,
+      );
+      const before = sanctionRef.current;
+      if (before && !active) {
+        const { data: again } = await db
+          .from("sanctions")
+          .select("appeal_state")
+          .eq("id", before.id)
+          .maybeSingle();
+        say(
+          (again as { appeal_state?: string } | null)?.appeal_state ===
+            "accepted"
+            ? "운영자가 확인하고 조치를 풀었어요. 다시 채팅할 수 있어요."
+            : "조치 시간이 끝났어요. 다시 채팅할 수 있어요.",
+        );
+      }
+      setSanction(
+        active
+          ? {
+              id: active.id,
+              kind: active.kind,
+              minutes: active.minutes,
+              startsAt: active.starts_at,
+              endsAt: active.ends_at,
+              reason: active.reason,
+              appealState: active.appeal_state,
+            }
+          : null,
+      );
+    } catch {
+      // 못 읽으면 지난 상태 그대로 둬요(서버가 보내기 전에 다시 막아요).
+    }
+  }, [nestId, say]);
+
+  // 연결: 지난 글(로그인 없이) → 로그인 → 채널. 채널에 붙을 때마다 최근 글을 다시 읽어 빈틈을 메워요.
+  useEffect(() => {
+    const db = getSupabaseBrowser();
+    let cancelled = false;
+    let channel: RealtimeChannel | null = null;
+    // 다시 읽는 동안 온 알림을 적어 두었다가 합친 뒤 다시 적용해요.
+    let seq = 0;
+    const log: { seq: number; ev: LineEvent }[] = [];
+    const starts: number[] = [];
+
+    const apply = (ev: LineEvent) => {
+      seq += 1;
+      if (starts.length) log.push({ seq, ev });
+      const trim =
+        ev.type === "message" &&
+        atBottom.current &&
+        linesRef.current.length >= MAX_LINES;
+      setLines((prev) => {
+        const floor = hasMoreRef.current ? (prev[0]?.id ?? 0) : 0;
+        const next = applyLineEvent(prev, ev, floor);
+        return trim ? trimLines(next, MAX_LINES).lines : next;
+      });
+      if (trim) setMore(true);
+    };
+
+    const sync = async (initial: boolean): Promise<boolean> => {
+      if (!db) return false;
+      const start = seq;
+      starts.push(start);
+      try {
+        const { data, error } = await db.rpc("recent_chat", {
+          p_nest_id: nestId,
+          p_limit: PAGE_SIZE,
+        });
+        if (cancelled || error) return false;
+        const page = toLines(data).reverse();
+        const replay = log.filter((x) => x.seq > start).map((x) => x.ev);
+        const local = linesRef.current;
+        const full = page.length === PAGE_SIZE;
+        // 한 쪽이 꽉 찼고 내가 가진 마지막 글보다 모두 새 글이면 사이가 비었을 수 있어요: 새로 시작해요.
+        const reset =
+          !initial &&
+          full &&
+          local.length > 0 &&
+          page[0].id > local[local.length - 1].id;
+        setLines(
+          (prev) =>
+            trimLines(
+              applyLineEvents(mergeServerPage(reset ? [] : prev, page), replay),
+              MAX_LINES,
+            ).lines,
+        );
+        if (initial || reset) setMore(full);
+        setLoad("ready");
+        requestInfo(page.filter((l) => l.state !== "hidden").map((l) => l.id));
+        return true;
+      } catch {
+        return false;
+      } finally {
+        starts.splice(starts.indexOf(start), 1);
+        if (starts.length === 0) log.length = 0;
+      }
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void sync(false);
+      if (open) void loadMine();
+      requestCounts();
+    };
+
+    (async () => {
+      if (!db) {
+        setLoad("no_config");
+        return;
+      }
+      setLoad("loading");
+      const saved = savedNickname();
+      setNick({ name: saved ?? draftNickname(), locked: Boolean(saved) });
+      setMineIds(readMine(nestId));
+      document.addEventListener("visibilitychange", onVisible);
+
+      // 1 지난 글: 로그인을 기다리지 않아요(로그인이 안 돼도 읽을 수 있게).
+      const first = sync(true);
+
+      // 2 열린 둥지만 로그인과 실시간 연결
+      if (open) {
+        const token = await ensureSignedIn(db);
+        if (cancelled) return;
+        if (!token) {
+          setAuthState("failed");
+          say("채팅에 들어가지 못했어요. 지금은 읽기만 돼요.", {
+            sticky: true,
+            action: {
+              label: "다시 시도",
+              run: () => setConnectKey((k) => k + 1),
+            },
+          });
+        } else {
+          setAuthState("ok");
+          // 프로필이 이미 있으면 그 이름으로 잠가요(다른 둥지에서 정한 이름 등).
+          const { data: s } = await db.auth.getSession();
+          const uid = s.session?.user.id;
+          if (cancelled) return;
+          if (uid) {
+            const { data: prof } = await db
+              .from("profiles")
+              .select("nickname")
+              .eq("id", uid)
+              .maybeSingle();
+            if (cancelled) return;
+            const name = (prof as { nickname?: string } | null)?.nickname;
+            if (name) lockNickname(name);
+          }
+          await db.realtime.setAuth(token);
+          if (cancelled) return;
+          channel = db
+            .channel(`nest:${nestId}`, { config: { private: true } })
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.message },
+              ({ payload }) => {
+                const line = payload as ChatLine;
+                apply({ type: "message", line });
+                // 06-1: 위 채팅을 보는 중이면 입력창 위에 새 채팅 바를 띄워요.
+                if (!atBottom.current) setNewBarId(line.id);
+                requestInfo([line.id]);
+                requestCounts();
+              },
+            )
+            .on("broadcast", { event: CHANNEL_EVENTS.hide }, ({ payload }) => {
+              apply({ type: "hide", id: (payload as { id: number }).id });
+              requestCounts();
+            })
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.restore },
+              ({ payload }) => {
+                const line = payload as ChatLine;
+                apply({ type: "restore", line });
+                requestInfo([line.id]);
+              },
+            )
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.freeze },
+              ({ payload }) => {
+                const ev = payload as FreezeEvent;
+                const ends = Date.parse(ev.endsAt);
+                if (!Number.isFinite(ends)) return;
+                const startsAt = new Date(
+                  ev.minutes ? ends - ev.minutes * 60000 : Date.now(),
+                ).toISOString();
+                setFreezes((prev) =>
+                  prev.some((f) => Date.parse(f.endsAt) === ends)
+                    ? prev
+                    : [
+                        {
+                          key: `ev-${ends}`,
+                          startsAt,
+                          endsAt: ev.endsAt,
+                          minutes: ev.minutes ?? null,
+                          reasons: ev.reasons ?? [],
+                        },
+                        ...prev,
+                      ].slice(0, 10),
+                );
+              },
+            )
+            .on("broadcast", { event: CHANNEL_EVENTS.feed }, ({ payload }) => {
+              const ev = payload as FeedEvent;
+              setInfo((prev) => ({
+                ...prev,
+                [ev.id]: {
+                  badge: prev[ev.id]?.badge ?? false,
+                  mine: prev[ev.id]?.mine ?? false,
+                  feeds: Number(ev.feeds),
+                },
+              }));
+              requestCounts();
+            })
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.sanction },
+              ({ payload }) => {
+                const ev = payload as SanctionEvent;
+                const last =
+                  linesRef.current[linesRef.current.length - 1]?.id ?? 0;
+                setNotes((prev) =>
+                  [
+                    ...prev,
+                    {
+                      key: `s-${seq}-${prev.length}`,
+                      afterId: last,
+                      kind:
+                        ev.kind === "stop"
+                          ? ("stop" as const)
+                          : ("mute" as const),
+                      minutes: ev.minutes ?? null,
+                    },
+                  ].slice(-30),
+                );
+                void loadMine(); // 나일 수도 있어요
+              },
+            )
+            .on("broadcast", { event: CHANNEL_EVENTS.closed }, () => {
+              setClosing(true);
+              router.refresh();
+            })
+            .subscribe((status) => {
+              if (cancelled || status !== "SUBSCRIBED") return;
+              // 처음 붙을 때와 다시 붙을 때마다: 빈틈 메우기
+              void sync(false);
+              void loadMine();
+              requestCounts();
+            });
+        }
+      }
+
+      const ok = await first;
+      if (cancelled) return;
+      if (!ok) setLoad((l) => (l === "loading" ? "error" : l));
+      if (open) void loadMine();
+    })();
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (db && channel) void db.removeChannel(channel);
+    };
+  }, [
+    nestId,
+    open,
+    connectKey,
+    loadMine,
+    requestInfo,
+    requestCounts,
+    setMore,
+    say,
+    lockNickname,
+    router,
+  ]);
+
+  // 머리의 수: 처음, 채팅 줄 수가 바뀔 때(모아서), 열린 둥지는 30초마다
+  useEffect(() => {
+    requestCounts();
+  }, [lines.length, requestCounts]);
+  useEffect(() => {
+    if (!open) return;
+    const every = setInterval(() => requestCounts(), 30000);
+    return () => clearInterval(every);
+  }, [open, requestCounts]);
+  useEffect(
+    () => () => {
+      if (countsTimer.current) clearTimeout(countsTimer.current);
+      if (infoTimer.current) clearTimeout(infoTimer.current);
+    },
+    [],
+  );
+
+  // 닫히는 시각이 지나면 화면을 새로 그려 07(닫힌 둥지)로 바꿔요. 서버가 아직 열림이면 몇 번 더 해 봐요.
+  useEffect(() => {
+    if (!open) return;
+    const ms = Date.parse(closesAt) - Date.now();
+    if (!Number.isFinite(ms) || ms > MAX_DELAY) return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const kick = () => {
+      router.refresh();
+      tries += 1;
+      if (tries < 4) timer = setTimeout(kick, 5000);
+    };
+    timer = setTimeout(kick, Math.max(0, ms) + 1500);
+    return () => clearTimeout(timer);
+  }, [open, closesAt, router]);
+
+  // 이의제기를 보낸 동안에는 15초마다 조치 상태를 다시 봐요(운영자가 풀면 바로 채팅할 수 있게).
+  const waitingAppeal = sanction?.appealState === "requested";
+  useEffect(() => {
+    if (!waitingAppeal) return;
+    const timer = setInterval(() => void loadMine(), 15000);
+    return () => clearInterval(timer);
+  }, [waitingAppeal, loadMine]);
+
+  const latestFreeze = useMemo(
+    () =>
+      freezes.reduce<FreezeInfo | null>(
+        (a, f) => (!a || Date.parse(f.endsAt) > Date.parse(a.endsAt) ? f : a),
+        null,
+      ),
+    [freezes],
+  );
+  const frozen = useActiveUntil(open ? (latestFreeze?.endsAt ?? null) : null);
+  const sanctionOn = useActiveUntil(open ? (sanction?.endsAt ?? null) : null);
+
+  // 조치 시간이 끝나는 순간 다시 읽어요(끝났다는 안내와 입력창 열기).
+  useEffect(() => {
+    if (!sanction || sanctionOn) return;
+    const timer = setTimeout(() => void loadMine(), 500);
+    return () => clearTimeout(timer);
+  }, [sanction, sanctionOn, loadMine]);
+
+  // 메뉴: 바깥을 누르거나 Esc면 닫아요(마우스로 길게 누른 뒤 떼는 클릭으로는 닫히지 않아요).
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: PointerEvent) => {
+      if (
+        !(e.target instanceof Element) ||
+        !e.target.closest("[data-chat-menu]")
+      )
+        setMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenu(null);
+      if (menu.byKeyboard)
+        listRef.current
+          ?.querySelector<HTMLElement>(
+            '[aria-haspopup="menu"][aria-expanded="true"]',
+          )
+          ?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
 
   async function showReason(line: ChatLine) {
     if (line.id in reasons) {
@@ -189,337 +892,295 @@ export function ChatSheet({
       return;
     }
     setReasons((r) => ({ ...r, [line.id]: null }));
-    const res = await explainChat({ nestId, messageId: line.id }).catch(
-      () => ({ ok: false }) as const,
-    );
-    const text = res.ok
-      ? `둥지 지킴이가 ${res.reasons
-          .map((r) => `'${r.text}'`)
-          .join(
-            ", ",
-          )} 때문에 ${line.state === "hidden" ? "가렸어요" : "일부를 가렸어요"}.${
-          res.reasons.some((r) => r.byModel) ? " (분류 모델 판정)" : ""
-        }`
-      : "까닭을 불러오지 못했어요.";
-    setReasons((r) => ({ ...r, [line.id]: text }));
-  }
-
-  // 남의 채팅을 길게 누르면(또는 오른쪽 클릭) '모이 주기 | 신고' 메뉴가 떠요(피그마 06). 열린 둥지에서만.
-  function pressStart(line: ChatLine) {
-    if (!open || line.state === "hidden") return;
-    pressTimer.current = setTimeout(() => {
-      setMenuFor(line);
-      setNotice(null);
-    }, LONG_PRESS_MS);
-  }
-  function pressEnd() {
-    if (pressTimer.current) clearTimeout(pressTimer.current);
-    pressTimer.current = null;
-  }
-
-  async function sendReport() {
-    const db = getSupabaseBrowser();
-    if (!db || !menuFor || reporting) return;
-    setReporting(true);
-    const { data, error } = await db.rpc("report_chat", {
-      p_message_id: menuFor.id,
-    });
-    setReporting(false);
-    setMenuFor(null);
-    const answer = data as { ok: boolean; already?: boolean; code?: string };
-    if (error || !answer) {
-      setNotice("신고하지 못했어요. 잠시 뒤 다시 해 주세요.");
-    } else if (answer.ok) {
-      setNotice(answer.already ? REPORT_TEXT.already : REPORT_TEXT.done);
-    } else {
-      setNotice(
-        REPORT_TEXT[answer.code ?? ""] ??
-          "신고하지 못했어요. 잠시 뒤 다시 해 주세요.",
-      );
+    let text = "까닭을 불러오지 못했어요.";
+    try {
+      const res = await explainChat({ nestId, messageId: line.id });
+      if (res.ok) {
+        const found = res.reasons.filter((r) => !r.byOperator);
+        const names = found.map((r) => `'${r.text}'`).join(", ");
+        text = res.byOperator
+          ? `운영자가 신고를 확인하고 가렸어요.${names ? ` (둥지 지킴이: ${names})` : ""}`
+          : `둥지 지킴이가 ${names} 때문에 ${line.state === "hidden" ? "가렸어요" : "일부를 가렸어요"}.${
+              found.some((r) => r.byModel) ? " (분류 모델 판정)" : ""
+            }`;
+      }
+    } catch {
+      // 위의 '불러오지 못했어요'
     }
+    setReasons((r) => (line.id in r ? { ...r, [line.id]: text } : r));
   }
 
-  async function loadActivity() {
-    const db = getSupabaseBrowser();
-    if (!db) return;
-    const { data, error } = await db.rpc("nest_activity", {
-      p_nest_ids: [nestId],
-    });
-    const row = (data ?? [])[0] as { feeds: number; chats: number } | undefined;
-    if (error || !row) return;
-    setActivity({ feeds: Number(row.feeds), chats: Number(row.chats) });
+  function openMenu(line: ChatLine, row: HTMLElement, byKeyboard: boolean) {
+    if (!open || line.state === "hidden") return;
+    const list = listRef.current;
+    let up = false;
+    if (list) {
+      const space =
+        list.getBoundingClientRect().bottom -
+        row.getBoundingClientRect().bottom;
+      up = space < 44; // 맨 아래 줄은 위로 열어요
+    }
+    setMenu({ id: line.id, up, byKeyboard });
   }
 
   async function giveFeed() {
+    const target = menu;
     const db = getSupabaseBrowser();
-    if (!db || !menuFor || feeding) return;
-    setFeeding(true);
-    const { data, error } = await db.rpc("give_feed", {
-      p_message_id: menuFor.id,
-    });
-    setFeeding(false);
-    setMenuFor(null);
-    const answer = data as { ok: boolean; already?: boolean; code?: string };
-    if (error || !answer) {
-      setNotice(FEED_FAIL);
-    } else if (answer.ok) {
-      setNotice(answer.already ? FEED_TEXT.already : FEED_TEXT.done);
-      if (!answer.already) markJoined(nestId);
-      void loadActivity();
-    } else {
-      setNotice(FEED_TEXT[answer.code ?? ""] ?? FEED_FAIL);
+    if (!db || !target || busy) return;
+    setBusy("feed");
+    try {
+      const { data, error } = await db.rpc("give_feed", {
+        p_message_id: target.id,
+      });
+      const answer = data as {
+        ok: boolean;
+        already?: boolean;
+        code?: string;
+        feeds?: number;
+      } | null;
+      if (error || !answer) say(FEED_FAIL);
+      else if (answer.ok) {
+        say(answer.already ? FEED_TEXT.already : FEED_TEXT.done);
+        if (!answer.already) markJoined(nestId);
+        if (typeof answer.feeds === "number") {
+          const feeds = answer.feeds;
+          setInfo((prev) => ({
+            ...prev,
+            [target.id]: {
+              badge: prev[target.id]?.badge ?? false,
+              mine: false,
+              feeds,
+            },
+          }));
+        }
+        requestCounts();
+      } else {
+        say(FEED_TEXT[answer.code ?? ""] ?? FEED_FAIL);
+        if (answer.code === "own_message") rememberMine(target.id, "shown");
+      }
+    } catch {
+      say(FEED_FAIL);
+    } finally {
+      setBusy(null);
+      setMenu(null);
     }
   }
 
-  // 모이 · 채팅 수: 처음과, 채팅 줄 수가 바뀐 뒤(1초 모아서), 열린 둥지는 30초마다 다시 읽어요.
-  useEffect(() => {
-    const first = setTimeout(() => void loadActivity(), 1000);
-    const every = open ? setInterval(() => void loadActivity(), 30000) : null;
-    return () => {
-      clearTimeout(first);
-      if (every) clearInterval(every);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nestId, open, lines.length]);
-
-  // 남은 시간 표시용 시계(1초마다)
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, []);
-
-  const loadMine = useCallback(async () => {
+  async function sendReport() {
+    const target = menu;
     const db = getSupabaseBrowser();
-    if (!db) return;
-    const nowIso = new Date().toISOString();
-    const [freeze, mine] = await Promise.all([
-      db
-        .from("nest_freezes")
-        .select("ends_at")
-        .eq("nest_id", nestId)
-        .gt("ends_at", nowIso)
-        .order("ends_at", { ascending: false })
-        .limit(1),
-      db
-        .from("sanctions")
-        .select("id, kind, ends_at, reason, nest_id, appeal_state")
-        .gt("ends_at", nowIso)
-        .order("ends_at", { ascending: false }),
-    ]);
-    setFreezeUntil(freeze.data?.[0]?.ends_at ?? null);
-    const active = (mine.data ?? []).find(
-      (s) => s.kind === "mute" || s.nest_id === nestId,
-    );
-    setSanction(
-      active
-        ? {
-            id: active.id,
-            kind: active.kind,
-            endsAt: active.ends_at,
-            reason: active.reason,
-            appealState: active.appeal_state,
-          }
-        : null,
-    );
-    // 이의제기를 기다리다가 조치가 사라지면(운영자가 풀어 줌) 알려요.
-    if (appealWaiting.current && !active) {
-      setNotice("운영자가 확인하고 조치를 풀었어요. 다시 채팅할 수 있어요.");
-    }
-    appealWaiting.current = active?.appeal_state === "requested";
-  }, [nestId]);
-
-  useEffect(() => {
-    const db = getSupabaseBrowser();
-    let channel: RealtimeChannel | null = null;
-    let cancelled = false;
-
-    (async () => {
-      if (!db) {
-        setStatus("no_config");
-        return;
-      }
-      const saved = savedNickname();
-      setNickname(saved ?? defaultNickname());
-      setNickLocked(Boolean(saved));
-
-      // 닫힌 둥지는 읽기만: 로그인과 실시간 연결을 하지 않아요.
-      if (open) {
-        const token = await ensureSignedIn(db);
-        if (cancelled) return;
-        if (!token) {
-          setStatus("auth_error");
-          return;
-        }
-        await db.realtime.setAuth(token);
-      }
-
-      const { data } = await db.rpc("recent_chat", {
-        p_nest_id: nestId,
-        p_limit: PAGE_SIZE,
+    if (!db || !target || busy) return;
+    setBusy("report");
+    try {
+      const { data, error } = await db.rpc("report_chat", {
+        p_message_id: target.id,
       });
-      if (cancelled) return;
-      setHasMore((data ?? []).length === PAGE_SIZE);
-      const recent = toLines(data).reverse();
-      setLines(recent);
-      if (!open) {
-        setStatus("ready");
-        return;
+      const answer = data as {
+        ok: boolean;
+        already?: boolean;
+        code?: string;
+      } | null;
+      if (error || !answer) say(REPORT_FAIL);
+      else if (answer.ok)
+        say(answer.already ? REPORT_TEXT.already : REPORT_TEXT.done);
+      else {
+        say(REPORT_TEXT[answer.code ?? ""] ?? REPORT_FAIL);
+        if (answer.code === "own_message") rememberMine(target.id, "shown");
       }
-      await loadMine();
-
-      channel = db
-        .channel(`nest:${nestId}`, { config: { private: true } })
-        .on("broadcast", { event: CHANNEL_EVENTS.message }, ({ payload }) => {
-          const line = payload as ChatLine;
-          setLines((prev) => mergeLine(prev, line));
-          // 06-1: 위 채팅을 보는 중이면 입력창 위에 새 채팅 바를 띄워요.
-          if (!atBottom.current) setNewBar(line);
-        })
-        .on("broadcast", { event: CHANNEL_EVENTS.hide }, ({ payload }) => {
-          const { id } = payload as { id: number };
-          setLines((prev) =>
-            prev.map((l) =>
-              l.id === id
-                ? { ...l, state: "hidden", nickname: null, shownBody: null }
-                : l,
-            ),
-          );
-        })
-        .on("broadcast", { event: CHANNEL_EVENTS.restore }, ({ payload }) => {
-          const line = payload as ChatLine;
-          setLines((prev) => prev.map((l) => (l.id === line.id ? line : l)));
-        })
-        .on("broadcast", { event: CHANNEL_EVENTS.freeze }, ({ payload }) => {
-          setFreezeUntil((payload as { endsAt: string }).endsAt);
-        })
-        .subscribe();
-      setStatus("ready");
-    })();
-
-    return () => {
-      cancelled = true;
-      if (db && channel) void db.removeChannel(channel);
-    };
-  }, [nestId, open, loadMine]);
-
-  // 이의제기를 보낸 동안에는 15초마다 조치 상태를 다시 봐요(운영자가 풀면 바로 채팅할 수 있게).
-  const waitingAppeal = sanction?.appealState === "requested";
-  useEffect(() => {
-    if (!waitingAppeal) return;
-    const timer = setInterval(() => void loadMine(), 15000);
-    return () => clearInterval(timer);
-  }, [waitingAppeal, loadMine]);
-
-  async function sendAppeal() {
-    const db = getSupabaseBrowser();
-    if (!db || !sanction || appealing) return;
-    setAppealing(true);
-    const { data, error } = await db.rpc("appeal_sanction", {
-      p_sanction_id: sanction.id,
-    });
-    setAppealing(false);
-    const answer = data as { ok: boolean; code?: string } | null;
-    if (error || !answer?.ok) {
-      setNotice(
-        answer?.code === "ended"
-          ? "이미 끝난 조치예요."
-          : "이의제기를 보내지 못했어요. 잠시 뒤 다시 해 주세요.",
-      );
+    } catch {
+      say(REPORT_FAIL);
+    } finally {
+      setBusy(null);
+      setMenu(null);
     }
-    await loadMine();
+  }
+
+  // 줄 컴포넌트에 넘기는 동작은 늘 같은 것(memo가 깨지지 않게)이고, 부를 때 최신 함수를 써요.
+  const handlers = useRef<RowActions | null>(null);
+  useEffect(() => {
+    handlers.current = {
+      reason: (l) => void showReason(l),
+      openMenu,
+      feed: () => void giveFeed(),
+      report: () => void sendReport(),
+    };
+  });
+  const rowActions = useMemo<RowActions>(
+    () => ({
+      reason: (l) => handlers.current?.reason(l),
+      openMenu: (l, el, k) => handlers.current?.openMenu(l, el, k),
+      feed: () => handlers.current?.feed(),
+      report: () => handlers.current?.report(),
+    }),
+    [],
+  );
+
+  const closeAppeal = useCallback(() => setAppeal(null), []);
+
+  async function submitAppeal(reason: AppealReason, note: string) {
+    const db = getSupabaseBrowser();
+    if (!db || !sanction) return;
+    setAppeal({ busy: true, error: null });
+    try {
+      let res = await db.rpc("send_appeal", {
+        p_sanction_id: sanction.id,
+        p_reason: reason,
+        p_note: note || null,
+      });
+      // DB 변경 20번 전: 사유 없이 옛 함수로 보내요.
+      if (missingFunction(res.error))
+        res = await db.rpc("appeal_sanction", { p_sanction_id: sanction.id });
+      const answer = res.data as { ok: boolean; code?: string } | null;
+      if (res.error || !answer) setAppeal({ busy: false, error: APPEAL_FAIL });
+      else if (!answer.ok)
+        setAppeal({
+          busy: false,
+          error: APPEAL_TEXT[answer.code ?? ""] ?? APPEAL_FAIL,
+        });
+      else {
+        setAppeal(null);
+        say("이의제기를 보냈어요. 운영자가 확인하면 여기에 알려 드려요.");
+        await loadMine();
+      }
+    } catch {
+      setAppeal({ busy: false, error: APPEAL_FAIL });
+    }
   }
 
   function toBottom() {
     const el = listRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight });
     atBottom.current = true;
-    setNewBar(null);
+    setNewBarId(null);
   }
 
-  // 맨 아래를 보고 있을 때만 새 글을 따라 내려가요(지난 글을 위에 더 불러올 때는 그대로).
+  const showFreezeCard = open && frozen && latestFreeze !== null;
+  const showSanctionCard = open && sanctionOn && sanction !== null;
+
+  // 맨 아래를 보고 있을 때만 새 글·카드를 따라 내려가요(지난 글을 위에 더 불러올 때는 그대로).
   const lastId = lines.length > 0 ? lines[lines.length - 1].id : 0;
   useEffect(() => {
     if (!atBottom.current) return;
     const el = listRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight });
-  }, [lastId, mode]);
+  }, [lastId, mode, showFreezeCard, showSanctionCard, notes.length]);
+
+  // 이전 채팅을 위에 붙인 뒤 보던 자리를 지켜요.
+  const firstId = lines[0]?.id ?? 0;
+  useLayoutEffect(() => {
+    const keep = prepend.current;
+    const el = listRef.current;
+    if (!keep || !el) return;
+    prepend.current = null;
+    el.scrollTop = el.scrollHeight - keep.height + keep.top;
+  }, [firstId]);
 
   function onScroll() {
     const el = listRef.current;
     if (!el) return;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-    if (atBottom.current && newBar) setNewBar(null);
+    if (atBottom.current && newBarId !== null) setNewBarId(null);
+    if (menu) setMenu(null);
   }
 
   async function loadOlder() {
     const db = getSupabaseBrowser();
-    if (!db || lines.length === 0 || loadingOlder) return;
+    const first = lines[0];
+    if (!db || !first || loadingOlder) return;
     setLoadingOlder(true);
-    const { data } = await db.rpc("recent_chat", {
-      p_nest_id: nestId,
-      p_before_id: lines[0].id,
-      p_limit: PAGE_SIZE,
-    });
-    const older = toLines(data).reverse();
-    setLines((prev) => [
-      ...older,
-      ...prev.filter((l) => !older.some((o) => o.id === l.id)),
-    ]);
-    setHasMore(older.length === PAGE_SIZE);
-    setLoadingOlder(false);
+    try {
+      const { data, error } = await db.rpc("recent_chat", {
+        p_nest_id: nestId,
+        p_before_id: first.id,
+        p_limit: PAGE_SIZE,
+      });
+      if (error) {
+        say("이전 채팅을 불러오지 못했어요. 다시 눌러 주세요.");
+        return;
+      }
+      const older = toLines(data).reverse();
+      const el = listRef.current;
+      if (el && older.length > 0)
+        prepend.current = { height: el.scrollHeight, top: el.scrollTop };
+      setLines((prev) => mergeServerPage(prev, older));
+      setMore(older.length === PAGE_SIZE);
+      requestInfo(older.filter((l) => l.state !== "hidden").map((l) => l.id));
+    } catch {
+      say("이전 채팅을 불러오지 못했어요. 다시 눌러 주세요.");
+    } finally {
+      setLoadingOlder(false);
+    }
   }
 
-  const freezeLeft = leftText(freezeUntil, now);
-  const sanctionLeft = sanction ? leftText(sanction.endsAt, now) : null;
-  const blockedBy = !open
-    ? "닫힌 둥지예요. 채팅은 읽기만 돼요."
-    : sanctionLeft
-      ? sanction?.kind === "stop"
-        ? "채팅 정지 중이에요. 이 둥지가 닫힐 때까지 보낼 수 없어요."
-        : `채팅 금지 중이에요. ${sanctionLeft} 남았어요.`
-      : freezeLeft
-        ? `채팅창이 얼어 있어요. ${freezeLeft} 남았어요.`
-        : null;
+  const mineSet = useMemo(() => new Set(mineIds), [mineIds]);
+  const isMine = (l: ChatLine) =>
+    mineSet.has(l.id) ||
+    Boolean(info[l.id]?.mine) ||
+    (nick.locked && l.nickname !== null && l.nickname === nick.name);
+
+  let blocked: Blocked | null = null;
+  if (open) {
+    if (closing) blocked = { kind: "wait", text: "둥지가 닫혔어요" };
+    else if (sanction && sanctionOn)
+      blocked =
+        sanction.kind === "stop"
+          ? { kind: "stop" }
+          : { kind: "mute", endsAt: sanction.endsAt };
+    else if (latestFreeze && frozen)
+      blocked = { kind: "freeze", endsAt: latestFreeze.endsAt };
+    else if (authState === "failed")
+      blocked = { kind: "wait", text: "채팅에 들어가지 못해 읽기만 돼요" };
+  }
 
   function submit() {
     const db = getSupabaseBrowser();
     const body = text.trim();
-    if (!db || !body || pending || blockedBy) return;
+    if (!db || isBlankChat(body) || pending || blocked) return;
     startTransition(async () => {
-      const { data } = await db.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) {
-        setNotice(FAIL_TEXT.not_signed_in);
-        return;
-      }
-      const result = await sendChat({
-        nestId,
-        body,
-        accessToken: token,
-        nickname,
-      });
-      if (result.ok) {
-        markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
-        setText("");
-        atBottom.current = true;
-        setLines((prev) => mergeLine(prev, result.line));
-        if (!nickLocked && result.line.nickname) {
-          saveNickname(result.line.nickname);
-          setNickname(result.line.nickname);
-          setNickLocked(true);
+      try {
+        const { data } = await db.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) {
+          say(FAIL_TEXT.not_signed_in);
+          return;
         }
-        setNotice(result.notice);
-        if (result.sanction) await loadMine();
-      } else {
-        setNotice(FAIL_TEXT[result.code]);
-        if (result.code === "blocked") setText("");
-        if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
-          await loadMine();
+        const nickname = nick.locked
+          ? nick.name
+          : nick.name.trim() || draftNickname();
+        const result = await sendChat({
+          nestId,
+          body,
+          accessToken: token,
+          nickname,
+        });
+        // 프로필 이름이 오면(가린 채팅·전송 차단이어도) 그 이름으로 잠가요.
+        if (result.nickname) {
+          lockNickname(result.nickname);
+          setEditorOpen(false);
+        }
+        if (result.ok) {
+          markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
+          setText("");
+          atBottom.current = true;
+          setNewBarId(null);
+          rememberMine(result.line.id, result.line.state);
+          setLines((prev) =>
+            applyLineEvent(prev, { type: "message", line: result.line }),
+          );
+          say(result.notice);
+          if (result.sanction) await loadMine();
+        } else {
+          say(FAIL_TEXT[result.code]);
+          if (result.code === "blocked") {
+            setText("");
+            if (result.messageId) rememberMine(result.messageId, "blocked");
+          }
+          if (result.code.startsWith("nickname_")) setEditorOpen(true);
+          if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
+            await loadMine();
+        }
+      } catch {
+        say(FAIL_TEXT.error);
       }
     });
   }
@@ -537,7 +1198,53 @@ export function ChatSheet({
     else if (Math.abs(dy) < 8) onMode(TAP[mode]);
   }
 
-  const left = open && now > 0 ? leftLabel(closesAt, now) : null;
+  // 목록 줄: 채팅과 키무새 안내 줄(얼림 · 남의 조치)을 시각 순서로
+  const timeline = useMemo(() => {
+    const first = lines[0];
+    const items: TimelineItem[] = [];
+    if (open) {
+      for (const f of freezes) {
+        if (
+          hasMore &&
+          (!first || Date.parse(f.startsAt) < Date.parse(first.createdAt))
+        )
+          continue;
+        items.push({
+          key: f.key,
+          afterId: afterIdAt(lines, f.startsAt),
+          kind: "freeze",
+          text: freezeLineText(f.minutes, f.reasons.includes("운영자")),
+        });
+      }
+    }
+    for (const n of notes)
+      items.push({
+        key: n.key,
+        afterId: n.afterId,
+        kind: n.kind,
+        text: sanctionLineText(n.kind, n.minutes),
+      });
+    return placeNotes(lines, items);
+  }, [lines, freezes, notes, hasMore, open]);
+
+  const barLine =
+    newBarId !== null ? (lines.find((l) => l.id === newBarId) ?? null) : null;
+  const penaltyView: MyPenalty | null = penalty
+    ? {
+        ...penalty,
+        state:
+          penalty.messageId !== null
+            ? ((myStates[penalty.messageId] as MyPenalty["state"]) ?? null)
+            : null,
+      }
+    : null;
+  const shownPenaltyState =
+    penaltyView?.state === "hidden" ||
+    penaltyView?.state === "partly_masked" ||
+    penaltyView?.state === "blocked"
+      ? penaltyView
+      : penaltyView && { ...penaltyView, state: null };
+
   const sheetHeight =
     mode === "full"
       ? "calc(100dvh - env(safe-area-inset-top))"
@@ -549,66 +1256,17 @@ export function ChatSheet({
       className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-[440px] -translate-x-1/2 flex-col overflow-hidden rounded-t-[24px] bg-white pb-[env(safe-area-inset-bottom)] tracking-[-0.02em] shadow-[0_-4px_16px_rgba(34,20,90,0.06)] transition-[height] duration-300 ease-out"
       style={{ height: sheetHeight }}
     >
-      {/* 손잡이 + 머리(끌거나 누르는 곳) */}
-      <div
-        onPointerDown={dragStart}
-        onPointerUp={dragEnd}
-        onPointerCancel={() => (drag.current = null)}
-        className="shrink-0 cursor-grab touch-none select-none"
-        role="button"
-        tabIndex={0}
-        aria-label={mode === "full" ? "채팅 줄이기" : "채팅 펼치기"}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") onMode(TAP[mode]);
-        }}
-      >
-        <div className="flex h-[16px] items-center justify-center">
-          <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
-        </div>
-        <div className="flex h-[40px] items-center justify-between px-[25px]">
-          <div className="flex items-center gap-[10px]">
-            <h2 className="text-[18px] leading-[22px] font-bold text-[#222]">
-              {open ? "실시간 채팅" : "채팅 기록"}
-            </h2>
-            {left && (
-              <span className="flex items-center gap-[4px] text-[14px] leading-[18px] text-[#666]">
-                <svg viewBox="0 0 14 14" className="size-[14px]" aria-hidden>
-                  <circle
-                    cx="7"
-                    cy="7.5"
-                    r="5.3"
-                    fill="none"
-                    stroke="#f04452"
-                    strokeWidth="1.3"
-                  />
-                  <path
-                    d="M7 4.8v2.9l1.6 1"
-                    fill="none"
-                    stroke="#f04452"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                {left}
-              </span>
-            )}
-          </div>
-          {activity && (
-            <div className="flex items-center gap-[10px] text-[14px] leading-[19px] whitespace-nowrap text-[#666]">
-              <HeadCount
-                icon="/figma/06/icon-moi.svg"
-                label="모이"
-                value={activity.feeds}
-              />
-              <HeadCount
-                icon="/figma/06/icon-chat.svg"
-                label="채팅"
-                value={activity.chats}
-              />
-            </div>
-          )}
-        </div>
-      </div>
+      <SheetHeader
+        open={open}
+        expanded={mode === "full"}
+        toggleLabel={mode === "full" ? "채팅 줄이기" : "채팅 펼치기"}
+        closesAt={closesAt}
+        counts={counts}
+        onToggle={() => onMode(TAP[mode])}
+        onDragStart={dragStart}
+        onDragEnd={dragEnd}
+        onDragCancel={() => (drag.current = null)}
+      />
 
       {!open && mode !== "mini" && (
         <p
@@ -661,7 +1319,10 @@ export function ChatSheet({
             <div
               ref={listRef}
               onScroll={onScroll}
-              onClick={() => menuFor && setMenuFor(null)}
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+              aria-label={open ? "채팅 목록" : "채팅 기록 목록"}
               className="h-full overflow-y-auto overscroll-contain pb-[6px]"
             >
               {hasMore && (
@@ -674,14 +1335,25 @@ export function ChatSheet({
                   {loadingOlder ? "불러오는 중…" : "이전 채팅 더 보기"}
                 </button>
               )}
-              {status === "no_config" && (
+              {load === "no_config" && (
                 <Empty text="채팅 서버 설정 전이에요." />
               )}
-              {status === "auth_error" && (
-                <Empty text="채팅에 들어가지 못했어요. 잠시 뒤 화면을 새로 열어 주세요." />
+              {load === "loading" && lines.length === 0 && (
+                <Empty text="채팅을 불러오는 중…" />
               )}
-              {status === "loading" && <Empty text="채팅을 불러오는 중…" />}
-              {status === "ready" && lines.length === 0 && (
+              {load === "error" && lines.length === 0 && (
+                <p className="px-[25px] py-[10px] text-[14px] text-[#999]">
+                  채팅을 불러오지 못했어요 ·{" "}
+                  <button
+                    type="button"
+                    onClick={() => setConnectKey((k) => k + 1)}
+                    className="font-medium text-[#6e5cff] underline"
+                  >
+                    다시 불러오기
+                  </button>
+                </p>
+              )}
+              {load === "ready" && lines.length === 0 && (
                 <Empty
                   text={
                     open
@@ -690,137 +1362,67 @@ export function ChatSheet({
                   }
                 />
               )}
-              {lines.map((l) =>
-                l.state === "hidden" ? (
-                  <div key={l.id} className="flex gap-[8px] px-[16px] py-[5px]">
-                    <HiddenAvatar />
-                    <span className="w-[94px] shrink-0 pt-[5px] text-[14px] leading-[20px] text-[#999]">
-                      가린 이용자
-                    </span>
-                    <p className="min-w-0 flex-1 py-[6px] text-[12px] leading-[22px] text-[#999]">
-                      키무새가 가린 채팅이에요 ·{" "}
-                      <ReasonButton
-                        opened={l.id in reasons}
-                        onClick={() => showReason(l)}
-                      />
-                      <Time iso={l.createdAt} />
-                      {l.id in reasons && <ReasonText text={reasons[l.id]} />}
-                    </p>
-                  </div>
+              {timeline.map((item) =>
+                item.kind === "note" ? (
+                  <KimusaeNote
+                    key={`n-${item.note.key}`}
+                    kind={item.note.kind}
+                    text={item.note.text}
+                  />
                 ) : (
-                  <div
-                    key={l.id}
-                    onPointerDown={() => pressStart(l)}
-                    onPointerUp={pressEnd}
-                    onPointerLeave={pressEnd}
-                    onPointerCancel={pressEnd}
-                    onContextMenu={(e) => {
-                      if (!open) return;
-                      e.preventDefault();
-                      setMenuFor(l);
-                      setNotice(null);
-                    }}
-                    className={`relative flex gap-[8px] px-[16px] py-[5px] ${open ? "select-none" : ""} ${menuFor?.id === l.id ? "bg-[#fff8e6]" : ""}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={birdAvatar(l.nickname ?? "")}
-                      alt=""
-                      className="size-[30px] shrink-0 rounded-full object-cover"
-                    />
-                    <span className="w-[94px] shrink-0 truncate pt-[5px] text-[14px] leading-[20px] text-[#666]">
-                      {l.nickname}
-                    </span>
-                    <p className="min-w-0 flex-1 py-[6px] text-[16px] leading-[22px] break-words whitespace-pre-line text-[#222]">
-                      {l.shownBody}
-                      {l.state === "partly_masked" && (
-                        <span className="text-[12px] text-[#999]">
-                          {" "}
-                          ·{" "}
-                          <ReasonButton
-                            opened={l.id in reasons}
-                            onClick={() => showReason(l)}
-                          />
-                        </span>
-                      )}
-                      <Time iso={l.createdAt} />
-                      {l.id in reasons && <ReasonText text={reasons[l.id]} />}
-                    </p>
-                    {menuFor?.id === l.id && (
-                      <span className="absolute top-full right-[10px] z-10 -mt-[8px] flex items-center gap-[10px] rounded-[18px] bg-[#222] py-[8px] pr-[14px] pl-[12px] text-[14px] leading-[18px] shadow-[0px_4px_10px_0px_rgba(0,0,0,0.2)]">
-                        <button
-                          type="button"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void giveFeed();
-                          }}
-                          disabled={feeding || reporting}
-                          className="flex items-center gap-[10px] font-medium text-white disabled:text-[#777]"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="/figma/06/icon-moi.svg"
-                            alt=""
-                            className="size-[16px] shrink-0"
-                          />
-                          {feeding ? "주는 중…" : "모이 주기"}
-                        </button>
-                        <i className="h-[12px] w-px bg-[#555]" aria-hidden />
-                        <button
-                          type="button"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void sendReport();
-                          }}
-                          disabled={reporting || feeding}
-                          className="text-[#ddd] disabled:text-[#777]"
-                        >
-                          {reporting ? "신고 중…" : "신고"}
-                        </button>
-                      </span>
-                    )}
-                  </div>
+                  <ChatRow
+                    key={item.line.id}
+                    line={item.line}
+                    open={open}
+                    mine={isMine(item.line)}
+                    feeds={
+                      item.line.state === "hidden"
+                        ? 0
+                        : (info[item.line.id]?.feeds ?? 0)
+                    }
+                    badge={
+                      item.line.state !== "hidden" &&
+                      Boolean(info[item.line.id]?.badge)
+                    }
+                    menu={
+                      menu?.id === item.line.id
+                        ? { up: menu.up, byKeyboard: menu.byKeyboard }
+                        : null
+                    }
+                    busy={menu?.id === item.line.id ? busy : null}
+                    reason={reasons[item.line.id]}
+                    actions={rowActions}
+                  />
                 ),
               )}
-              {!open && status === "ready" && (
-                <div className="flex min-h-[40px] items-center gap-[8px] bg-[#f3f4f8] pr-[10px] pl-[16px]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/figma/06/kimusae.svg"
-                    alt=""
-                    className="size-[30px] shrink-0 rounded-full border border-[#e6e6ec] bg-white"
-                  />
-                  <span className="w-[94px] shrink-0 text-[14px] leading-[18px] font-bold text-[#222]">
-                    키무새
-                  </span>
-                  <span
-                    className="min-w-0 flex-1 truncate py-[10px] text-[14px] leading-[18px] font-medium"
-                    style={{ color: NAVY }}
-                  >
-                    {closedNote}
-                  </span>
-                </div>
+              {!open && load === "ready" && <ClosedNote text={closedNote} />}
+              {showFreezeCard && latestFreeze && (
+                <FreezeCard freeze={latestFreeze} />
               )}
-              {freezeLeft && (
-                <KimusaeLine tag="얼리기" icon="freeze">
-                  채팅창을 얼렸어요 · {freezeLeft} 남았어요
-                </KimusaeLine>
+              {showSanctionCard && sanction && (
+                <SanctionCard
+                  sanction={sanction}
+                  penalty={shownPenaltyState}
+                  onAppeal={() => setAppeal({ busy: false, error: null })}
+                />
               )}
             </div>
 
-            {newBar && (
+            {barLine && (
               <button
                 type="button"
                 onClick={toBottom}
                 className="absolute right-[16px] bottom-[8px] left-[16px] flex h-[44px] items-center gap-[8px] rounded-[22px] bg-[#222]/[.88] pr-[12px] pl-[10px] text-left text-[14px]"
               >
                 <span className="shrink-0 font-bold text-white/70">
-                  {newBar.nickname ?? "가린 이용자"}
+                  {barLine.state === "hidden"
+                    ? "가린 이용자"
+                    : barLine.nickname}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-white">
-                  {newBar.shownBody ?? "키무새가 가린 채팅이에요"}
+                  {barLine.state === "hidden"
+                    ? "키무새가 가린 채팅이에요"
+                    : barLine.shownBody}
                 </span>
                 <svg
                   viewBox="0 0 20 20"
@@ -840,64 +1442,48 @@ export function ChatSheet({
             )}
           </div>
 
-          {(notice || (blockedBy && open)) && (
-            <div className="flex shrink-0 flex-col gap-px">
-              {blockedBy && open && (
-                <KimusaeLine
-                  tag={
-                    sanctionLeft
-                      ? sanction?.kind === "stop"
-                        ? "채팅 정지"
-                        : "채팅 금지"
-                      : "얼리기"
-                  }
-                  icon={sanctionLeft ? "ban" : "freeze"}
-                >
-                  {blockedBy}
-                  {sanction && sanctionLeft && (
-                    <span className="mt-[2px] block text-[12px] font-normal text-[#4a5a7d]">
-                      사유: {sanction.reason}
-                      {sanction.appealState === "requested" &&
-                        " · 이의제기를 보냈어요. 운영자가 확인해요."}
-                      {sanction.appealState === "rejected" &&
-                        " · 운영자가 확인했고 조치는 그대로예요."}
-                      {sanction.appealState === "none" && (
-                        <button
-                          type="button"
-                          onClick={() => void sendAppeal()}
-                          disabled={appealing}
-                          className="ml-[6px] rounded-[8px] border border-[#c9cfdd] bg-white px-[8px] py-[1px] text-[12px] font-medium disabled:text-zinc-300"
-                          style={{ color: NAVY }}
-                        >
-                          {appealing ? "보내는 중…" : "이의제기"}
-                        </button>
-                      )}
-                    </span>
-                  )}
-                </KimusaeLine>
-              )}
-              {notice && (
+          <div aria-live="polite" className="shrink-0">
+            {notice && (
+              <div className="flex items-center gap-[8px] bg-[#f3f4f8] px-[16px] py-[8px] text-[13px] leading-[18px] text-[#444]">
+                <span className="min-w-0 flex-1">{notice.text}</span>
+                {notice.action && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const run = notice.action?.run;
+                      setNotice(null);
+                      run?.();
+                    }}
+                    className="shrink-0 font-medium text-[#6e5cff]"
+                  >
+                    {notice.action.label}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setNotice(null)}
-                  className="bg-[#f3f4f8] px-[16px] py-[8px] text-left text-[13px] leading-[18px] text-[#444]"
+                  aria-label="안내 닫기"
+                  className="shrink-0 px-[2px] text-[16px] leading-none text-[#999]"
                 >
-                  {notice}
+                  ×
                 </button>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {open ? (
             <InputBar
-              tall={mode === "full"}
-              nickname={nickname}
-              nickLocked={nickLocked}
-              onNickname={setNickname}
+              nickname={nick.name}
+              locked={nick.locked}
+              editorOpen={editorOpen}
+              onToggleEditor={() => setEditorOpen((v) => !v)}
+              onNickname={(v) => {
+                setNick({ name: v, locked: false });
+                saveDraftNickname(v);
+              }}
               text={text}
               onText={setText}
-              disabled={Boolean(blockedBy) || status !== "ready"}
-              blocked={Boolean(blockedBy)}
+              blocked={blocked}
               pending={pending}
               onSubmit={submit}
             />
@@ -916,251 +1502,23 @@ export function ChatSheet({
           )}
         </>
       )}
-    </section>
-  );
-}
 
-function InputBar({
-  tall,
-  nickname,
-  nickLocked,
-  onNickname,
-  text,
-  onText,
-  disabled,
-  blocked,
-  pending,
-  onSubmit,
-}: {
-  tall: boolean;
-  nickname: string;
-  nickLocked: boolean;
-  onNickname: (v: string) => void;
-  text: string;
-  onText: (v: string) => void;
-  disabled: boolean;
-  blocked: boolean;
-  pending: boolean;
-  onSubmit: () => void;
-}) {
-  const [editNick, setEditNick] = useState(false);
-  return (
-    <div className="shrink-0 border-t border-[#eeeef2] bg-white">
-      {!nickLocked && editNick && (
-        <label className="flex items-center gap-[8px] px-[19px] pt-[8px] text-[13px] text-[#666]">
-          닉네임
-          <input
-            value={nickname}
-            maxLength={12}
-            onChange={(e) => onNickname(e.target.value)}
-            className="flex-1 rounded-[10px] bg-[#f5f5f5] px-[10px] py-[4px] text-[14px] text-[#222]"
-          />
-        </label>
+      {appeal && sanction && (
+        <AppealSheet
+          summary={[sanctionTitle(sanction), penaltyChatText(shownPenaltyState)]
+            .filter(Boolean)
+            .join(" · ")}
+          reasonLine={`이유: ${shownPenaltyState?.reason ?? sanction.reason}`}
+          busy={appeal.busy}
+          error={appeal.error}
+          onSubmit={(r, n) => void submitAppeal(r, n)}
+          onClose={closeAppeal}
+        />
       )}
-      <form
-        className={`flex items-center gap-[10px] px-[16px] ${tall ? "h-[56px]" : "h-[52px]"}`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit();
-        }}
-      >
-        <button
-          type="button"
-          aria-label={nickLocked ? "더하기" : "닉네임 정하기"}
-          onClick={() => !nickLocked && setEditNick((v) => !v)}
-          className="flex size-[32px] shrink-0 items-center justify-center rounded-full bg-[#f5f5f5]"
-        >
-          <svg viewBox="0 0 20 20" className="size-[19px]" aria-hidden>
-            <path
-              d="M10 3.5v13M3.5 10h13"
-              stroke="#444"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-        <span className="flex h-[38px] min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f5f5f5] pr-[12px] pl-[6px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={birdAvatar(nickname)}
-            alt=""
-            className="size-[26px] shrink-0 rounded-full object-cover"
-          />
-          <input
-            value={text}
-            maxLength={CHAT_MAX_CHARS}
-            onChange={(e) => onText(e.target.value)}
-            disabled={disabled}
-            enterKeyHint="send"
-            aria-label="메시지 입력"
-            placeholder={blocked ? "지금은 보낼 수 없어요" : "메시지 입력"}
-            className="min-w-0 flex-1 bg-transparent text-[16px] leading-[23px] text-[#222] outline-none placeholder:text-[#bbb] disabled:text-[#bbb]"
-          />
-          {text.trim() && !disabled ? (
-            <button
-              type="submit"
-              disabled={pending}
-              aria-label="보내기"
-              className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#6a42de] disabled:bg-[#c9bdf2]"
-            >
-              <svg viewBox="0 0 16 16" className="size-[14px]" aria-hidden>
-                <path
-                  d="M8 13V3.5M3.8 7.6 8 3.4l4.2 4.2"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          ) : (
-            <span
-              aria-hidden
-              className="w-[18px] shrink-0 text-center text-[18px] leading-[22px] font-medium text-[#666]"
-            >
-              #
-            </span>
-          )}
-        </span>
-      </form>
-    </div>
-  );
-}
-
-// 키무새 안내 줄(피그마 06: 네이비·회색 한 가지 모양, 종류는 아이콘과 태그로 구분)
-function KimusaeLine({
-  tag,
-  icon,
-  children,
-}: {
-  tag: string;
-  icon: "freeze" | "ban";
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-[8px] bg-[#f3f4f8] py-[8px] pr-[10px] pl-[16px]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/figma/06/kimusae.svg"
-        alt=""
-        className="size-[30px] shrink-0 rounded-full"
-      />
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[8px] gap-y-[2px] pt-[5px]">
-        <span className="text-[14px] leading-[18px] font-bold text-[#222]">
-          키무새
-        </span>
-        <span
-          className="flex items-center gap-[3px] rounded-[8px] bg-[#e3e7f0] py-[3px] pr-[8px] pl-[6px] text-[12px] leading-[14px] font-medium"
-          style={{ color: NAVY }}
-        >
-          {icon === "freeze" ? (
-            <svg viewBox="0 0 14 14" className="size-[13px]" aria-hidden>
-              <path
-                d="M7 1.5v11M2.2 4.2l9.6 5.6M2.2 9.8l9.6-5.6"
-                stroke={NAVY}
-                strokeWidth="1.3"
-                strokeLinecap="round"
-              />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 14 14" className="size-[13px]" aria-hidden>
-              <circle
-                cx="7"
-                cy="7"
-                r="5.2"
-                fill="none"
-                stroke={NAVY}
-                strokeWidth="1.3"
-              />
-              <path d="M3.4 3.4l7.2 7.2" stroke={NAVY} strokeWidth="1.3" />
-            </svg>
-          )}
-          {tag}
-        </span>
-        <span
-          className="basis-full text-[14px] leading-[18px] font-medium"
-          style={{ color: NAVY }}
-        >
-          {children}
-        </span>
-      </span>
-    </div>
-  );
-}
-
-function HiddenAvatar() {
-  return (
-    <span
-      aria-hidden
-      className="relative size-[30px] shrink-0 overflow-hidden rounded-full bg-[#ececf1]"
-    >
-      <i className="absolute top-[7px] left-[10px] size-[10px] rounded-full bg-[#c5c7d0]" />
-      <i className="absolute top-[19px] left-[4px] h-[20px] w-[22px] rounded-full bg-[#c5c7d0]" />
-    </span>
-  );
-}
-
-function Time({ iso }: { iso: string }) {
-  return (
-    <span className="ml-[8px] align-baseline text-[12px] leading-[22px] whitespace-nowrap text-[#999]">
-      {chatTime(iso)}
-    </span>
+    </section>
   );
 }
 
 function Empty({ text }: { text: string }) {
   return <p className="px-[25px] py-[10px] text-[14px] text-[#999]">{text}</p>;
-}
-
-function ReasonButton({
-  opened,
-  onClick,
-}: {
-  opened: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className="text-[12px] text-[#6e5cff]"
-    >
-      {opened ? "닫기" : "이유 보기"}
-    </button>
-  );
-}
-
-function ReasonText({ text }: { text: string | null }) {
-  return (
-    <span className="mt-0.5 block text-[12px] leading-[18px] text-[#666]">
-      {text ?? "불러오는 중…"}
-    </span>
-  );
-}
-
-// 채팅 시트 머리의 모이 수 · 채팅 수(아이콘 16 · 14px)
-function HeadCount({
-  icon,
-  label,
-  value,
-}: {
-  icon: string;
-  label: string;
-  value: number;
-}) {
-  return (
-    <span
-      className="flex items-center gap-[4px]"
-      aria-label={`${label} ${value.toLocaleString("ko-KR")}`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icon} alt="" className="size-[16px] shrink-0" />
-      {value.toLocaleString("ko-KR")}
-    </span>
-  );
 }

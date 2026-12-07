@@ -644,7 +644,14 @@ export function applyRules(raw: string): RuleResult {
   }
 
   if (hits.length === 0) {
-    return { state: "shown", shownBody: text, hits, points: 0, reason: null };
+    // 걸린 것이 없으면 쓴 글 그대로 보여요(NFKC로 바꾼 글이 아니라서 x²·①·ㆍ가 그대로예요).
+    return {
+      state: "shown",
+      shownBody: raw.trim(),
+      hits,
+      points: 0,
+      reason: null,
+    };
   }
 
   // 가장 무거운 것: 처리 단계가 높은 것, 같으면 벌점이 큰 것
