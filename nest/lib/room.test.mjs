@@ -82,9 +82,11 @@ test("프로필 그림은 닉네임마다 같고, 파일이 모두 있어요", (
   assert.equal(new Set(AVATARS).size, 30);
   for (const src of AVATARS)
     assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), src);
-  // 풀 바탕 그림은 쓰지 않아요
-  for (const i of [10, 11, 12, 13])
+  // 풀 바탕 그림(bird-10~13)은 쓰지 않고 파일도 지웠어요
+  for (const i of [10, 11, 12, 13]) {
     assert.ok(!AVATARS.includes(`/figma/06/bird-${i}.jpg`));
+    assert.ok(!existsSync(new URL(`../public/figma/06/bird-${i}.jpg`, import.meta.url)));
+  }
   const seen = new Set();
   for (let i = 1000; i < 1400; i++) {
     const name = `둥지새${i}`;
