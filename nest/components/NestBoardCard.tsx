@@ -4,6 +4,7 @@ import { Img } from "@/components/community/Img";
 import { StoryIcon } from "@/components/NestStories";
 import { MIN_CASES, type BoardStock, type NestBoardItem } from "@/lib/nests";
 import { signalBar } from "@/lib/room";
+import { sectorIcon } from "@/lib/sector-icons";
 import type { StoryRing } from "@/lib/stories";
 
 // 08 둥지 목록 · 14 닫힌 둥지 전체의 카드 한 장(피그마 '둥지 목록/열린 둥지 카드' · '닫힌 둥지 줄').
@@ -12,7 +13,7 @@ import type { StoryRing } from "@/lib/stories";
 // 참여 인원은 nest_people(DB 변경 20번), 모이 · 채팅 수는 nest_activity(19번)에서 읽고, 없으면 그 줄만 빼요.
 // 아래 줄: 열린 둥지 '● 투표 중'(투표 전에 남의 표를 보여 주지 않아 수는 빼요), 닫힌 둥지 '투표 마감 · N명 참여'.
 // 같은 섹터의 둥지는 겉모습이 같아 보여서, 제목과 종목마다의 신호 문장은 링크의 읽기 글(aria-label)에 담아요.
-// 섹터 칩 아이콘은 섹터마다 그림이 없어 글자만이에요.
+// 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7, 05 게시물과 같은 그림).
 
 const BLUE = "#1c4fde";
 const PINK = "#e22d72";
@@ -107,8 +108,18 @@ export function NestBoardCard({
         {nest.sectorNames.map((s) => (
           <span
             key={s}
-            className="rounded-[14px] bg-[#f0ebfc] px-[10px] py-[3px] text-[12px] leading-[18px] font-medium whitespace-nowrap text-[#6a42de]"
+            className="flex items-center gap-[4px] rounded-[14px] bg-[#f0ebfc] px-[10px] py-[3px] text-[12px] leading-[18px] font-medium whitespace-nowrap text-[#6a42de]"
           >
+            {sectorIcon(s) && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={sectorIcon(s)!}
+                alt=""
+                width={18}
+                height={18}
+                className="size-[18px] shrink-0"
+              />
+            )}
             {s}
           </span>
         ))}
