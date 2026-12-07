@@ -245,7 +245,7 @@ export function SignalBoard({
       <section className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
         <div className="flex flex-col gap-[6px]">
           <div className="flex h-[30px] items-center justify-between gap-[10px]">
-            <div className="flex min-w-0 items-center gap-[8px]">
+            <div className="flex min-w-0 flex-1 items-center gap-[8px]">
               <h2
                 className={`shrink-0 leading-[30px] font-bold text-[#222] ${
                   open ? "text-[19px]" : "text-[22px]"
@@ -254,26 +254,43 @@ export function SignalBoard({
                 관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
               </h2>
               {open && isDemo && <DemoTag />}
+              {stocks.length > 3 &&
+                (searching || q ? (
+                  <SearchBox
+                    value={query}
+                    active
+                    onBlur={() => {
+                      if (!query.trim()) setSearching(false);
+                    }}
+                    onChange={setQuery}
+                    onClear={() => {
+                      setQuery("");
+                      setSearching(false);
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSearching(true)}
+                    aria-label="관련 종목 검색"
+                    className="relative flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#f4f4f7] after:absolute after:-inset-[9px] after:content-[''] active:bg-[#e9e9ef]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/figma/05/icon-search.svg"
+                      alt=""
+                      className="size-[14px]"
+                    />
+                  </button>
+                ))}
             </div>
             {open ? (
-              <SortMenu value={sort} onChange={setSort} />
+              // 검색창을 펼친 동안은 정렬 메뉴를 숨겨 좁은 폰에서도 겹치지 않게 해요.
+              !(searching || q) && <SortMenu value={sort} onChange={setSort} />
             ) : (
               isDemo && <DemoTag />
             )}
           </div>
-          {stocks.length > 3 && (
-            <SearchBox
-              value={query}
-              active={searching || q.length > 0}
-              onFocus={() => setSearching(true)}
-              onBlur={() => setSearching(false)}
-              onChange={setQuery}
-              onClear={() => {
-                setQuery("");
-                setSearching(false);
-              }}
-            />
-          )}
           <div
             className={`mt-[2px] flex h-[16px] items-center justify-between text-[12px] leading-[16px] font-medium ${
               open ? "pr-[72px]" : "pr-[24px]"
@@ -1141,25 +1158,23 @@ function VoteMiniBar({ downPct }: { downPct: number }) {
   );
 }
 
-// 05-6 관련 종목 검색창(피그마 922:13422). 누르면 보라 테두리, 지우기를 누르면 닫혀요.
+// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에 펼쳐지고(12/7), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
 function SearchBox({
   value,
   active,
-  onFocus,
   onBlur,
   onChange,
   onClear,
 }: {
   value: string;
   active: boolean;
-  onFocus: () => void;
   onBlur: () => void;
   onChange: (v: string) => void;
   onClear: () => void;
 }) {
   return (
     <label
-      className={`flex h-[36px] w-full items-center gap-[8px] rounded-[18px] bg-[#f7f7fa] px-[12px] ${
+      className={`flex h-[30px] max-w-[200px] min-w-0 flex-1 items-center gap-[6px] rounded-[15px] bg-[#f7f7fa] px-[10px] ${
         active ? "border-[1.5px] border-[#6a42de] bg-white" : "border border-transparent"
       }`}
     >
@@ -1173,12 +1188,12 @@ function SearchBox({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onFocus={onFocus}
         onBlur={onBlur}
+        autoFocus
         placeholder="종목 검색"
         aria-label="관련 종목 검색"
         enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-[#222] outline-none placeholder:font-normal placeholder:text-[#aaa] [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-[#222] outline-none placeholder:font-normal placeholder:text-[#aaa] [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
