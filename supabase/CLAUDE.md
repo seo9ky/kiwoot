@@ -41,6 +41,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 21. `migrations/20261207150000_chat_presence.sql` — 채팅방에 지금 있는 사람 수(Realtime Presence). `nest:<id>:people` 채널의 presence 받기 · 알리기 정책 두 개. 지우는 SQL 없음. 적용 전에는 채팅 시트 머리의 인원 수가 빠질 뿐 채팅은 그대로 돼요
 22. `migrations/20261207160000_nest_likes.sql` — 키무새 게시물 하트: `nest_likes` 테이블(둥지마다 한 사람 1번), 누르기 · 취소 `set_nest_like()`(열린 둥지만, 1분에 30번), 수 · 내가 눌렀는지 `nest_like_info()`. 지우는 SQL 없음(취소는 본인 하트 한 줄만 지움). 적용 전에는 게시물의 하트 수가 빠지고 누르면 '누르지 못했어요'가 떠요
 23. `migrations/20261207170000_chat_edit_delete.sql` — 내 채팅 고치기 · 지우기(가안): `chat_messages`에 `edited_at` · `deleted_at` 칸, 고치기 전 글 `chat_message_edits`(운영자용, 정책 없음), 지난 채팅 새 읽기 `chat_page()`(고친 시각 · 지웠는지), 고치기 `edit_chat()`(서버만, 판정을 다시 받음, 새 글과 같은 문 앞 확인), 지우기 `delete_chat()`(본인, 원문은 남기고 화면에는 '삭제된 채팅입니다'). 옛 `recent_chat()`은 모양 그대로 두고 지운 글의 글만 감춰요. 지우는 SQL 없음. 적용 전에는 메뉴의 고치기 · 지우기가 '하지 못했어요'로 끝나고 채팅은 그대로 돼요
+24. `migrations/20261207180000_stock_room_brief.sql` — 종목 시트의 종목방 칸: `stock_room_brief()` 한 함수가 마지막 거래일 종가와 전 거래일 대비 %(키움 일봉, SQL이 계산), 이 둥지 채팅에서 종목 이름을 말한 사람 수, 그 가운데 최근 채팅 한 줄(가린 뒤 글)을 돌려줘요. 투표 수는 쓰지 않아요. 지우는 SQL 없음. 적용 전에는 종목방 칸에 이름만 나와요
 
 그때그때 쓰는 파일:
 

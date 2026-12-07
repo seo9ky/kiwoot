@@ -202,6 +202,11 @@ function toLines(data: unknown): ChatLine[] {
   }));
 }
 
+// 둥지 채팅이 오갔다고 같은 화면의 다른 곳(종목 시트의 종목방 칸)에 알려요. 글은 싣지 않아요.
+function notifyChat(nestId: number) {
+  window.dispatchEvent(new CustomEvent("kiwoot:chat", { detail: { nestId } }));
+}
+
 // 지난 채팅 한 쪽: 새 함수 chat_page()(고친 시각 · 지웠는지)로 읽고, 없으면(23번 전) recent_chat()으로 읽어요.
 let chatPageMissing = false;
 async function readChatPage(
@@ -612,6 +617,7 @@ export function ChatSheet({
     const starts: number[] = [];
 
     const apply = (ev: LineEvent) => {
+      notifyChat(nestId);
       seq += 1;
       if (starts.length) log.push({ seq, ev });
       const trim =
@@ -1100,6 +1106,7 @@ export function ChatSheet({
       const answer = data as { ok: boolean; code?: string } | null;
       if (error || !answer) say(DELETE_FAIL);
       else if (answer.ok) {
+        notifyChat(nestId);
         say(DELETE_TEXT.done);
         setLines((prev) =>
           applyLineEvent(prev, { type: "delete", id: target.id }),
@@ -1276,6 +1283,7 @@ export function ChatSheet({
           accessToken: token,
         });
         if (result.ok) {
+          notifyChat(nestId);
           setEditing(null);
           setText("");
           setLines((prev) =>
@@ -1344,6 +1352,7 @@ export function ChatSheet({
           setText("");
           atBottom.current = true;
           setNewBarId(null);
+          notifyChat(nestId);
           rememberMine(result.line.id, result.line.state);
           setLines((prev) =>
             applyLineEvent(prev, { type: "message", line: result.line }),
