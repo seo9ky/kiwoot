@@ -285,8 +285,8 @@ export function SignalBoard({
                 ))}
             </div>
             {open ? (
-              // 검색창을 펼친 동안은 정렬 메뉴를 숨겨 좁은 폰에서도 겹치지 않게 해요.
-              !(searching || q) && <SortMenu value={sort} onChange={setSort} />
+              // 검색창은 정렬 메뉴 바로 왼쪽까지 늘어나요(12/7 석이 요청).
+              <SortMenu value={sort} onChange={setSort} />
             ) : (
               isDemo && <DemoTag />
             )}
@@ -1147,7 +1147,7 @@ function VoteMiniBar({ downPct }: { downPct: number }) {
   );
 }
 
-// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에 펼쳐지고(12/7), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
+// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에서 정렬 메뉴 왼쪽까지 펼쳐지고(12/7), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
 function SearchBox({
   value,
   active,
@@ -1163,7 +1163,7 @@ function SearchBox({
 }) {
   return (
     <label
-      className={`flex h-[30px] max-w-[200px] min-w-0 flex-1 items-center gap-[6px] rounded-[15px] bg-[#f7f7fa] px-[10px] ${
+      className={`flex h-[30px] min-w-0 flex-1 items-center gap-[6px] rounded-[15px] bg-[#f7f7fa] px-[10px] ${
         active ? "border-[1.5px] border-[#6a42de] bg-white" : "border border-transparent"
       }`}
     >
