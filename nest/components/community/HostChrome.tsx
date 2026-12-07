@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Img } from "./Img";
 
 // 영웅문S# 앱의 틀(피그마 04 '헤더' · '탭' · '기존 · 한 줄 띠' · '기존 · 하단 메뉴' · '기존 · 글쓰기 버튼').
-// 키웃키웃은 영웅문S# 안에 들어가는 서비스라서, 앱의 틀은 피그마 그대로 두고 누르는 기능은 연결하지 않아요(탭의 '주식'만 03으로 가요).
+// 키웃키웃은 영웅문S# 안에 들어가는 서비스라서, 앱의 틀은 피그마 그대로 두고 누르는 기능은 연결하지 않아요(탭의 '주식'은 03으로, 머리 줄의 사람 아이콘은 프로필 홈으로 가요).
 // 상태 표시줄(62px)과 홈 표시(34px)는 휴대폰이 그려 주는 자리라 그리지 않아요.
 
 export function AppHeader() {
@@ -24,6 +24,10 @@ export function AppHeader() {
             </span>
           </span>
         </div>
+        {/* 내 프로필(가입 7 프로필 홈, 12/7 석이 요청). 피그마 04 머리 줄에는 없는 아이콘이라 알림 아이콘과 같은 선으로 Claude가 그렸어요. */}
+        <Link href="/profile" aria-label="내 프로필" className="-m-[7px] block shrink-0 p-[7px]">
+          <Img src="/figma/04/icon-person.svg" width={29} height={29} className="block size-[29px]" />
+        </Link>
         <Img src="/figma/04/icon-bell.svg" width={29} height={29} className="block size-[29px] shrink-0" />
         <Img src="/figma/04/icon-more.svg" width={15} height={30} className="block h-[30px] w-[15px] shrink-0" />
       </div>
