@@ -150,9 +150,6 @@ export function AppealSheet({
           >
             {busy ? "보내는 중…" : "이의제기 보내기"}
           </button>
-          <p className="text-[14px] leading-[16px] text-[#999]">
-            받아들여지면 조치를 풀고 벌점을 되돌려요
-          </p>
         </form>
       </section>
     </div>,

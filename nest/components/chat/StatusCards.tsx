@@ -143,15 +143,25 @@ export function penaltyChatText(p: MyPenalty | null): string | null {
   return p ? `${chatTime(p.createdAt)}에 보낸 채팅 1개` : null;
 }
 
+// 카드 제목 문장. 조치 이름(채팅 금지 N분)은 따로 쓰지 않아요.
+function sanctionSentence(s: MySanction): string {
+  if (s.kind === "stop") return "규칙을 어긴 1명의 채팅을 정지시켰어요";
+  return s.minutes
+    ? `규칙을 어긴 1명의 채팅을 ${s.minutes}분 동안 금지시켰어요`
+    : "규칙을 어긴 1명의 채팅을 금지시켰어요";
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex gap-[8px] text-[14px] leading-[18px]">
-      <span className="w-[44px] shrink-0 text-[#999]">{label}</span>
-      <span className="min-w-0 flex-1 text-[#222]">{children}</span>
+    <div className="flex gap-[12px] py-[9px] text-[14px] leading-[19px]">
+      <span className="w-[32px] shrink-0 text-[#8b8b99]">{label}</span>
+      <span className="min-w-0 flex-1 font-medium text-[#222]">{children}</span>
     </div>
   );
 }
 
+// 06-3 내 조치 카드. 12/7 석이 요청으로 '나에게만 보여요' 꼬리표와 아래 안내 줄을 빼고
+// 흰 카드 · 남은 시간 칸 · 내용 칸 · 버튼 두 개로 다시 짰어요.
 export function SanctionCard({
   sanction,
   penalty,
@@ -166,96 +176,108 @@ export function SanctionCard({
   const stop = sanction.kind === "stop";
   const chat = penaltyChatText(penalty);
   return (
-    <CardShell
-      face={<KimusaeFace mood="danho" size={56} />}
-      tag="나에게만 보여요"
-      right={
-        <>
-          <Icon16 src="/figma/06/icon-lock-16.svg" />
-          {stop ? "둥지가 닫힐 때까지" : <ClockLeft endsAt={sanction.endsAt} />}
-        </>
-      }
-      title={
-        <>
-          <Icon16 src="/figma/06/icon-mute-16.svg" />
-          <span className="truncate">
-            {stop
-              ? "이 둥지에서 채팅 정지예요"
-              : `${sanctionTitle(sanction)}이에요`}
+    <div className="px-[12px] pt-[8px] pb-[4px]">
+      <section className="flex flex-col gap-[12px] rounded-[18px] border border-[#ebe6ff] bg-white px-[16px] py-[14px] shadow-[0_4px_16px_rgba(64,40,160,0.08)]">
+        <div className="flex items-center gap-[12px]">
+          <KimusaeFace mood="danho" size={40} />
+          <span className="min-w-0 flex-1 text-[15px] leading-[20px] font-bold text-[#222]">
+            키무새
           </span>
-        </>
-      }
-      fold={
-        <button
-          type="button"
-          onClick={() => setFolded((v) => !v)}
-          aria-expanded={!folded}
-          aria-label={folded ? "자세히 보기" : "접기"}
-          className="flex size-[24px] shrink-0 items-center justify-center"
-        >
-          <img
-            src="/figma/06/icon-fold-20.svg"
-            alt=""
-            draggable={false}
-            className={`size-[20px] transition-transform ${folded ? "" : "rotate-180"}`}
-          />
-        </button>
-      }
-      footer="읽기, 신호 보기, 투표는 계속할 수 있어요"
-    >
-      {!folded && (
-        <>
-          <div className="flex flex-col gap-[4px]">
-            {chat && (
-              <Row label="채팅">
-                {chat}
-                {penalty?.state ? STATE_TEXT[penalty.state] : ""}
-              </Row>
-            )}
-            {penalty && <Row label="이유">{penalty.reason}</Row>}
-            <Row label="기간">
-              {sanction.startsAt ? `${chatTime(sanction.startsAt)} ~ ` : ""}
-              {stop ? "둥지가 닫힐 때까지" : chatTime(sanction.endsAt)} ·{" "}
-              {sanction.reason}
-            </Row>
+          <button
+            type="button"
+            onClick={() => setFolded((v) => !v)}
+            aria-expanded={!folded}
+            aria-label={folded ? "자세히 보기" : "접기"}
+            className="flex size-[32px] shrink-0 items-center justify-center rounded-full bg-[#f5f5f8]"
+          >
+            <img
+              src="/figma/06/icon-fold-20.svg"
+              alt=""
+              draggable={false}
+              className={`size-[20px] transition-transform ${folded ? "" : "rotate-180"}`}
+            />
+          </button>
+        </div>
+
+        {/* 아이콘 + 한 줄 문장(12/7 석이 요청). 좁은 폰에서도 한 줄이 되게 글씨가 화면 폭을 따라 줄어요. */}
+        <h3 className="flex min-w-0 items-center gap-[6px] text-[clamp(12px,calc(4.1vw-2.5px),15px)] leading-[20px] font-bold whitespace-nowrap text-[#222]">
+          <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#fff0f3]">
+            <Icon16 src="/figma/06/icon-mute-16.svg" />
+          </span>
+          <span className="min-w-0 truncate">{sanctionSentence(sanction)}</span>
+        </h3>
+
+        <div className="flex flex-col gap-[8px] rounded-[12px] bg-[#f4f1ff] px-[14px] py-[10px]">
+          <div className="flex items-center justify-between gap-[8px]">
+            <span className="flex items-center gap-[4px] text-[13px] leading-[16px] font-medium text-[#5b4bb7]">
+              <Icon16 src="/figma/06/icon-lock-16.svg" />
+              {stop ? "채팅 정지" : "남은 시간"}
+            </span>
+            <span className="text-[16px] leading-[20px] font-bold whitespace-nowrap text-[#001e5a] tabular-nums">
+              {stop ? "둥지가 닫힐 때까지" : <ClockLeft endsAt={sanction.endsAt} />}
+            </span>
           </div>
-          <div className="flex flex-wrap items-center gap-[8px]">
-            {sanction.appealState === "none" ? (
-              <button
-                type="button"
-                onClick={onAppeal}
-                className="rounded-[10px] bg-[#001e5a] px-[16px] py-[7px] text-[14px] leading-[18px] font-bold text-white"
-              >
-                이의제기
-              </button>
-            ) : (
-              <span
+          {!stop && sanction.startsAt && (
+            <LeftBar startsAt={sanction.startsAt} endsAt={sanction.endsAt} />
+          )}
+        </div>
+
+        {!folded && (
+          <>
+            <div className="flex flex-col divide-y divide-[#f0f0f4] px-[2px]">
+              {chat && (
+                <Row label="채팅">
+                  {chat}
+                  {penalty?.state ? STATE_TEXT[penalty.state] : ""}
+                </Row>
+              )}
+              {penalty && <Row label="이유">{penalty.reason}</Row>}
+              <Row label="기간">
+                {sanction.startsAt ? `${chatTime(sanction.startsAt)} ~ ` : ""}
+                {stop ? "둥지가 닫힐 때까지" : chatTime(sanction.endsAt)}
+                <span className="text-[#8b8b99]"> · {sanction.reason}</span>
+              </Row>
+            </div>
+            {sanction.appealState !== "none" && (
+              <p
                 role="status"
-                className="text-[14px] leading-[18px] font-medium text-[#001e5a]"
+                className="rounded-[10px] bg-[#f5f5f8] px-[12px] py-[9px] text-[14px] leading-[18px] font-medium text-[#001e5a]"
               >
                 {sanction.appealState === "requested"
                   ? "이의제기를 보냈어요 · 운영자가 확인해요"
                   : "운영자가 확인했고 조치는 그대로예요"}
-              </span>
+              </p>
             )}
-            <button
-              type="button"
-              onClick={() => setRules((v) => !v)}
-              aria-expanded={rules}
-              className="rounded-[10px] border border-[#e2e2e2] bg-white px-[16px] py-[7px] text-[14px] leading-[18px] font-medium text-[#001e5a]"
-            >
-              기준 보기
-            </button>
-          </div>
-          {rules && (
-            <p className="rounded-[10px] bg-white px-[12px] py-[8px] text-[13px] leading-[18px] text-[#555]">
-              벌점 기준: 30일 안의 벌점이 3·6·9점이 되면 채팅 금지
-              5·10·30분, 12점 이상이면 그 둥지가 닫힐 때까지 채팅 정지예요.
-              벌점은 30일 뒤에 사라져요.
-            </p>
-          )}
-        </>
-      )}
-    </CardShell>
+            <div className="flex gap-[8px]">
+              {sanction.appealState === "none" && (
+                <button
+                  type="button"
+                  onClick={onAppeal}
+                  className="h-[42px] flex-1 rounded-[12px] bg-[#001e5a] text-[15px] leading-[18px] font-bold text-white"
+                >
+                  이의제기
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRules((v) => !v)}
+                aria-expanded={rules}
+                className="h-[42px] flex-1 rounded-[12px] border border-[#dcdce4] bg-white text-[15px] leading-[18px] font-medium text-[#001e5a]"
+              >
+                {rules ? "기준 닫기" : "기준 보기"}
+              </button>
+            </div>
+            {rules && (
+              <p className="rounded-[10px] bg-[#f5f5f8] px-[12px] py-[10px] text-[13px] leading-[19px] text-[#555]">
+                벌점 기준: 30일 안의 벌점이 3·6·9점이 되면 채팅 금지
+                5·10·30분, 12점 이상이면 그 둥지가 닫힐 때까지 채팅 정지예요.
+                한 채팅에 3명이 신고하면 5분 채팅 금지예요. 벌점은 30일 뒤에
+                사라져요.
+              </p>
+            )}
+          </>
+        )}
+      </section>
+    </div>
   );
 }
