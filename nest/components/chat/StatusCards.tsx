@@ -130,21 +130,12 @@ const STATE_TEXT: Record<NonNullable<MyPenalty["state"]>, string> = {
   blocked: " (전송을 막았어요)",
 };
 
-// 조치 요약(카드와 이의제기 시트가 같이 써요)
-export function sanctionTitle(s: MySanction): string {
-  return s.kind === "stop"
-    ? "채팅 정지"
-    : s.minutes
-      ? `채팅 금지 ${s.minutes}분`
-      : "채팅 금지";
-}
-
 export function penaltyChatText(p: MyPenalty | null): string | null {
   return p ? `${chatTime(p.createdAt)}에 보낸 채팅 1개` : null;
 }
 
-// 카드 제목 문장. 조치 이름(채팅 금지 N분)은 따로 쓰지 않아요.
-function sanctionSentence(s: MySanction): string {
+// 조치 한 줄 문장(06-3 카드 제목과 06-4 이의제기 시트 요약이 같이 써요, 12/7 석이 요청)
+export function sanctionSentence(s: MySanction): string {
   if (s.kind === "stop") return "규칙을 어긴 1명의 채팅을 정지시켰어요";
   return s.minutes
     ? `규칙을 어긴 1명의 채팅을 ${s.minutes}분 동안 금지시켰어요`
