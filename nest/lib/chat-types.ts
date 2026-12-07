@@ -9,6 +9,8 @@ export type ChatLine = {
   shownBody: string | null;
   state: ChatState;
   createdAt: string;
+  editedAt?: string | null; // 고친 글이면 마지막으로 고친 시각(화면에 '(수정됨)', DB 변경 23번)
+  deleted?: boolean; // 지운 글(화면에 '삭제된 채팅입니다', 글 · 닉네임은 비어 와요)
 };
 
 export type Sanction = {
@@ -41,6 +43,11 @@ export type SendResult =
         | "frozen"
         | "too_fast"
         | "blocked"
+        | "no_message"
+        | "not_owner"
+        | "deleted"
+        | "not_editable"
+        | "same"
         | "nickname_empty"
         | "nickname_too_long"
         | "nickname_chars"
@@ -60,6 +67,8 @@ export const CHANNEL_EVENTS = {
   feed: "feed", // 모이 수(give_feed가 DB에서 보내요)
   sanction: "sanction", // 누군가 채팅 금지·정지를 받음(누구인지는 보내지 않아요)
   closed: "closed", // 운영자가 둥지를 닫음
+  edit: "edit", // 글쓴이가 고친 글(가린 뒤 글만, 서버가 보내요)
+  remove: "delete", // 글쓴이가 지운 글 번호(delete_chat()이 DB에서 보내요)
 } as const;
 
 // 알림마다 오가는 값

@@ -6,7 +6,9 @@ import type { ChatLine } from "./chat-types";
 export type LineEvent =
   | { type: "message"; line: ChatLine }
   | { type: "hide"; id: number }
-  | { type: "restore"; line: ChatLine };
+  | { type: "restore"; line: ChatLine }
+  | { type: "edit"; line: ChatLine } // 고친 글: 목록에 있으면 바꿔요(없으면 넣지 않아요)
+  | { type: "delete"; id: number }; // 지운 글: 흔적만 남겨요
 
 function insertSorted(lines: ChatLine[], line: ChatLine): ChatLine[] {
   const last = lines[lines.length - 1];
@@ -39,6 +41,23 @@ export function applyLineEvent(
       };
     });
     return hit ? next : lines;
+  }
+  if (ev.type === "delete") {
+    let hit = false;
+    const next = lines.map((l) => {
+      if (l.id !== ev.id || l.deleted) return l;
+      hit = true;
+      return { ...l, deleted: true, shownBody: null };
+    });
+    return hit ? next : lines;
+  }
+  if (ev.type === "edit") {
+    const at = lines.findIndex((l) => l.id === ev.line.id);
+    // 지운 글은 고친 알림이 늦게 와도 되살리지 않아요.
+    if (at < 0 || lines[at].deleted) return lines;
+    const next = lines.slice();
+    next[at] = ev.line;
+    return next;
   }
   const at = lines.findIndex((l) => l.id === ev.line.id);
   if (at < 0)

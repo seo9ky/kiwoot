@@ -43,6 +43,8 @@ export function InputBar({
   blocked,
   pending,
   onSubmit,
+  editing = false,
+  onCancelEdit,
 }: {
   nickname: string;
   locked: boolean;
@@ -54,10 +56,26 @@ export function InputBar({
   blocked: Blocked | null;
   pending: boolean;
   onSubmit: () => void;
+  editing?: boolean; // 내 채팅을 고치는 중(12/7)
+  onCancelEdit?: () => void;
 }) {
   const canSend = !blocked && !pending && !isBlankChat(text);
   return (
     <div className="shrink-0 border-t border-[#eeeef2] bg-white">
+      {editing && !blocked && (
+        <p className="flex items-center gap-[8px] px-[19px] pt-[8px] text-[13px] leading-[18px] text-[#6a42de]">
+          <span className="min-w-0 flex-1 font-medium">
+            채팅을 고치는 중이에요
+          </span>
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="shrink-0 rounded-[10px] px-[8px] py-[2px] text-[#888] active:bg-[#f5f5f5]"
+          >
+            취소
+          </button>
+        </p>
+      )}
       {editorOpen &&
         (locked ? (
           <p

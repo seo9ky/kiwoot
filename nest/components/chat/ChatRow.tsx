@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { memo, useEffect, useRef, type KeyboardEvent } from "react";
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ChatLine } from "@/lib/chat-types";
 import { birdAvatar, chatTime } from "@/lib/room";
 
@@ -12,6 +12,8 @@ export type RowActions = {
   openMenu: (line: ChatLine, row: HTMLElement, byKeyboard: boolean) => void;
   feed: () => void;
   report: () => void;
+  edit: () => void; // 내 채팅 고치기(입력창으로)
+  remove: () => void; // 내 채팅 지우기
 };
 
 const LONG_PRESS_MS = 500;
@@ -24,14 +26,15 @@ type Props = {
   feeds: number;
   badge: boolean;
   menu: null | { up: boolean; byKeyboard: boolean };
-  busy: "feed" | "report" | null;
+  busy: "feed" | "report" | "delete" | null;
   reason: string | null | undefined; // undefined: 닫힘, null: 불러오는 중
   actions: RowActions;
 };
 
-function Time({ iso }: { iso: string }) {
+function Time({ iso, edited }: { iso: string; edited?: boolean }) {
   return (
     <span className="ml-[8px] align-baseline text-[12px] leading-[22px] whitespace-nowrap text-[#999]">
+      {edited && "(수정됨) "}
       {chatTime(iso)}
     </span>
   );
@@ -100,6 +103,14 @@ function RowView({
     y: number;
   } | null>(null);
   const firstItem = useRef<HTMLButtonElement>(null);
+  // 지우기는 한 번 더 눌러야 해요(메뉴가 닫히면 처음으로).
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const menuOpen = Boolean(menu);
+  const [wasOpen, setWasOpen] = useState(menuOpen);
+  if (wasOpen !== menuOpen) {
+    setWasOpen(menuOpen);
+    if (!menuOpen) setConfirmDelete(false);
+  }
 
   // 키보드로 연 메뉴는 첫 버튼에 초점을 둬요.
   const byKeyboard = menu?.byKeyboard ?? false;
@@ -140,7 +151,29 @@ function RowView({
     );
   }
 
-  const canPress = open && !mine;
+  // 지운 채팅(12/7 석이 요청): 자리와 닉네임은 남기고 글 대신 '삭제된 채팅입니다'.
+  if (line.deleted) {
+    return (
+      <div className="flex gap-[8px] px-[16px] py-[5px]">
+        <img
+          src={birdAvatar(line.nickname ?? "")}
+          alt=""
+          draggable={false}
+          className="size-[30px] shrink-0 rounded-full object-cover opacity-40"
+        />
+        <span className="w-[94px] shrink-0 truncate pt-[5px] text-[14px] leading-[20px] text-[#aaa]">
+          {line.nickname}
+        </span>
+        <p className="min-w-0 flex-1 py-[6px] text-[14px] leading-[22px] text-[#999]">
+          삭제된 채팅입니다
+          <Time iso={line.createdAt} />
+        </p>
+      </div>
+    );
+  }
+
+  // 남의 채팅은 모이 주기 · 신고, 내 채팅은 고치기 · 지우기 메뉴예요(12/7).
+  const canPress = open;
   const cancel = () => {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -241,7 +274,7 @@ function RowView({
             />
           </span>
         )}
-        <Time iso={line.createdAt} />
+        <Time iso={line.createdAt} edited={Boolean(line.editedAt)} />
         {reason !== undefined && <ReasonText text={reason} />}
       </p>
       {feeds > 0 && (
@@ -263,43 +296,89 @@ function RowView({
       {menu && (
         <span
           role="menu"
-          aria-label="채팅 메뉴"
+          aria-label={mine ? "내 채팅 메뉴" : "채팅 메뉴"}
           data-chat-menu
           onPointerDown={(e) => e.stopPropagation()}
           className={`absolute right-[12px] z-20 flex items-center rounded-[14px] border border-[#e6e0fa] bg-white p-[4px] text-[14px] leading-[18px] tracking-[-0.02em] shadow-[0px_6px_18px_0px_rgba(106,66,222,0.18)] ${menu.up ? "bottom-full -mb-[6px]" : "top-full -mt-[6px]"}`}
         >
-          <button
-            ref={firstItem}
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              e.stopPropagation();
-              actions.feed();
-            }}
-            disabled={busy !== null}
-            className="flex h-[34px] items-center gap-[6px] rounded-[10px] px-[10px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
-          >
-            <img
-              src="/figma/06/icon-moi.svg"
-              alt=""
-              draggable={false}
-              className="size-[16px] shrink-0"
-            />
-            {busy === "feed" ? "주는 중…" : "모이 주기"}
-          </button>
-          <i className="mx-[2px] h-[14px] w-px bg-[#ececf2]" aria-hidden />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              e.stopPropagation();
-              actions.report();
-            }}
-            disabled={busy !== null}
-            className="flex h-[34px] items-center rounded-[10px] px-[10px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"
-          >
-            {busy === "report" ? "신고 중…" : "신고"}
-          </button>
+          {mine ? (
+            <>
+              {line.state === "shown" && (
+                <>
+                  <button
+                    ref={firstItem}
+                    type="button"
+                    role="menuitem"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      actions.edit();
+                    }}
+                    disabled={busy !== null}
+                    className="flex h-[34px] items-center rounded-[10px] px-[12px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
+                  >
+                    수정
+                  </button>
+                  <i
+                    className="mx-[2px] h-[14px] w-px bg-[#ececf2]"
+                    aria-hidden
+                  />
+                </>
+              )}
+              <button
+                ref={line.state === "shown" ? undefined : firstItem}
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (confirmDelete) actions.remove();
+                  else setConfirmDelete(true);
+                }}
+                disabled={busy !== null}
+                className={`flex h-[34px] items-center rounded-[10px] px-[12px] font-medium active:bg-[#fff1f3] disabled:text-[#bbb] ${confirmDelete ? "text-[#e22d72]" : "text-[#888]"}`}
+              >
+                {busy === "delete"
+                  ? "지우는 중…"
+                  : confirmDelete
+                    ? "정말 삭제"
+                    : "삭제"}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                ref={firstItem}
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.feed();
+                }}
+                disabled={busy !== null}
+                className="flex h-[34px] items-center gap-[6px] rounded-[10px] px-[10px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
+              >
+                <img
+                  src="/figma/06/icon-moi.svg"
+                  alt=""
+                  draggable={false}
+                  className="size-[16px] shrink-0"
+                />
+                {busy === "feed" ? "주는 중…" : "모이 주기"}
+              </button>
+              <i className="mx-[2px] h-[14px] w-px bg-[#ececf2]" aria-hidden />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.report();
+                }}
+                disabled={busy !== null}
+                className="flex h-[34px] items-center rounded-[10px] px-[10px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"
+              >
+                {busy === "report" ? "신고 중…" : "신고"}
+              </button>
+            </>
+          )}
         </span>
       )}
     </div>
