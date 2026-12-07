@@ -20,7 +20,7 @@ export const viewport: Viewport = {
 
 export default function Home() {
   return (
-    <main className="relative flex h-dvh w-full flex-col items-start overflow-hidden bg-[#f4f1ff] pt-[env(safe-area-inset-top)]">
+    <main className="relative flex h-dvh w-full flex-col items-start overflow-hidden bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)]">
       <AppHeader />
       <AppTabs />
       <div className="flex min-h-0 w-full flex-[1_0_0] flex-col items-start gap-[15px] overflow-y-auto overflow-x-clip px-[19px] pb-[96px] pt-[9px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

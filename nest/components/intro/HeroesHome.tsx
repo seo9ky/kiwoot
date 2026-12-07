@@ -483,7 +483,7 @@ function Band() {
 
 export function HeroesHome() {
   return (
-    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#f4f1ff] pt-[env(safe-area-inset-top)]">
+    <main className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)]">
       <Header />
       <Tabs />
       <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto">
@@ -497,7 +497,7 @@ export function HeroesHome() {
         width={11}
         height={57}
         className="pointer-events-none absolute left-0 block h-[57px] w-[11px]"
-        style={{ top: "calc(76px + env(safe-area-inset-top))" }}
+        style={{ top: "calc(84px + env(safe-area-inset-top))" }}
       />
     </main>
   );

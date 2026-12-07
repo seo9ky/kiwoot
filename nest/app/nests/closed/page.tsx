@@ -10,7 +10,7 @@ import { loadBoard } from "../board-data";
 // ?find=sector · ?find=date 로 오면 10 섹터 선택 · 11 날짜 선택 시트가 먼저 열려요(ClosedBoard가 주소를 읽어요).
 export default function ClosedNestsPage() {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <Suspense
         fallback={
           <>

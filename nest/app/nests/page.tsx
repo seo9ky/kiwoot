@@ -10,7 +10,7 @@ import { byClosed, loadBoard } from "./board-data";
 // 닫힌 줄 끝의 '전체 보기' 카드는 14 닫힌 둥지 전체(/nests/closed)로 가요.
 export default function NestsPage() {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <Suspense
         fallback={
           <>
