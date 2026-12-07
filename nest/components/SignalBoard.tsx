@@ -292,9 +292,8 @@ export function SignalBoard({
             )}
           </div>
           <div
-            className="mt-[2px] flex h-[16px] items-center justify-between text-[12px] leading-[16px] font-medium"
+            className="mt-[2px] flex h-[16px] items-center justify-end pr-[24px] text-[12px] leading-[16px] font-medium"
           >
-            <span className="text-[#999]">종목</span>
             <span className="flex w-[144px] justify-between">
               <span style={{ color: BLUE }}>하락</span>
               <span className="text-[#666]">무반응</span>
@@ -345,35 +344,40 @@ export function SignalBoard({
                       setNotice(null);
                       setSelected(r);
                     }}
-                    className="flex w-full flex-col text-left active:bg-zinc-50"
+                    className={`flex w-full items-center gap-[8px] text-left active:bg-zinc-50 ${
+                      i === 0 ? "pt-[4px] pb-[14px]" : "py-[14px]"
+                    }`}
                   >
-                    {/* 첫 종목은 머리 줄에 붙여요(12/7 석이 요청, 위 여백 10px 줄임) */}
-                    <span
-                      className={`flex w-full items-center gap-[8px] ${
-                        i === 0 ? "h-[38px] pb-[6px]" : "h-[48px] pt-[4px]"
-                      }`}
-                    >
-                      <span className="flex min-w-0 flex-1 items-center gap-[8px]">
-                        <StockMark name={r.name} domestic={r.domestic} />
-                        <span className="flex min-w-0 flex-col items-start gap-px">
-                          <span className="max-w-full truncate text-[18px] leading-[22px] font-medium text-[#222]">
-                            {r.name}
-                          </span>
-                          {held && (
-                            <span className="rounded-[6px] bg-[#f0ebfc] px-[6px] py-[2px] text-[12px] leading-[1.2] font-medium text-[#6a42de]">
-                              보유
-                            </span>
-                          )}
+                    {/* 12/7 석이 요청: 로고 · 이름은 두 그래프의 가운데 높이에, 오른쪽 끝에 > */}
+                    <span className="flex min-w-0 flex-1 items-center gap-[8px]">
+                      <StockMark name={r.name} domestic={r.domestic} />
+                      <span className="flex min-w-0 flex-col items-start gap-px">
+                        <span className="max-w-full truncate text-[18px] leading-[22px] font-medium text-[#222]">
+                          {r.name}
                         </span>
+                        {held && (
+                          <span className="rounded-[6px] bg-[#f0ebfc] px-[6px] py-[2px] text-[12px] leading-[1.2] font-medium text-[#6a42de]">
+                            보유
+                          </span>
+                        )}
                       </span>
-                      {/* 12/7 석이 요청: 내 투표 뱃지 · 화살표를 빼고 그래프를 오른쪽 끝에 맞춰요 */}
-                      <RowLabel>과거 시그널</RowLabel>
-                      <SignalCell row={r} />
                     </span>
-                    <VoteResultLine
-                      tally={tally[r.stockId]}
-                      load={load}
-                      open={open}
+                    <span className="flex shrink-0 flex-col items-end gap-[8px]">
+                      <span className="flex h-[20px] items-center gap-[8px]">
+                        <RowLabel>과거 시그널</RowLabel>
+                        <SignalCell row={r} />
+                      </span>
+                      <VoteResultLine
+                        tally={tally[r.stockId]}
+                        load={load}
+                        open={open}
+                      />
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/figma/05/icon-chevron-16.svg"
+                      alt=""
+                      className="size-[16px] shrink-0"
                     />
                   </button>
                 </li>
@@ -1093,7 +1097,7 @@ function VoteResultLine({
           ? "투표하면 보여요"
           : "표 없음";
   return (
-    <span className="flex h-[24px] w-full items-start justify-end gap-[8px] pb-[8px]">
+    <span className="flex h-[16px] items-center gap-[8px]">
       {/* 12/7 석이: 닫힌 둥지도 같은 제목으로 통일 */}
       <RowLabel>투표 진행 중</RowLabel>
       {pct ? (
