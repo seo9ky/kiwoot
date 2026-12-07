@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { Img } from "./Img";
 
 // 영웅문S# 앱의 틀(피그마 04 '헤더' · '탭' · '기존 · 한 줄 띠' · '기존 · 하단 메뉴' · '기존 · 글쓰기 버튼').
-// 키웃키웃은 영웅문S# 안에 들어가는 서비스라서, 앱의 틀은 피그마 그대로 두고 누르는 기능은 연결하지 않아요.
+// 키웃키웃은 영웅문S# 안에 들어가는 서비스라서, 앱의 틀은 피그마 그대로 두고 누르는 기능은 연결하지 않아요(탭의 '주식'만 03으로 가요).
 // 상태 표시줄(62px)과 홈 표시(34px)는 휴대폰이 그려 주는 자리라 그리지 않아요.
 
 export function AppHeader() {
@@ -36,7 +37,9 @@ export function AppTabs() {
       aria-label="영웅문S# 탭"
       className="flex h-[64px] w-full shrink-0 items-center gap-[23px] overflow-clip whitespace-nowrap pl-[32px] pr-[24px] text-[26.5px] font-bold tracking-[-0.795px]"
     >
-      <span className="shrink-0 leading-[38px] text-[#bbb]">주식</span>
+      <Link href="/heroes" className="flex h-[64px] shrink-0 items-center leading-[38px] text-[#bbb]">
+        주식
+      </Link>
       <span className="shrink-0 leading-[38px] text-[#222]" aria-current="page">
         커뮤니티
       </span>

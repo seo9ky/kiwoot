@@ -35,7 +35,7 @@ export default function ErrorScreen({
           다시 시도
         </button>
         <Link
-          href="/"
+          href="/community"
           className="flex h-[50px] items-center justify-center rounded-[14px] bg-white text-[16px] font-medium leading-[21px] text-[#555]"
         >
           커뮤니티로 가기

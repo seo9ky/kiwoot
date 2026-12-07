@@ -79,8 +79,7 @@ export default function GlobalError({
               다시 시도
             </button>
             {/* 틀이 깨진 상태라 앱 안 이동 대신 새로 열어요 */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" style={{ ...button, background: "#fff", color: "#555", fontWeight: 500 }}>
+            <a href="/community" style={{ ...button, background: "#fff", color: "#555", fontWeight: 500 }}>
               커뮤니티로 가기
             </a>
           </div>

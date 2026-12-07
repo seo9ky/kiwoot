@@ -12,7 +12,7 @@ export default function NotFound() {
       </p>
       <div className="mt-[28px] flex w-full max-w-[300px] flex-col gap-[10px]">
         <Link
-          href="/"
+          href="/community"
           className="flex h-[50px] items-center justify-center rounded-[14px] bg-[#001e5a] text-[16px] font-bold leading-[21px] text-white"
         >
           커뮤니티로 가기

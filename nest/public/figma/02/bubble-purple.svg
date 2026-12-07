@@ -1,0 +1,28 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="84" height="62" viewBox="0 0 84 62" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#235;&#167;&#144;&#237;&#146;&#141;&#236;&#132;&#160; &#194;&#183; &#235;&#179;&#180;&#235;&#157;&#188;" clip-path="url(#clip0_0_21)">
+<g id="Vector" filter="url(#filter0_d_0_21)">
+<path d="M20 0H64C69.3043 0 74.3914 2.10714 78.1421 5.85786C81.8929 9.60859 84 14.6957 84 20V28C84 30.6264 83.4827 33.2272 82.4776 35.6537C81.4725 38.0802 79.9993 40.285 78.1421 42.1421C76.285 43.9993 74.0802 45.4725 71.6537 46.4776C69.2272 47.4827 66.6264 48 64 48H42L27 61L30 48H20C14.6957 48 9.60859 45.8929 5.85786 42.1421C2.10714 38.3914 0 33.3043 0 28L0 20C0 14.6957 2.10714 9.60859 5.85786 5.85786C9.60859 2.10714 14.6957 0 20 0Z" fill="url(#paint0_linear_0_21)"/>
+</g>
+<path id="Vector_2" d="M26 28.5C28.4853 28.5 30.5 26.4853 30.5 24C30.5 21.5147 28.4853 19.5 26 19.5C23.5147 19.5 21.5 21.5147 21.5 24C21.5 26.4853 23.5147 28.5 26 28.5Z" fill="white"/>
+<path id="Vector_3" d="M42 28.5C44.4853 28.5 46.5 26.4853 46.5 24C46.5 21.5147 44.4853 19.5 42 19.5C39.5147 19.5 37.5 21.5147 37.5 24C37.5 26.4853 39.5147 28.5 42 28.5Z" fill="white"/>
+<path id="Vector_4" d="M58 28.5C60.4853 28.5 62.5 26.4853 62.5 24C62.5 21.5147 60.4853 19.5 58 19.5C55.5147 19.5 53.5 21.5147 53.5 24C53.5 26.4853 55.5147 28.5 58 28.5Z" fill="white"/>
+</g>
+<defs>
+<filter id="filter0_d_0_21" x="-22" y="-22" width="128" height="105" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="11"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.478431 0 0 0 0 0.301961 0 0 0 0 1 0 0 0 0.55 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_21"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_21" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_21" x1="0" y1="0" x2="0" y2="61" gradientUnits="userSpaceOnUse">
+<stop stop-color="#CDB9FF"/>
+<stop offset="1" stop-color="#7A4DFF"/>
+</linearGradient>
+<clipPath id="clip0_0_21">
+<rect width="84" height="62" fill="white"/>
+</clipPath>
+</defs>
+</svg>

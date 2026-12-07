@@ -106,7 +106,7 @@ function BackButton() {
     <button
       type="button"
       aria-label="뒤로"
-      onClick={() => goBack(router, "/")}
+      onClick={() => goBack(router, "/community")}
       className="relative size-[30px] after:absolute after:-inset-[7px] after:content-['']"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}

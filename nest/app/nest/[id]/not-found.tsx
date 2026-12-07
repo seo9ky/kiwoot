@@ -21,7 +21,7 @@ export default function NestNotFound() {
           주소가 바뀌었거나 없어진 둥지예요.
         </p>
         <Link
-          href="/"
+          href="/community"
           className="mt-[8px] flex h-[48px] items-center rounded-[16px] bg-[#001e5a] px-[24px] text-[16px] font-bold text-white"
         >
           커뮤니티 탭으로

@@ -1,0 +1,28 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="67.2" height="49.6" viewBox="0 0 67.2 49.6" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#235;&#167;&#144;&#237;&#146;&#141;&#236;&#132;&#160; &#194;&#183; &#235;&#182;&#132;&#237;&#153;&#141;" clip-path="url(#clip0_0_10)">
+<g id="Group">
+<g id="Vector" filter="url(#filter0_d_0_10)">
+<path d="M51.2 0H16C11.7565 0 7.68687 1.68571 4.68629 4.68629C1.68571 7.68687 0 11.7565 0 16V22.4C0 24.5012 0.413849 26.5817 1.21793 28.5229C2.022 30.4641 3.20055 32.228 4.68629 33.7137C6.17203 35.1994 7.93586 36.378 9.87706 37.1821C11.8183 37.9861 13.8988 38.4 16 38.4H33.6L45.6 48.8L43.2 38.4H51.2C55.4435 38.4 59.5131 36.7143 62.5137 33.7137C65.5143 30.7131 67.2 26.6435 67.2 22.4V16C67.2 11.7565 65.5143 7.68687 62.5137 4.68629C59.5131 1.68571 55.4435 0 51.2 0Z" fill="url(#paint0_linear_0_10)"/>
+</g>
+</g>
+<path id="&#237;&#149;&#152;&#237;&#138;&#184;" d="M33.6 28.0464C26.4 23.2464 23.2 19.2464 23.2 15.2464C23.2963 14.0617 23.767 12.9384 24.5441 12.0389C25.3211 11.1395 26.3642 10.5107 27.5224 10.2434C28.6806 9.97614 29.8937 10.0843 30.9863 10.5523C32.0789 11.0202 32.9943 11.8237 33.6 12.8464C34.2057 11.8237 35.1211 11.0202 36.2137 10.5523C37.3063 10.0843 38.5194 9.97614 39.6776 10.2434C40.8358 10.5107 41.8789 11.1395 42.6559 12.0389C43.433 12.9384 43.9037 14.0617 44 15.2464C44 19.2464 40.8 23.2464 33.6 28.0464Z" fill="white"/>
+</g>
+<defs>
+<filter id="filter0_d_0_10" x="-20" y="-20" width="107.2" height="88.8" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="10"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.901961 0 0 0 0 0.239216 0 0 0 0 0.611765 0 0 0 0.5 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_10"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_10" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_10" x1="67.2" y1="0" x2="67.2" y2="48.8" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFB3DA"/>
+<stop offset="1" stop-color="#E63D9C"/>
+</linearGradient>
+<clipPath id="clip0_0_10">
+<rect width="67.2" height="49.6" fill="white"/>
+</clipPath>
+</defs>
+</svg>
