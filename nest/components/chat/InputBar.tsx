@@ -65,7 +65,7 @@ export function InputBar({
             className="px-[19px] pt-[8px] text-[13px] leading-[18px] text-[#666]"
           >
             닉네임 <b className="font-medium text-[#222]">{nickname}</b> · 첫
-            채팅이나 투표 뒤에는 바꿀 수 없어요(가안)
+            채팅이나 투표 뒤에는 바꿀 수 없어요
           </p>
         ) : (
           <label className="flex items-center gap-[8px] px-[19px] pt-[8px] text-[13px] text-[#666]">

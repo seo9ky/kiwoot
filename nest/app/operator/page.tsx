@@ -370,8 +370,7 @@ async function OperatorBody({
         <MoreLink count={statements.length} limit={limit} />
         <p className="text-[11px] text-zinc-400">
           섹터와 종목 건수는 둥지 리포트가 채워요. 채팅 수는 전송 차단 글을 뺀
-          수예요(DB 변경 20번 뒤). 열리는 시간 24시간은 가안이에요(기획: 영업일
-          기준).
+          수예요(DB 변경 20번 뒤). 둥지는 24시간 열려요(기획: 영업일 기준).
         </p>
       </section>
 
@@ -481,7 +480,7 @@ async function OperatorBody({
         <h2 className="font-semibold">이의제기</h2>
         <p className="text-[11px] text-zinc-400">
           채팅 금지·채팅 정지를 받은 이용자가 보낸 이의제기예요. 조치를 풀면
-          지금 끝나고, 그 둥지에서 받은 벌점도 지워져요(가안).
+          지금 끝나고, 그 둥지에서 받은 벌점도 지워져요.
         </p>
         {appeals.error && (
           <p className="text-sm text-zinc-500">
@@ -544,7 +543,7 @@ async function OperatorBody({
         <h2 className="font-semibold">신고된 채팅</h2>
         <p className="text-[11px] text-zinc-400">
           이용자가 신고한 글이에요. 신고 건수가 많은 순이에요. 가리면 모두의
-          화면에서 가린 채팅으로 바뀌어요(벌점은 주지 않아요. 가안).
+          화면에서 가린 채팅으로 바뀌어요(벌점은 주지 않아요).
         </p>
         {reported.error && (
           <p className="text-sm text-zinc-500">
@@ -584,7 +583,7 @@ async function OperatorBody({
         <h2 className="font-semibold">이상 투표 확인 중</h2>
         <p className="text-[11px] text-zinc-400">
           조건 3개(몰림·동시·새 계정) 가운데 2개 이상에 걸린 표예요. 확인하기
-          전에는 투표 결과에 세지 않아요. 조건은 가안이에요. 시연에서 관객 표가
+          전에는 투표 결과에 세지 않아요. 시연에서 관객 표가
           한꺼번에 묶이면 둥지 단위로 한 번에 정해요.
         </p>
         {held.error && (

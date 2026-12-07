@@ -201,7 +201,7 @@ export function SanctionCard({
           />
         </button>
       }
-      footer="읽기, 신호 보기, 투표는 계속할 수 있어요 · 숫자는 가안"
+      footer="읽기, 신호 보기, 투표는 계속할 수 있어요"
     >
       {!folded && (
         <>
@@ -249,7 +249,7 @@ export function SanctionCard({
           </div>
           {rules && (
             <p className="rounded-[10px] bg-white px-[12px] py-[8px] text-[13px] leading-[18px] text-[#555]">
-              벌점 기준(가안): 30일 안의 벌점이 3·6·9점이 되면 채팅 금지
+              벌점 기준: 30일 안의 벌점이 3·6·9점이 되면 채팅 금지
               5·10·30분, 12점 이상이면 그 둥지가 닫힐 때까지 채팅 정지예요.
               벌점은 30일 뒤에 사라져요.
             </p>
