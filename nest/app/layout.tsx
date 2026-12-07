@@ -27,6 +27,17 @@ const bubbleSep = localFont({
 export const metadata: Metadata = {
   title: "키웃키웃",
   description: "정부 발언이 나오면 열리는 둥지",
+  // 홈 화면에 추가해 열면 전체 화면 웹 앱이에요(app/manifest.ts, 12/7 석이 요청).
+  // 상태 표시줄은 투명하고 글자는 흰색이라, 01 바탕 그림과 02 로딩이 실제 아이폰처럼 상태 표시줄 밑까지 깔려요.
+  // 대신 바탕이 밝은 화면(03부터)에서는 상태 표시줄의 흰 글자가 잘 안 보여요. 아이폰은 이 모양을 앱을 열 때
+  // 한 번 읽어서 화면마다 바꿀 수 없어요.
+  appleWebApp: {
+    capable: true,
+    title: "키웃키웃",
+    statusBarStyle: "black-translucent",
+  },
+  // Next는 mobile-web-app-capable만 써요. 예전 iOS도 전체 화면으로 열리게 애플 이름도 같이 둬요.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = {
