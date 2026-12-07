@@ -1296,10 +1296,10 @@ function MyVoteTag({ direction }: { direction: "up" | "down" }) {
   const color = up ? PINK : BLUE;
   return (
     <span
-      className="flex items-center gap-[3px] rounded-[6px] px-[6px] py-[2px] text-[14px] leading-[17px] font-medium"
+      className="flex shrink-0 items-center gap-[2px] rounded-[6px] px-[5px] py-[2px] text-[11px] leading-[14px] font-medium whitespace-nowrap"
       style={{ background: up ? "#ffeeee" : "#edf2ff", color }}
     >
-      <svg viewBox="0 0 12 12" className="size-[12px]" aria-hidden>
+      <svg viewBox="0 0 12 12" className="size-[10px]" aria-hidden>
         <path
           d="M2.5 6.2 4.9 8.5 9.5 3.6"
           fill="none"
