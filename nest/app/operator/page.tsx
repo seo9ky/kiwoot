@@ -38,7 +38,7 @@ const MOST = 200;
 
 export default function OperatorPage({ searchParams }: PageProps<"/operator">) {
   return (
-    <main className="flex flex-1 flex-col gap-5 px-5 py-6">
+    <main className="flex flex-1 flex-col gap-5 px-5 pt-[calc(env(safe-area-inset-top)+24px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold">운영자</h1>
