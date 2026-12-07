@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from report.classify import (
     DIRECTIONS, STAGES, TOPICS, Label, align_duplicates, check_answer, find_leaders, load_known, normalize, classify_all, output_schema, read_sectors, save, summary,
-    system_prompt, unclassified, user_message,
+    system_prompt, unclassified, user_message, check_resummary, resummarize_all, save_resummary, resummary_system,
 )
 from report.common import Rest
 
@@ -210,6 +210,40 @@ class DbTest(unittest.TestCase):
         text = "\n".join(summary([label]))
         self.assertNotIn("시험 제목", text)
         self.assertIn("분류 1건", text)
+
+
+class ResummaryTest(unittest.TestCase):
+    def test_check(self):
+        self.assertEqual(check_resummary({"one_line": " 시험 요약을 옮기겠습니다. "}), ("시험 요약을 옮기겠습니다.", ""))
+        self.assertEqual(check_resummary({"one_line": ""})[1], "빈 요약")
+        self.assertEqual(check_resummary({"one_line": "시험입니다!"})[1], "느낌표")
+        self.assertEqual(check_resummary({"one_line": "대통령 시험"})[1], "쓰지 않는 말")
+        self.assertEqual(check_resummary("x")[1], "모양")
+
+    def test_prompt_asks_first_person(self):
+        text = resummary_system()
+        self.assertIn("1인칭 존댓말", text)
+        self.assertIn("원문에 없는 사실", text)
+
+    def test_resummarize_all(self):
+        fake = FakeClaude({1: json.dumps({"one_line": "시험 정책을 추진하겠습니다."}), 2: json.dumps({"one_line": "시험!"})})
+        out, tally = asyncio.run(resummarize_all([KR, US], fake))
+        self.assertEqual(out, {1: "시험 정책을 추진하겠습니다."})
+        self.assertEqual((tally.ok, dict(tally.dropped)), (1, {"느낌표": 1}))
+        self.assertEqual(fake.calls[0]["output_config"]["format"]["schema"]["required"], ["one_line"])
+
+    def test_save_updates_statement_and_nest(self):
+        calls = []
+
+        def send(method, url, headers, data):
+            calls.append((method, url, json.loads(data) if data else None))
+            if method == "GET":
+                return 200, [{"id": 4}] if "statement_id=eq.7" in url else []
+            return 204, None
+        rest = Rest("https://db.supabase.co", "KEY", send)
+        self.assertEqual(save_resummary(rest, {7: "가", 8: "나"}), 1)
+        patches = [(c[1].split("?")[0].rsplit("/", 1)[1], c[2]) for c in calls if c[0] == "PATCH"]
+        self.assertEqual(patches, [("statements", {"one_line": "가"}), ("nests", {"one_line": "가"}), ("statements", {"one_line": "나"})])
 
 
 if __name__ == "__main__":
