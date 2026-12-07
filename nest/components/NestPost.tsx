@@ -1,11 +1,13 @@
 import { DemoBadge } from "@/components/Notice";
 import { FollowButton } from "@/components/FollowButton";
+import { PostActions } from "@/components/PostActions";
 import { postTime } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
 
 // 05 '키무새 게시물'(피그마 05 발언 카드). 작성자 줄 → 제목 → 요약 → 출처 → 관련 섹터.
 // 조회수는 DB에 없어서 넣지 않았어요(지어낸 숫자를 쓰지 않아요). 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7).
 export function NestPost({
+  nestId,
   title,
   oneLine,
   postBody,
@@ -15,6 +17,7 @@ export function NestPost({
   open,
   isDemo,
 }: {
+  nestId: number;
   title: string;
   oneLine: string | null;
   postBody: string | null;
@@ -133,6 +136,8 @@ export function NestPost({
           ))}
         </ul>
       )}
+
+      <PostActions nestId={nestId} open={open} />
     </article>
   );
 }
