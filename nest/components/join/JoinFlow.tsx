@@ -16,7 +16,7 @@ import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 // '② 커뮤니티 가입'(가입 1~6)으로 이어져요. 등록을 마치고 '확인'을 누르면 04 커뮤니티 탭으로 돌아가요.
 // 피그마와 다른 점(석이 요청): 위 진행 막대 없음, 그림은 새 얼굴 21장에서 고름, 동의는 버튼을 눌러야 넘어감,
 // 동의서 로고 자리에 키움증권 로고, '가안 · 준법 검토 전' 표시 없음(동의 글은 준법 검토 전, docs/decisions.md).
-// 가입 7 프로필 홈은 들어올 곳이 아직 정해지지 않아 만들지 않았어요.
+// 가입 7 프로필 홈은 04 머리 줄의 사람 아이콘에서 들어가요(/profile, 12/7 석이가 정함).
 
 type Step = "terms" | "privacy" | "profile" | "account" | "agree" | "done";
 type Doc = "terms" | "privacy";
