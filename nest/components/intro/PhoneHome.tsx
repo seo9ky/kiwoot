@@ -20,8 +20,11 @@ const APPS = [
   "FaceTime", "캘린더", "사진", "카메라",
   "Mail", "시계", "미리 알림", "지도",
   "TV", "날씨", "App Store", "게임",
-  "건강", "지갑", "메모", "설정",
+  "건강", "지갑", "메모", "음성 메모",
 ];
+// 넷째 줄 끝 '설정' 자리에는 '음성 메모'(12/8 석이가 준 실제 홈 화면 스크린샷에서 잘라 냄, 모양은 다른 아이콘과 같은 틀).
+// '설정'은 맨 아래 줄 영웅문S# 오른쪽으로 옮겼어요(12/8 석이 요청).
+const APP_SRC: Record<number, string> = { 15: "/figma/01/app-voice-memo.png" };
 const DOCK = ["전화", "Safari", "메시지", "음악"];
 
 const at = (x: number, y: number, w: number, h: number): CSSProperties => ({
@@ -109,7 +112,7 @@ export function PhoneHome() {
           COLS.map((x, c) => {
             const i = r * 4 + c;
             return (
-              <AppIcon key={i} x={x} y={y} src={`/figma/01/app-${i}.png`} name={APPS[i]} />
+              <AppIcon key={i} x={x} y={y} src={APP_SRC[i] ?? `/figma/01/app-${i}.png`} name={APPS[i]} />
             );
           }),
         )}
@@ -130,6 +133,7 @@ export function PhoneHome() {
             <AppLabel name="영웅문S#" />
           </span>
         </Link>
+        <AppIcon x={COLS[2]} y={ROWS[4]} src="/figma/01/app-15.png" name="설정" />
       </TopLayer>
 
       <BottomLayer>
