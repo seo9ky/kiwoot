@@ -49,7 +49,12 @@ PREVIEW = ROOT / "report" / "data" / "cache" / "disclosures" / "index.html"
 
 BANNED_RE = [re.compile(pattern) for _, pattern, _ in BANNED]
 # 판단 · 권유 · 예측으로 읽히는 말(가안). 사실만 옮기는 칸이라 걸리면 버려요.
-JUDGE_RE = re.compile(r"매수|매도|추천|목표가|전망|호재|악재|기대감|수혜|투자\s*의견|급등|급락|주가")
+# '장내 매수' · '주식 매도' · '주가 안정(회사가 밝힌 목적)'은 공시의 사실이라 막지 않아요(12/8, 처음엔 막아서 99건을 버렸어요).
+JUDGE_RE = re.compile(
+    r"추천|목표가|전망|호재|악재|기대감|수혜|투자\s*의견|급등|급락"
+    r"|(매수|매도)\s*(의견|기회|타이밍|신호|추천)"
+    r"|주가\s*(상승|하락|급|오를|내릴|흐름|움직임|영향)"
+)
 DIGIT_RE = re.compile(r"[0-9０-９]")
 
 SCHEMA = {
@@ -95,15 +100,18 @@ def pick(rows: List[dict], per_stock: int = PER_STOCK) -> List[dict]:
 
 
 def candidates(rest: Rest, now: dt.datetime) -> List[dict]:
+    """둥지 종목마다 새 공시 3개를 따로 물어요. 여러 종목을 한 번에 물으면 1,000줄 한도에 잘려
+    (PostgREST 기본값, 12/8 첫 실행에서 일부 종목이 빠졌어요) 새것을 놓칠 수 있어요."""
     stocks = sorted({r["stock_id"] for r in rest.select("nest_signals", {"select": "stock_id"})})
     since = (now - dt.timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows: List[dict] = []
-    for i in range(0, len(stocks), 80):
-        part = stocks[i:i + 80]
+    for sid in stocks:
         rows += rest.select("disclosures", {
             "select": "id,source,source_ref,stock_id,company,title,items,url,filed_at,summary",
-            "stock_id": "in.(" + ",".join(part) + ")",
+            "stock_id": f"eq.{sid}",
             "filed_at": f"gte.{since}",
+            "order": "filed_at.desc,id.desc",
+            "limit": str(PER_STOCK),
         })
     return pick(rows)
 

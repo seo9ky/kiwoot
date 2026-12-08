@@ -30,17 +30,23 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(why, "")
         self.assertEqual(got[0], "분기 실적 발표")
 
+    def test_filing_facts_pass(self):
+        for body in ["최대주주가 장내에서 주식을 매수해 보유 비율이 늘었어요. 보유 목적은 경영권 영향이에요.",
+                     "회사가 주가 안정과 주주가치 제고를 목적으로 자기주식을 취득하기로 했어요."]:
+            self.assertEqual(ds.check_answer({"headline": "지분 변동 보고", "summary": body})[1], "", body)
+
     def test_drops(self):
         base = "회사가 지난 분기 실적을 발표했어요. 매출과 영업이익이 담겼어요."
         cases = {
             "숫자": {"headline": "분기 실적 발표", "summary": base + " 매출은 3조예요."},
             "판단 · 권유 말": {"headline": "분기 실적 발표", "summary": base + " 호재로 읽혀요."},
+            "판단 · 권유 말 ": {"headline": "분기 실적 발표", "summary": base + " 주가 상승이 이어졌어요."},
             "느낌표": {"headline": "분기 실적 발표!", "summary": base},
             "길이": {"headline": "", "summary": base},
             "모양": "글",
         }
         for why, answer in cases.items():
-            self.assertEqual(ds.check_answer(answer), (None, why), why)
+            self.assertEqual(ds.check_answer(answer), (None, why.strip()), why)
 
 
 class FetchTest(unittest.TestCase):
