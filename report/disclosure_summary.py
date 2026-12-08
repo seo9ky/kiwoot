@@ -7,6 +7,7 @@
 - 받는 것: headline(무슨 공시인지, 40자 안) · summary(해요체 2~3문장, 300자 안). 정해 둔 JSON 모양으로만 받고 코드가 다시 봐요.
   숫자(0~9)가 있으면 버려요: 화면에 언어 모델이 만든 숫자를 쓰지 않아요(루트 CLAUDE.md 3절 8번). 숫자는 '원문 보기'에서 봐요.
   화면에 쓰지 않는 말(scripts/check_wording.py)과 판단 · 권유 말(매수 · 전망 · 호재 …)이 있어도 버려요.
+  사람 이름은 쓰지 않고 대표이사 · 최대주주처럼 직책 · 관계로만 써요(12/8 석이). 이건 지시로만 지키고 코드로는 못 걸러요.
 - 공시는 회사가 낸 사실 기록이라 Claude API로 보내도 돼요(채팅 원문은 보내지 않아요, 3절 7번).
 - 화면에는 건수만 찍어요. --dry-run이면 DB에 쓰지 않고 report/data/cache/disclosures/index.html에 미리보기를 남겨요(저장소에 안 올림).
 - 키(.env): ANTHROPIC_API_KEY(또는 ant auth login), NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, DART_API_KEY, SEC_USER_AGENT. 실행은 석이.
@@ -48,7 +49,12 @@ PREVIEW = ROOT / "report" / "data" / "cache" / "disclosures" / "index.html"
 
 BANNED_RE = [re.compile(pattern) for _, pattern, _ in BANNED]
 # 판단 · 권유 · 예측으로 읽히는 말(가안). 사실만 옮기는 칸이라 걸리면 버려요.
-JUDGE_RE = re.compile(r"매수|매도|추천|목표가|전망|호재|악재|기대감|수혜|투자\s*의견|급등|급락|주가")
+# '장내 매수' · '주식 매도' · '주가 안정(회사가 밝힌 목적)'은 공시의 사실이라 막지 않아요(12/8, 처음엔 막아서 99건을 버렸어요).
+JUDGE_RE = re.compile(
+    r"추천|목표가|전망|호재|악재|기대감|수혜|투자\s*의견|급등|급락"
+    r"|(매수|매도)\s*(의견|기회|타이밍|신호|추천)"
+    r"|주가\s*(상승|하락|급|오를|내릴|흐름|움직임|영향)"
+)
 DIGIT_RE = re.compile(r"[0-9０-９]")
 
 SCHEMA = {
@@ -72,6 +78,7 @@ summary: 해요체 2~3문장, 띄어쓰기 포함 180자 안팎. 무엇을 했�
 - 아라비아 숫자(0~9)를 쓰지 않는다. 금액 · 비율 · 날짜 · 수량은 빼고, 무엇이 담겼는지만 말한다.
   예: "매출과 영업이익, 다음 분기 계획이 담겼어요." (숫자는 이용자가 원문에서 본다)
 - 주가에 미칠 영향, 좋고 나쁨, 전망, 투자 판단, 추측을 쓰지 않는다. '호재', '악재', '수혜', '기대' 같은 말도 쓰지 않는다.
+- 사람 이름을 쓰지 않는다. 대표이사 · 최대주주 · 특별관계자 · 사외이사처럼 직책이나 관계로만 쓴다(headline도 같다).
 - 원문에 없는 내용을 더하지 않는다. 느낌표와 감탄을 쓰지 않는다.
 - 원문이 대부분 서식 · 첨부 목록뿐이면 어떤 항목의 공시인지만 담담하게 쓴다.
 - 다음 말은 쓰지 않는다: """ + ", ".join(label for label, _, _ in BANNED)
@@ -93,15 +100,18 @@ def pick(rows: List[dict], per_stock: int = PER_STOCK) -> List[dict]:
 
 
 def candidates(rest: Rest, now: dt.datetime) -> List[dict]:
+    """둥지 종목마다 새 공시 3개를 따로 물어요. 여러 종목을 한 번에 물으면 1,000줄 한도에 잘려
+    (PostgREST 기본값, 12/8 첫 실행에서 일부 종목이 빠졌어요) 새것을 놓칠 수 있어요."""
     stocks = sorted({r["stock_id"] for r in rest.select("nest_signals", {"select": "stock_id"})})
     since = (now - dt.timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows: List[dict] = []
-    for i in range(0, len(stocks), 80):
-        part = stocks[i:i + 80]
+    for sid in stocks:
         rows += rest.select("disclosures", {
             "select": "id,source,source_ref,stock_id,company,title,items,url,filed_at,summary",
-            "stock_id": "in.(" + ",".join(part) + ")",
+            "stock_id": f"eq.{sid}",
             "filed_at": f"gte.{since}",
+            "order": "filed_at.desc,id.desc",
+            "limit": str(PER_STOCK),
         })
     return pick(rows)
 
