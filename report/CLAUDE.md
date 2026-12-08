@@ -34,15 +34,18 @@ X 말고도 아래 다섯 곳에서 받아요. 모두 `report/collect/`에 있�
 | `dart.py` | OpenDART 공시검색 | `disclosures` (`source='dart'`, 우리 국내 종목만) | `DART_API_KEY` |
 | `sec_8k.py` | SEC EDGAR 회사별 공시 목록의 8-K | `disclosures` (`source='sec'`, 우리 해외 종목만) | `SEC_USER_AGENT`(이름 · 이메일) |
 
-- **공시는 발언이 아니에요.** 회사가 낸 사실 기록이라 `disclosures`에 따로 두고, 둥지 열기 · 반응 판정 · 신호 계산에 쓰지 않아요. 제목 · 접수일 · 원문 주소만 두고 본문은 받지 않아요. 화면(종목 시트 '관련 공시')은 아직이에요.
+- **공시는 발언이 아니에요.** 회사가 낸 사실 기록이라 `disclosures`에 따로 두고, 둥지 열기 · 반응 판정 · 신호 계산에 쓰지 않아요. 둥지의 종목 시트 '관련 공시'(과거 신호와 투표 사이)에서 그 종목의 최근 60일 공시를 알려 주는 데만 써요(12/8 석이). 수집기는 제목 · 접수일 · 원문 주소만 넣고 본문은 DB에 두지 않아요.
+- **공시 AI 요약**(`report/disclosure_summary.py`): 둥지에 나온 종목마다 화면에 보일 새 공시 3개 가운데 요약이 빈 것만 원문(SEC 8-K 본문 + 보도자료 첨부 EX-99, DART 공시서류원본)을 받아 Claude API로 제목(`headline`) · 요약(`summary`, 해요체 2~3문장)을 받아요. 사실만, **숫자 없이**(숫자가 있으면 버려요. 언어 모델이 만든 숫자를 화면에 쓰지 않는 약속, 숫자는 '원문 보기'에서), 판단 · 권유 · 전망 말이 있으면 버려요(가안). `--dry-run`은 DB에 쓰지 않고 `report/data/cache/disclosures/index.html`에 미리보기를 남겨요. 시험 `report/tests/test_disclosure_summary.py`.
 - 발언 셋은 X처럼 원문을 고치지 않고 넣어요(HTML은 글자로만 바꿈). 이미 있는 글은 건너뛰어요(`source, source_ref` 유일). `role`은 X와 같은 규칙(9월 30일까지 `base`, 10월부터 `replay`).
-- 명령: `--dry-run`(DB에 안 넣고 건수만, 읽기는 해요) · `--from YYYY-MM-DD`(그날부터 다시) · `--every 초`(계속). 처음 돌리면 정책브리핑 3일 · GovInfo 60일(백악관 문서가 6~7주 늦게 올라와요) · 트루스소셜 1일 · DART 7일 · SEC 7일 전부터 받아요.
+- 명령: `--dry-run`(DB에 안 넣고 건수만, 읽기는 해요) · `--from YYYY-MM-DD`(그날부터 다시) · `--every 초`(계속). 처음 돌리면 정책브리핑 3일 · GovInfo 60일(백악관 문서가 6~7주 늦게 올라와요) · 트루스소셜 1일 · DART 60일 · SEC 60일(관련 공시가 60일을 보여요) 전부터 받아요.
 - 확인한 근거와 확인하지 못한 것은 파일 맨 위 머리말에 적었어요. 확인 안 된 것: 정책브리핑 날짜 범위의 최대 길이(그래서 하루씩)와 시간대(한국시간으로 읽음), SEC 접수 시각(접수일만 씀).
 - 비용 · 한도: 정책브리핑은 부처 글이 하루 수십~수백 건이라 분류(Claude API) 비용이 늘어요(`--grouping brief`로 보도자료만, 가안). 트루스소셜은 부를 때마다 1크레딧이라 `--every`는 30분 이상만 받아요. SEC는 초당 8번 안으로 불러요.
 - DB 변경 30번(`20261208140000_gov_sources_disclosures.sql`)이 먼저 필요해요(트루스소셜 `source`, `disclosures` 테이블).
 - 시험: `report/tests/test_gov_sources.py`(가짜 응답, 지어낸 번호 · 회사 · 계정, 자리표시 글).
 
-순서(석이): DB 변경 30번 적용 → 하나씩 `--dry-run`으로 건수 보기 → 넣기 → 분류(`report.classify`)
+순서(석이): DB 변경 30번 적용 → 하나씩 `--dry-run`으로 건수 보기 → 넣기 → 분류(`report.classify`) · 공시 요약(`report.disclosure_summary --limit 5 --dry-run` → 미리보기 확인 → `report.disclosure_summary`)
+
+12/8 Claude가 석이 컴퓨터에서 돌린 `--dry-run`(DB에 안 넣음): 정책브리핑 12/7 11건 · GovInfo 60일 41건(목차 3건 뺌) · 트루스소셜 하루 3건(받은 20건 중, 남은 크레딧 98) · DART 12/7~8 공시 726건 중 우리 종목 250건 · SEC 12/1 뒤 해외 종목 548곳 8-K 93건.
 
 ```bash
 uv run python -m report.collect.policy_kr --dry-run

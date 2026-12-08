@@ -35,7 +35,7 @@ VIEW_URL = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo={}"
 SOURCE = "dart"
 PAGE = 100
 MAX_SPAN = 90  # 회사를 정하지 않으면 3개월까지
-FIRST_DAYS = 7
+FIRST_DAYS = 60  # 종목 시트 '관련 공시'가 60일을 보여요
 
 
 def to_row(item: dict, stock_id: str, collected_at: str) -> dict:

@@ -39,7 +39,7 @@ DOC_URL = "https://www.sec.gov/Archives/edgar/data/{}/{}/{}"
 SOURCE = "sec"
 FORMS = {"8-K", "8-K/A"}
 PAUSE = 0.125  # 초당 8번
-FIRST_DAYS = 7
+FIRST_DAYS = 60  # 종목 시트 '관련 공시'가 60일을 보여요
 ET_ZONE = ZoneInfo("America/New_York")
 
 
