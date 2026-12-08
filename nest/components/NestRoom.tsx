@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { draftNickname, savedNickname } from "@/lib/nickname";
 import {
   ChatSheet,
   SHEET_HEIGHT,
@@ -92,10 +93,19 @@ const CLOSED: Blocked = { kind: "closed" };
 const noop = () => {};
 
 function ClosedInputBar() {
+  // 내 프로필 그림: 열린 둥지 입력창과 같은 닉네임(정해졌으면 그것, 아니면 이 브라우저의 임시 닉네임)으로 골라요.
+  const [nickname, setNickname] = useState("");
+  useEffect(() => {
+    const t = setTimeout(
+      () => setNickname(savedNickname() ?? draftNickname()),
+      0,
+    );
+    return () => clearTimeout(t);
+  }, []);
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px] bg-white pb-[env(safe-area-inset-bottom)]">
       <InputBar
-        nickname=""
+        nickname={nickname}
         locked
         editorOpen={false}
         onToggleEditor={noop}

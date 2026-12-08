@@ -130,9 +130,18 @@ export function InputBar({
         </button>
         {blocked ? (
           <p
-            className="flex min-h-[38px] min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f3f4f8] py-[6px] pr-[12px] pl-[10px] text-[14px] leading-[20px] text-[#001e5a]"
+            className={`flex min-h-[38px] min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f3f4f8] py-[6px] pr-[12px] text-[14px] leading-[20px] text-[#001e5a] ${
+              blocked.kind === "closed" ? "pl-[6px]" : "pl-[10px]"
+            }`}
             aria-live="polite"
           >
+            {/* 07 닫힌 둥지: 열린 둥지 입력칸처럼 맨 왼쪽에 내 프로필 그림(12/8 석이 요청) */}
+            {blocked.kind === "closed" && nickname && (
+              <Avatar
+                nickname={nickname}
+                className="size-[26px] shrink-0 rounded-full object-cover"
+              />
+            )}
             {blocked.kind !== "wait" && (
               <img
                 src={
