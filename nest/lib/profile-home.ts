@@ -8,6 +8,7 @@ export type ChatActivity = {
   body: string | null;
   state: string;
   deleted: boolean;
+  closed: boolean; // 닫힌 둥지의 채팅(12/8부터 본인에게도 글을 보여 주지 않음, DB 변경 31번)
   at: string;
 };
 export type VoteActivity = {
@@ -54,6 +55,7 @@ export function parseProfileHome(raw: unknown): ProfileHome | null {
       body: str(o.body),
       state: str(o.state) ?? "",
       deleted: o.deleted === true,
+      closed: o.closed === true,
       at,
     });
   }
@@ -81,10 +83,11 @@ export function filterActivities(list: Activity[], filter: ActivityFilter): Acti
   return filter === "all" ? list : list.filter((a) => a.kind === filter);
 }
 
-// 활동 줄의 글. 가린 채팅 · 지운 채팅은 글을 보여 주지 않아요.
+// 활동 줄의 글. 가린 채팅 · 지운 채팅 · 닫힌 둥지의 채팅은 글을 보여 주지 않아요.
 export function activityText(a: Activity): string {
   if (a.kind === "vote") return `${a.stock} · ${a.direction === "up" ? "오른다" : "내린다"}에 투표했어요`;
   if (a.deleted) return "삭제된 채팅입니다";
+  if (a.closed) return "닫힌 둥지의 채팅이에요";
   if (a.state === "hidden" || a.body === null) return "가린 채팅";
   return a.body;
 }

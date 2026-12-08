@@ -13,7 +13,8 @@ import type { TallyRow } from "@/lib/tally";
 // 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 참여자 · 모이 · 채팅 수 → 섹터 칩(둘 + '+N')
 //       → 관련 종목 칸(시가총액 위 2종목, 종목마다 과거 시그널 · 투표 결과) → 하트 수.
 // 스크랩(책갈피)은 카드 링크 밖의 버튼이라 NestBox가 카드 오른쪽 아래에 얹어요.
-// 수는 모두 DB가 센 값이에요: 참여자 nest_people, 모이 · 채팅 nest_activity, 하트 nest_like_info, 투표 vote_tally.
+// 수는 모두 DB가 센 값이에요: 참여자 nest_people, 모이 nest_activity, 하트 nest_like_info, 투표 vote_tally.
+// 닫힌 둥지의 채팅은 보이지 않아서(12/8 석이) 채팅 수도 보여 주지 않아요.
 // 못 읽은 수는 빼요(지어낸 숫자 금지).
 
 const BLUE = "#1c4fde";
@@ -87,10 +88,7 @@ export function NestBoxCard({
           <Count icon="/figma/06/icon-people.svg" n={people} />
         )}
         {nest.activity && (
-          <>
-            <Count icon="/figma/06/icon-moi.svg" n={nest.activity.feeds} />
-            <Count icon="/figma/06/icon-chat.svg" n={nest.activity.chats} />
-          </>
+          <Count icon="/figma/06/icon-moi.svg" n={nest.activity.feeds} />
         )}
       </div>
 
@@ -327,7 +325,7 @@ function cardLabel(
     `${when} 열림`,
     people !== null ? `참여 ${people}명` : null,
     nest.activity
-      ? `모이 ${nest.activity.feeds}, 채팅 ${nest.activity.chats}`
+      ? `모이 ${nest.activity.feeds}`
       : null,
     nest.sectorNames.length > 0 ? `섹터 ${nest.sectorNames.join(", ")}` : null,
     `관련 종목 ${nest.stockCount}`,
