@@ -12,9 +12,10 @@ import { readTally } from "@/lib/votes";
 
 // 05 열린 둥지 · 06 실시간 채팅 · 07 닫힌 둥지(피그마 05·06·07 기준, 12/6).
 // 위는 키무새 게시물과 관련 종목, 아래는 실시간 채팅 시트예요.
+// 닫힌 둥지(NestRoom의 data-fixed-room)면 main을 화면 높이로 묶어 화면은 고정하고 종목 목록만 스크롤해요.
 export default function NestPage({ params }: PageProps<"/nest/[id]">) {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)]">
+    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)] has-[[data-fixed-room]]:h-dvh has-[[data-fixed-room]]:overflow-hidden">
       <NestHeader />
       <Suspense
         fallback={

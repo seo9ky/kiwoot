@@ -47,13 +47,19 @@ export function NestRoom({
 
   return (
     <>
+      {/* 07 닫힌 둥지는 화면을 고정하고 관련 종목 목록만 스크롤해요(12/8 석이 요청).
+          data-fixed-room이 있으면 둥지 화면의 main이 화면 높이로 묶여요(page.tsx). 창이 아주 낮아
+          카드가 최소 높이(280px)도 못 받으면 이 칸이 대신 스크롤돼요. */}
       <div
-        className="flex flex-col gap-[8px] px-[19px] pt-[12px] max-[400px]:px-[12px]"
+        data-fixed-room={open ? undefined : ""}
+        className={`flex flex-col gap-[8px] px-[19px] pt-[12px] max-[400px]:px-[12px] ${
+          open ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+        }`}
         style={{
           paddingBottom: `calc(${bottom + 8}px + env(safe-area-inset-bottom))`,
         }}
       >
-        {post}
+        <div className="shrink-0">{post}</div>
         <SignalBoard
           nestId={nestId}
           open={open}
