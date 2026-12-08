@@ -29,14 +29,14 @@ X 말고도 아래 다섯 곳에서 받아요. 모두 `report/collect/`에 있�
 | 파일 | 받는 곳 | 넣는 곳 | 키(.env) |
 | - | - | - | - |
 | `policy_kr.py` | 정책브리핑 정책뉴스 API(공공데이터포털, 보도자료 포함) | `statements` (`source='policy_kr'`, 한국 정부) | `POLICY_BRIEFING_SERVICE_KEY` |
-| `govinfo.py` | GovInfo DCPD(미국 정부 공식 발표 문서) | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
+| `govinfo.py` | GovInfo 백악관 발표 문서(컬렉션 CPD, 문서 번호 DCPD-) | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
 | `truth_social.py` | groundsocial(트루스소셜 공개 게시물, 외부 서비스) | `statements` (`source='truth'`, 미국 정부) | `GROUNDSOCIAL_API_KEY` |
 | `dart.py` | OpenDART 공시검색 | `disclosures` (`source='dart'`, 우리 국내 종목만) | `DART_API_KEY` |
 | `sec_8k.py` | SEC EDGAR 회사별 공시 목록의 8-K | `disclosures` (`source='sec'`, 우리 해외 종목만) | `SEC_USER_AGENT`(이름 · 이메일) |
 
 - **공시는 발언이 아니에요.** 회사가 낸 사실 기록이라 `disclosures`에 따로 두고, 둥지 열기 · 반응 판정 · 신호 계산에 쓰지 않아요. 제목 · 접수일 · 원문 주소만 두고 본문은 받지 않아요. 화면(종목 시트 '관련 공시')은 아직이에요.
 - 발언 셋은 X처럼 원문을 고치지 않고 넣어요(HTML은 글자로만 바꿈). 이미 있는 글은 건너뛰어요(`source, source_ref` 유일). `role`은 X와 같은 규칙(9월 30일까지 `base`, 10월부터 `replay`).
-- 명령: `--dry-run`(DB에 안 넣고 건수만, 읽기는 해요) · `--from YYYY-MM-DD`(그날부터 다시) · `--every 초`(계속). 처음 돌리면 정책브리핑 3일 · GovInfo 7일 · 트루스소셜 1일 · DART 7일 · SEC 7일 전부터 받아요.
+- 명령: `--dry-run`(DB에 안 넣고 건수만, 읽기는 해요) · `--from YYYY-MM-DD`(그날부터 다시) · `--every 초`(계속). 처음 돌리면 정책브리핑 3일 · GovInfo 60일(백악관 문서가 6~7주 늦게 올라와요) · 트루스소셜 1일 · DART 7일 · SEC 7일 전부터 받아요.
 - 확인한 근거와 확인하지 못한 것은 파일 맨 위 머리말에 적었어요. 확인 안 된 것: 정책브리핑 날짜 범위의 최대 길이(그래서 하루씩)와 시간대(한국시간으로 읽음), SEC 접수 시각(접수일만 씀).
 - 비용 · 한도: 정책브리핑은 부처 글이 하루 수십~수백 건이라 분류(Claude API) 비용이 늘어요(`--grouping brief`로 보도자료만, 가안). 트루스소셜은 부를 때마다 1크레딧이라 `--every`는 30분 이상만 받아요. SEC는 초당 8번 안으로 불러요.
 - DB 변경 30번(`20261208140000_gov_sources_disclosures.sql`)이 먼저 필요해요(트루스소셜 `source`, `disclosures` 테이블).

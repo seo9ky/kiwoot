@@ -108,7 +108,7 @@ class GovInfoTest(unittest.TestCase):
                        "detailsLink": f"https://www.govinfo.gov/app/details/{pid}",
                        "download": {"txtLink": f"https://api.govinfo.gov/packages/{pid}/htm"}})
         return Router([
-            ("https://api.govinfo.gov/collections/DCPD/", js(listing)),
+            ("https://api.govinfo.gov/published/2026-12-01?collection=CPD", js(listing)),
             ("https://api.govinfo.gov/packages/DCPD-TEST01/summary", summary),
             ("https://api.govinfo.gov/packages/DCPD-TEST02/summary", summary),
             ("https://api.govinfo.gov/packages/DCPD-TEST03/summary", summary),

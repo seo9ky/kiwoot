@@ -183,6 +183,7 @@ class DrySink:
 
     def __init__(self, real: Optional[Sink]):
         self._real = real
+        self.would = 0  # 넣었을 줄 수(DB는 그대로)
 
     def latest(self, *a, **k):
         return self._real.latest(*a, **k) if self._real else None
@@ -193,6 +194,7 @@ class DrySink:
         return self._real.stock_codes(market)
 
     def insert(self, table: str, rows: List[dict]) -> int:
+        self.would += len(rows)
         return 0
 
 
@@ -232,7 +234,10 @@ def run_cli(description: str, collect: Collect, argv: Optional[List[str]] = None
 
     if not args.every:
         n = collect(urllib_fetch, sink, args.start, print)
-        print(f"끝: {'넣을 줄' if args.dry_run else '넣은 줄'} {n}개")
+        if args.dry_run:
+            print(f"끝: 넣을 줄 {sink.would}개(--dry-run이라 넣지 않았어요. 이미 있는 줄은 넣을 때 건너뛰어요)")
+        else:
+            print(f"끝: 넣은 줄 {n}개")
         return 0
     interval = max(min_every, args.every)
     print(f"{interval}초마다 가져와요. 멈추려면 Ctrl+C.")

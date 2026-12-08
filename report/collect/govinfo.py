@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""둥지 리포트 · GovInfo 수집: 미국 정부의 공식 발표 문서(DCPD)를 statements에 넣어요(12/8).
+"""둥지 리포트 · GovInfo 수집: 미국 정부의 공식 발표 문서(DCPD, 컬렉션 CPD)를 statements에 넣어요(12/8).
 
-api_name: GovInfo API(미국 정부출판국) · Daily Compilation of Presidential Documents(컬렉션 코드 DCPD)
-api_url:  GET https://api.govinfo.gov/collections/DCPD/{lastModifiedStartDate}?offsetMark=*&pageSize=100
+api_name: GovInfo API(미국 정부출판국) · Compilation of Presidential Documents(컬렉션 코드 CPD, 문서 번호 앞머리 DCPD-)
+api_url:  GET https://api.govinfo.gov/published/{dateIssuedStartDate}?collection=CPD&offsetMark=*&pageSize=100
           GET https://api.govinfo.gov/packages/{packageId}/summary   (제목 · 발행일 · 본문 주소)
           GET download.txtLink                                        (본문 HTML)
 checked:  12/8 공식 저장소(github.com/usgpo/api)의 설명과 시험 키(DEMO_KEY)로 받은 응답으로 칸 확인.
-          컬렉션 목록은 '고친 날(lastModified)' 기준이라 발행일과 달라요. 그래서 7일 앞부터 다시 물어요(이미 있는 글은 건너뜀).
+          12/8 실제 키로 확인: 컬렉션 코드는 DCPD가 아니라 CPD예요(DCPD로 물으면 0건). /collections/CPD/{날짜}는
+          '고친 날' 기준인데 GovInfo가 문서를 한꺼번에 고쳐 12/1 뒤로 18,748개 전부가 잡혀서, 발행일 기준 /published로 물어요.
+          발행일 7일 앞부터 다시 물어요(이미 있는 글은 건너뜀).
 
 쓰는 법 (저장소 맨 위에서, 석이 컴퓨터)
     uv run python -m report.collect.govinfo --dry-run
@@ -33,11 +35,11 @@ from report.collect.feeds import KST, Fetch, get_ok, html_text, iso, now_utc, ro
 from report.common import need
 
 API = "https://api.govinfo.gov"
-COLLECTION = "DCPD"
+COLLECTION = "CPD"
 SOURCE = "policy_us"
 SKIP_TYPES = {"DIGEST", "CHECKLIST", "ACTSAPPROVED"}
 LOOKBACK_DAYS = 7
-FIRST_DAYS = 7
+FIRST_DAYS = 60  # 백악관 문서는 GovInfo에 6~7주 늦게 올라와요(12/8 확인: 가장 새 발행일 10/19)
 ET_ZONE = ZoneInfo("America/New_York")
 
 
@@ -85,11 +87,10 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
     if start is None:
         last = sink.latest("statements", SOURCE, "published_at")
         start = (last.date() - dt.timedelta(days=LOOKBACK_DAYS)) if last else today - dt.timedelta(days=FIRST_DAYS)
-    since = dt.datetime.combine(start, dt.time(0), tzinfo=dt.timezone.utc)
 
-    # 1. 그 뒤에 들어오거나 고친 묶음(package) 목록. offsetMark로 쪽을 넘겨요.
-    url = f"{API}/collections/{COLLECTION}/{iso(since)}?" + urllib.parse.urlencode(
-        {"offsetMark": "*", "pageSize": "100", "api_key": key})
+    # 1. 그날 뒤로 발행된 묶음(package) 목록. offsetMark로 쪽을 넘겨요.
+    url = f"{API}/published/{start.isoformat()}?" + urllib.parse.urlencode(
+        {"collection": COLLECTION, "offsetMark": "*", "pageSize": "100", "api_key": key})
     packages: List[dict] = []
     for _ in range(50):
         body = get_ok(fetch, url).json() or {}
@@ -116,7 +117,7 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
         if row:
             rows.append(row)
     added = sink.insert("statements", rows)
-    log(f"{start} 뒤로 바뀐 묶음 {len(packages)}개, 뺀 목차 · 목록 {skipped}개, 넣을 글 {len(rows)}개, 넣음 {added}개")
+    log(f"{start} 뒤로 발행된 묶음 {len(packages)}개, 뺀 목차 · 목록 {skipped}개, 넣을 글 {len(rows)}개, 넣음 {added}개")
     return added
 
 
