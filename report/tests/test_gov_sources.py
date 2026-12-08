@@ -1,0 +1,226 @@
+"""새 수집기 다섯 개(정책브리핑 · GovInfo · 트루스소셜 · DART · SEC 8-K) 시험.
+돌리기(저장소 맨 위에서): python3 -m unittest discover -s report/tests -t .
+
+API와 DB는 부르지 않아요. 가짜 응답으로만 시험해요. 글은 모두 '자리표시' 글이고,
+번호 · 회사 · 계정 · 키는 지어낸 시험용 값이에요(실존 인물의 발언을 지어내지 않아요).
+"""
+import datetime as dt
+import json
+import unittest
+from urllib.parse import parse_qs, urlparse
+
+from report.collect import dart, govinfo, policy_kr, sec_8k, truth_social
+from report.collect.feeds import Got, html_text
+
+
+class FakeSink:
+    def __init__(self, latest=None, codes=None):
+        self._latest, self._codes, self.rows = latest, codes or {}, {}
+
+    def latest(self, table, source, col, extra=None):
+        return self._latest
+
+    def stock_codes(self, market):
+        return self._codes.get(market, {})
+
+    def insert(self, table, rows):
+        self.rows.setdefault(table, []).extend(rows)
+        return len(rows)
+
+
+class Router:
+    """주소 앞부분 → 응답. 부른 주소를 모아 둬요."""
+
+    def __init__(self, routes):
+        self.routes, self.calls = routes, []
+
+    def __call__(self, url, headers):
+        self.calls.append((url, headers))
+        for prefix, reply in self.routes:
+            if url.startswith(prefix):
+                return reply(url) if callable(reply) else reply
+        raise AssertionError(f"모르는 주소 {url}")
+
+
+def js(obj, headers=None):
+    return Got(200, headers or {}, json.dumps(obj).encode())
+
+
+quiet = lambda *_: None
+
+
+class HtmlTextTest(unittest.TestCase):
+    def test_tags_and_breaks(self):
+        self.assertEqual(html_text("<p>자리표시 &amp; 글</p><p>둘째<br>줄</p><script>x</script>"), "자리표시 & 글\n둘째\n줄")
+
+
+class PolicyKrTest(unittest.TestCase):
+    XML = """<?xml version="1.0" encoding="UTF-8"?><response><header><resultCode>0</resultCode><resultMsg>OK</resultMsg></header>
+    <body><NewsItem><NewsItemId>9001</NewsItemId><ContentsStatus>I</ContentsStatus><ModifyId>1</ModifyId>
+    <ApproveDate>12/07/2026 09:30:00</ApproveDate><MinisterCode>시험부</MinisterCode><GroupingCode>brief</GroupingCode>
+    <Title>자리표시 제목</Title><SubTitle1>자리표시 부제</SubTitle1><SubTitle2></SubTitle2><SubTitle3></SubTitle3>
+    <ContentsType>H</ContentsType><DataContents>&lt;p&gt;자리표시 본문&lt;/p&gt;</DataContents>
+    <OriginalUrl>https://www.korea.kr/briefing/pressReleaseView.do?newsId=9001</OriginalUrl></NewsItem>
+    <NewsItem><NewsItemId>9002</NewsItemId><ApproveDate>12/07/2026 10:00:00</ApproveDate><GroupingCode>policy</GroupingCode>
+    <Title>자리표시 정책뉴스</Title><ContentsType>T</ContentsType><DataContents>본문</DataContents></NewsItem>
+    <totalCount>2</totalCount></body></response>"""
+
+    def test_collect_days_and_shape(self):
+        route = Router([(policy_kr.API_URL, Got(200, {}, self.XML.encode()))])
+        sink = FakeSink()
+        n = policy_kr.collect(route, sink, dt.date(2026, 12, 6), quiet, key="KEY", today=dt.date(2026, 12, 7))
+        self.assertEqual(len(route.calls), 2)  # 하루씩
+        q = parse_qs(urlparse(route.calls[0][0]).query)
+        self.assertEqual((q["startDate"], q["endDate"]), (["20261206"], ["20261206"]))
+        row = sink.rows["statements"][0]
+        self.assertEqual(n, 4)
+        self.assertEqual(row["source"], "policy_kr")
+        self.assertEqual(row["actor"], "kr_gov")
+        self.assertEqual(row["speaker"], "시험부")
+        self.assertEqual(row["published_at"], "2026-12-07T00:30:00Z")  # 한국시간 09:30
+        self.assertEqual(row["role"], "replay")
+        self.assertEqual(row["original_text"], "자리표시 제목\n자리표시 부제\n\n자리표시 본문")
+
+    def test_grouping_filter(self):
+        route = Router([(policy_kr.API_URL, Got(200, {}, self.XML.encode()))])
+        sink = FakeSink()
+        policy_kr.collect(route, sink, dt.date(2026, 12, 7), quiet, grouping="brief", key="KEY", today=dt.date(2026, 12, 7))
+        self.assertEqual([r["source_ref"] for r in sink.rows["statements"]], ["9001"])
+
+    def test_gateway_error_has_no_key(self):
+        bad = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with self.assertRaises(RuntimeError) as e:
+            policy_kr.parse_items(bad)
+        self.assertIn("30", str(e.exception))
+
+
+class GovInfoTest(unittest.TestCase):
+    def routes(self):
+        listing = {"count": 3, "nextPage": None, "packages": [
+            {"packageId": "DCPD-TEST01", "docClass": "PRESDOC"},
+            {"packageId": "DCPD-TEST02", "docClass": "PRESDOC"},
+            {"packageId": "DCPD-TEST03", "docClass": "PRESDOC"},
+        ]}
+        def summary(url):
+            pid = url.split("/packages/")[1].split("/")[0]
+            kind = "DIGEST" if pid.endswith("03") else "PRESDOC"
+            return js({"packageId": pid, "title": f"자리표시 {pid}", "dateIssued": "2026-12-04", "documentType": kind,
+                       "detailsLink": f"https://www.govinfo.gov/app/details/{pid}",
+                       "download": {"txtLink": f"https://api.govinfo.gov/packages/{pid}/htm"}})
+        return Router([
+            ("https://api.govinfo.gov/published/2026-12-01?collection=CPD", js(listing)),
+            ("https://api.govinfo.gov/packages/DCPD-TEST01/summary", summary),
+            ("https://api.govinfo.gov/packages/DCPD-TEST02/summary", summary),
+            ("https://api.govinfo.gov/packages/DCPD-TEST03/summary", summary),
+            ("https://api.govinfo.gov/packages/", Got(200, {}, b"<html><pre>placeholder body</pre></html>")),
+        ])
+
+    def test_collect(self):
+        route = self.routes()
+        sink = FakeSink()
+        govinfo.collect(route, sink, dt.date(2026, 12, 1), quiet, key="KEY", today=dt.date(2026, 12, 7))
+        rows = sink.rows["statements"]
+        self.assertEqual([r["source_ref"] for r in rows], ["DCPD-TEST01", "DCPD-TEST02"])  # 목차(DIGEST)는 빼요
+        self.assertEqual(rows[0]["published_at"], "2026-12-04T05:00:00Z")  # 미국 동부 0시
+        self.assertEqual(rows[0]["original_text"], "자리표시 DCPD-TEST01\n\nplaceholder body")
+        self.assertTrue(all("api_key=KEY" in u for u, _ in route.calls))  # 내려받기 주소에도 키를 붙여요
+
+    def test_next_page_gets_key(self):
+        self.assertEqual(govinfo.with_key("https://api.govinfo.gov/x?offsetMark=AB", "K"),
+                         "https://api.govinfo.gov/x?offsetMark=AB&api_key=K")
+
+
+class TruthSocialTest(unittest.TestCase):
+    ACC = (truth_social.Account("test_us", "us_gov"),)
+
+    def page(self, posts, nxt=None):
+        body = {"data": posts}
+        if nxt:
+            body["next_max_id"] = nxt
+        return js(body, {"x-credits-remaining": "97"})
+
+    def post(self, i, hours_ago, **kw):
+        t = dt.datetime(2026, 12, 7, 12, tzinfo=dt.timezone.utc) - dt.timedelta(hours=hours_ago)
+        p = {"id": str(100000 + i), "created_at": t.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+             "content": f"<p>자리표시 글 {i}</p>", "url": None, "reblog": None, "in_reply_to_id": None}
+        p.update(kw)
+        return p
+
+    def test_filters_and_stops(self):
+        last = dt.datetime(2026, 12, 7, 0, tzinfo=dt.timezone.utc)
+        pages = [
+            self.page([self.post(5, 1), self.post(4, 2, reblog={"id": "1"}), self.post(3, 3, in_reply_to_id="9")], nxt="100003"),
+            self.page([self.post(2, 4, content="<p>https://example.com/x</p>"), self.post(1, 20)], nxt="100001"),
+        ]
+        route = Router([(truth_social.API, lambda url: pages.pop(0))])
+        sink = FakeSink(latest=last)
+        truth_social.collect(route, sink, None, quiet, key="KEY", accounts=self.ACC)
+        rows = sink.rows["statements"]
+        self.assertEqual([r["source_ref"] for r in rows], ["100005"])  # 리트루스 · 답글 · 주소만 · 지난 글 빼요
+        self.assertEqual(rows[0]["source"], "truth")
+        self.assertEqual(rows[0]["url"], "https://truthsocial.com/@test_us/100005")
+        self.assertEqual(len(route.calls), 2)  # 둘째 쪽의 가장 오래된 글이 마지막 글보다 앞이라 멈춰요
+        self.assertEqual(route.calls[0][1]["Authorization"], "Bearer KEY")
+        self.assertEqual(parse_qs(urlparse(route.calls[1][0]).query)["after"], ["100003"])
+
+
+class DartTest(unittest.TestCase):
+    def test_collect_ours_only(self):
+        def reply(url):
+            page = parse_qs(urlparse(url).query)["page_no"][0]
+            items = {"1": [{"rcept_no": "20261207000001", "corp_name": "시험회사", "stock_code": "000001",
+                            "report_nm": "자리표시  보고서", "rcept_dt": "20261207"},
+                           {"rcept_no": "20261207000002", "corp_name": "다른회사", "stock_code": "999999",
+                            "report_nm": "자리표시", "rcept_dt": "20261207"}],
+                     "2": [{"rcept_no": "20261207000003", "corp_name": "비상장", "stock_code": " ",
+                            "report_nm": "자리표시", "rcept_dt": "20261207"}]}[page]
+            return js({"status": "000", "message": "정상", "total_page": 2, "list": items})
+        route = Router([(dart.API_URL, reply)])
+        sink = FakeSink(codes={"국내": {"000001": "K9999"}})
+        dart.collect(route, sink, dt.date(2026, 12, 7), quiet, key="KEY", today=dt.date(2026, 12, 7), pause=0)
+        rows = sink.rows["disclosures"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["stock_id"], "K9999")
+        self.assertEqual(rows[0]["title"], "자리표시 보고서")
+        self.assertEqual(rows[0]["filed_at"], "2026-12-06T15:00:00Z")
+        self.assertEqual(rows[0]["url"], "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261207000001")
+
+    def test_no_data_and_error(self):
+        route = Router([(dart.API_URL, js({"status": "013", "message": "조회된 데이타가 없습니다."}))])
+        sink = FakeSink(codes={"국내": {}})
+        self.assertEqual(dart.collect(route, sink, dt.date(2026, 12, 7), quiet, key="K", today=dt.date(2026, 12, 7), pause=0), 0)
+        route = Router([(dart.API_URL, js({"status": "020", "message": "요청 제한"}))])
+        with self.assertRaises(RuntimeError):
+            dart.collect(route, sink, dt.date(2026, 12, 7), quiet, key="K", today=dt.date(2026, 12, 7), pause=0)
+
+
+class SecTest(unittest.TestCase):
+    def test_collect_8k(self):
+        tickers = {"0": {"cik_str": 1234, "ticker": "TSTA", "title": "Test A"},
+                   "1": {"cik_str": 5678, "ticker": "TST-B", "title": "Test B"}}
+        sub = {"name": "TEST A CORP", "filings": {"recent": {
+            "accessionNumber": ["0000001234-26-000010", "0000001234-26-000009", "0000001234-26-000001"],
+            "filingDate": ["2026-12-04", "2026-12-03", "2026-11-01"],
+            "form": ["8-K", "10-Q", "8-K"],
+            "items": ["2.02,9.01", "", "7.01"],
+            "primaryDocument": ["tsta-8k.htm", "q.htm", "old.htm"],
+        }}}
+        route = Router([
+            (sec_8k.TICKERS_URL, js(tickers)),
+            ("https://data.sec.gov/submissions/CIK0000001234.json", js(sub)),
+            ("https://data.sec.gov/submissions/CIK0000005678.json", js({"name": "TEST B", "filings": {"recent": {}}})),
+        ])
+        sink = FakeSink(codes={"해외": {"TSTA": "U9001", "TST.B": "U9002", "NOPE": "U9003"}})
+        sec_8k.collect(route, sink, dt.date(2026, 12, 1), quiet, agent="Test agent", today=dt.date(2026, 12, 7), pause=0)
+        rows = sink.rows["disclosures"]
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["stock_id"], r["title"], r["items"]), ("U9001", "8-K Item 2.02, 9.01", ["2.02", "9.01"]))
+        self.assertEqual(r["url"], "https://www.sec.gov/Archives/edgar/data/1234/000000123426000010/tsta-8k.htm")
+        self.assertEqual(r["filed_at"], "2026-12-04T05:00:00Z")
+        self.assertTrue(all(h["User-Agent"] == "Test agent" for _, h in route.calls))
+        self.assertEqual(len(route.calls), 3)  # 티커표 1 + 회사 2(BRK.B 모양 티커도 맞춰요)
+
+
+if __name__ == "__main__":
+    unittest.main()
