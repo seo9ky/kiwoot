@@ -103,7 +103,7 @@ type NestCardRow = NestRow & {
 };
 
 // 둥지 목록. 원 안 그림(thumbnail_svg)은 한 장에 수천 자라 필요한 둥지만 읽어요.
-// - "shown"(04 스토리 줄): 보일 둥지(열린 둥지 + 닫힌 둥지 최근 5개)만. 요청은 둥지 수와 상관없이 2번이에요.
+// - "shown"(04 스토리 줄): 보일 둥지(합쳐서 최근에 열린 10개)만. 요청은 둥지 수와 상관없이 2번이에요.
 // - "all"(08 · 14 카드): 모든 둥지(검색하면 오래된 닫힌 둥지 카드도 그려요). 요청 1번.
 export async function listNests(
   thumbs: "shown" | "all" = "shown",
