@@ -229,7 +229,9 @@ export function SignalBoard({
 
   return (
     <>
-      <section className="relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
+      <section
+        className={`relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px] ${open ? "" : "min-h-[280px] flex-1"}`}
+      >
         <div className="flex flex-col gap-[6px]">
           <div className="flex min-h-[30px] flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] max-[400px]:gap-x-[6px]">
             {/* 12/8 석이 요청(설문 시안): 검색 · 필터 아이콘은 제목 줄 맨 오른쪽에, 하락 · 무반응 · 상승 머리글은 뺐어요. */}
@@ -302,14 +304,17 @@ export function SignalBoard({
             이름에 &quot;{q}&quot;가 들어간 종목이 없어요.
           </p>
         ) : (
-          // 12/8 석이 요청(스크롤이 잘 안 됨): 펼친 카드(닫힌 둥지 · 채팅을 내린 05-5 · 검색 중)는
-          // 목록 안에 따로 스크롤 상자를 두지 않고 화면 전체가 스크롤돼요. 상자 안 스크롤이 손가락을 붙잡아
-          // 화면이 안 움직이던 것을 막아요. 채팅 시트를 반쯤 올린 05만 212px 상자 안에서 스크롤해요.
+          // 목록 스크롤(12/8 석이 요청):
+          // - 07 닫힌 둥지: 화면은 고정되고, 이 목록만 카드에 남은 높이 안에서 스크롤해요.
+          // - 채팅 시트를 반쯤 올린 05: 212px 상자 안에서 스크롤해요.
+          // - 채팅을 내린 05-5 · 검색 중: 상자 없이 화면 전체가 스크롤돼요.
           <ul
             className={`flex flex-col ${
-              expanded || q
-                ? ""
-                : "max-h-[212px] touch-pan-y overflow-y-auto overscroll-y-contain"
+              !open
+                ? "min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain"
+                : expanded || q
+                  ? ""
+                  : "max-h-[212px] touch-pan-y overflow-y-auto overscroll-y-contain"
             }`}
           >
             {shown.map((r, i) => {
