@@ -28,6 +28,7 @@ import {
   votePercent,
 } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
+import { StockDisclosures } from "@/components/StockDisclosures";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 import { toTallyRows, type TallyRow } from "@/lib/tally";
 
@@ -655,6 +656,9 @@ function StockSheet({
           </div>
 
           <PastSignal row={row} minCases={minCases} isDemo={isDemo} />
+
+          {/* 관련 공시(12/8 석이 요청): 과거 신호와 투표 사이. DB 변경 30번 전이면 빠져요. */}
+          <StockDisclosures nestId={nestId} stockId={row.stockId} />
 
           <VoteBox
             name={row.name}
