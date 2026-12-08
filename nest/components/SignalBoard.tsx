@@ -92,7 +92,6 @@ export function SignalBoard({
   open,
   stocks,
   minCases,
-  voters,
   initialTally,
   expanded,
   isDemo,
@@ -101,7 +100,6 @@ export function SignalBoard({
   open: boolean;
   stocks: StockRow[];
   minCases: number;
-  voters: number | null; // 닫힌 둥지에서 투표한 사람 수(nest_people). 없으면 표 수로 대신해요
   initialTally: TallyRow[] | null; // 닫힌 둥지는 서버가 미리 읽어 와요
   expanded: boolean; // 채팅을 내린 상태(05-5): 종목 박스가 커져요
   isDemo: boolean;
@@ -224,19 +222,6 @@ export function SignalBoard({
     : sorted;
   const showHeld = sort !== "cap";
   const anyHeld = showHeld && stocks.some((r) => isDemoHeld(r.name));
-  const votesTotal = Object.values(tally).reduce(
-    (s, t) => s + t.up + t.down,
-    0,
-  );
-  const footer =
-    voters != null
-      ? `${voters.toLocaleString("ko-KR")}명 참여`
-      : load === "loading"
-        ? "표를 세는 중…"
-        : load === "error"
-          ? "표를 불러오지 못했어요"
-          : `${votesTotal.toLocaleString("ko-KR")}표`;
-
   function closeSheet() {
     setSelected(null);
     rowRef.current?.focus();
@@ -388,12 +373,6 @@ export function SignalBoard({
               );
             })}
           </ul>
-        )}
-
-        {!open && (
-          <span className="text-[14px] leading-[19px] text-[#666]">
-            투표 마감 · {footer}
-          </span>
         )}
       </section>
 
