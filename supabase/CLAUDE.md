@@ -48,6 +48,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 28. `migrations/20261207220000_profile_home.sql` — 가입 7 프로필 홈: `my_profile_home()`(로그인한 본인만) 한 함수가 가입 상태 · 닉네임 · 그림, 내 채팅 수(전송 차단 · 지운 글 빼고), 내 채팅이 받은 모이 수와 모이 배지(30일 10개, 가안), 최근 채팅 30줄(가린 뒤 글, 가린 · 지운 글은 글 없이)과 최근 투표 30줄(내 표만)을 돌려줘요. 지우는 SQL 없음. 적용 전에는 프로필 홈에 숫자와 활동이 빠져요
 29. `migrations/20261207230000_report_mute.sql` — 신고 누적 채팅 금지(가안, 12/7 석이 요청): 한 채팅에 다른 이용자 3명이 신고하면(운영자가 '문제없음'으로 정한 신고는 빼고) 글쓴이를 그 둥지에서 5분 채팅 금지, 채널로 'sanction' 알림. 한 채팅에 한 번(`sanctions.report_message_id`), 이미 금지 · 정지 중이면 겹쳐 걸지 않음, 벌점은 없음. `report_chat()`을 고쳐 신고마다 `mute_by_reports()`를 불러요. **적용할 때 열린 둥지에서 이미 신고 3명이 넘은 채팅에도 한 번 걸어요.** 지우는 SQL 없음
 30. `migrations/20261208140000_gov_sources_disclosures.sql` — 발언 · 공시 수집 넓히기(12/8 석이 요청): `statements.source`에 트루스소셜 `truth`를 더하고, 공시 `disclosures` 테이블(DART · SEC 8-K, 우리 종목에 이어진 것만, 제목 · 접수일 · 원문 주소)을 만들어요. AI 요약 칸(`headline` · `summary`, `report/disclosure_summary.py`가 채움)도 있어요. RLS 켜고 정책 없음, 수집기(service_role)는 읽기 · 넣기 · 고치기. 종목 시트 '관련 공시'는 `stock_disclosures(둥지, 종목)`으로만 읽어요(둥지가 닫힌 때까지 60일, 새것 3개). **source 제약을 바꿔 끼우려고 `drop constraint`가 있어요(데이터는 안 지움)**
+31. `migrations/20261208210000_closed_nest_chat_private.sql` — 닫힌 둥지의 채팅 비공개(12/8 석이가 정함): `chat_page()` · `recent_chat()` · `chat_line_info()`는 닫힌 둥지에 빈 목록, `stock_room_brief()`는 종가 · %만 주고 말한 사람 0 · 최근 채팅 없음, `my_profile_home()`은 닫힌 둥지의 내 채팅 글을 비우고 `closed: true`(수는 그대로). 닫힘은 `post_chat()`과 같은 기준(`closed_at` 있음 또는 `closes_at` 지남). 채팅 줄은 지우지 않아요(운영자 화면 · 회사 안 보관은 그대로). 모두 `create or replace`라 돌려주는 모양은 같아요. 지우는 SQL 없음
 
 그때그때 쓰는 파일:
 

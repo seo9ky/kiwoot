@@ -8,11 +8,14 @@ import {
   type SheetMode,
 } from "@/components/ChatSheet";
 import { SignalBoard, type StockRow } from "@/components/SignalBoard";
+import { ClosedNote } from "@/components/chat/KimusaeNote";
 import { goBack } from "@/lib/nav-history";
 import type { TallyRow } from "@/lib/tally";
 
 // 05 열린 둥지의 몸통: 게시물과 관련 종목 카드, 아래의 실시간 채팅 시트.
 // 시트 높이(05 반쯤 · 06 펼침 · 05-5 내림)를 여기서 들고 있어요.
+// 07 닫힌 둥지는 채팅 시트를 그리지 않아요(12/8 석이: 닫힌 둥지의 채팅은 누구에게도 보이지 않음).
+// 리포트(게시물 · 신호 · 공시)와 투표 결과만 보이고, 맨 아래에 키무새 안내 한 줄을 둬요.
 export function NestRoom({
   nestId,
   open,
@@ -36,9 +39,12 @@ export function NestRoom({
   isDemo: boolean;
   post: ReactNode;
 }) {
-  // 닫힌 둥지는 채팅 기록을 바로 읽게 시트를 펼친 채로 시작해요(12/7 석이 요청).
-  const [mode, setMode] = useState<SheetMode>(open ? "half" : "full");
-  const bottom = mode === "mini" ? SHEET_HEIGHT.mini : SHEET_HEIGHT.half;
+  const [mode, setMode] = useState<SheetMode>("half");
+  const bottom = !open
+    ? 0
+    : mode === "mini"
+      ? SHEET_HEIGHT.mini
+      : SHEET_HEIGHT.half;
 
   return (
     <>
@@ -56,18 +62,25 @@ export function NestRoom({
           minCases={minCases}
           voters={voters}
           initialTally={initialTally}
-          expanded={mode === "mini"}
+          expanded={!open || mode === "mini"}
           isDemo={isDemo}
         />
+        {!open && (
+          <div className="overflow-hidden rounded-[16px]">
+            <ClosedNote text={closedNote} />
+          </div>
+        )}
       </div>
-      <ChatSheet
-        nestId={nestId}
-        open={open}
-        closesAt={closesAt}
-        closedNote={closedNote}
-        mode={mode}
-        onMode={setMode}
-      />
+      {open && (
+        <ChatSheet
+          nestId={nestId}
+          open={open}
+          closesAt={closesAt}
+          closedNote={closedNote}
+          mode={mode}
+          onMode={setMode}
+        />
+      )}
     </>
   );
 }

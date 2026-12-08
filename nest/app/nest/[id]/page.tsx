@@ -101,9 +101,11 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-// 07 채팅 기록 끝의 키무새 안내(정해 둔 문장). 운영자가 일찍 닫았으면 '24시간'을 말하지 않아요.
+// 07 닫힌 둥지 맨 아래의 키무새 안내(정해 둔 문장). 운영자가 일찍 닫았으면 '24시간'을 말하지 않아요.
+// 닫힌 둥지의 채팅은 보이지 않아요(12/8 석이). 남는 것은 리포트와 투표 결과예요.
+const CLOSED_TAIL = "대화는 볼 수 없고 리포트와 투표 결과만 남아요";
 function closedNote(closesAt: string, closedAt: string | null): string {
   if (closedAt && new Date(closedAt).getTime() < new Date(closesAt).getTime())
-    return "둥지가 닫혔어요";
-  return "24시간이 지나 둥지가 닫혔어요";
+    return `둥지가 닫혔어요. ${CLOSED_TAIL}`;
+  return `24시간이 지나 둥지가 닫혔어요. ${CLOSED_TAIL}`;
 }

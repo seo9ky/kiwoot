@@ -59,15 +59,16 @@ export function KimusaeNote({ kind, text }: { kind: NoteKind; text: string }) {
   );
 }
 
-// 07 닫힌 둥지: 목록 끝 줄(태그 없음, 이름 칸 94px, '졸림' 표정)
+// 07 닫힌 둥지: 종목 카드 아래 한 줄(태그 없음, '졸림' 표정). 12/8부터 채팅 시트 없이 이것만 둬요.
+// 안내가 길어 두 줄까지 감싸요.
 export function ClosedNote({ text }: { text: string }) {
   return (
     <div className="flex min-h-[40px] items-center gap-[8px] bg-[#f3f4f8] pr-[10px] pl-[16px]">
       <KimusaeFace mood="jolim" size={30} />
-      <span className="w-[94px] shrink-0 text-[14px] leading-[18px] font-bold text-[#222]">
+      <span className="shrink-0 text-[14px] leading-[18px] font-bold text-[#222]">
         키무새
       </span>
-      <span className="min-w-0 flex-1 truncate py-[10px] text-[14px] leading-[18px] font-medium text-[#001e5a]">
+      <span className="min-w-0 flex-1 py-[10px] break-keep text-[14px] leading-[18px] font-medium text-[#001e5a]">
         {text}
       </span>
     </div>
