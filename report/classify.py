@@ -39,6 +39,10 @@ TOPICS = ["trade", "subsidy_tax", "reg_tighten", "reg_ease", "public_invest", "f
 STAGES = ["mention", "plan", "confirmed", "in_effect"]
 DIRECTIONS = ["support", "burden", "neutral"]
 MAX_SECTORS = 3
+# 이보다 긴 원문(백악관 발표 문서 등)은 통째 번역을 받지 않아요(12/8). 1만 자가 넘는 문서는 번역이
+# 답 길이 한도(max_tokens)를 넘어 잘렸어요(GovInfo 19건, 1만 3천~9만 4천 자). 번역은 화면에 쓰지 않고,
+# 분류 · 제목 · 한 줄 요약은 원문 전체를 읽고 만들어요. 이때 korean_text는 비워 둬요(null).
+LONG_TEXT_CHARS = 4000
 SECTORS_CSV = ROOT / "report" / "data" / "reference" / "sectors.csv"
 BANNED_RE = [(label, re.compile(pattern)) for label, pattern, _ in BANNED]
 
@@ -141,10 +145,17 @@ def output_schema(sectors: List[Sector]) -> dict:
     }
 
 
+def is_long(statement: dict) -> bool:
+    return len(statement.get("original_text") or "") > LONG_TEXT_CHARS
+
+
 def user_message(statement: dict) -> str:
     who = {"kr_gov": "한국 정부", "us_gov": "미국 정부"}.get(statement.get("actor") or "", "정부")
+    note = ""
+    if is_long(statement):
+        note = "긴 문서라 번역은 받지 않아. korean_text는 빈 문자열 \"\"로 두고, 나머지는 문서 전체를 읽고 채워.\n"
     return (
-        f"말한 쪽: {who} 계정\n게시 시각(UTC): {statement['published_at']}\n"
+        f"말한 쪽: {who} 계정\n게시 시각(UTC): {statement['published_at']}\n{note}"
         f"<post>{clean(statement['original_text'])}</post>"
     )
 
@@ -193,6 +204,8 @@ def check_answer(statement: dict, answer: object, sector_ids: set) -> Tuple[Opti
     # 한국 정부 게시물은 원문이 곧 한국어. 모델의 번역을 쓰지 않아요.
     if statement.get("actor") == "kr_gov":
         korean = clean(statement["original_text"])
+    elif is_long(statement):  # 긴 문서는 번역을 받지 않아요(LONG_TEXT_CHARS)
+        korean = ""
     else:
         korean = str(answer.get("korean_text") or "").strip()
         if not korean:
@@ -503,7 +516,7 @@ def save(rest: Rest, labels: List[Label]) -> None:
         rest.upsert("statement_sectors", pairs, on_conflict="statement_id,sector_id")
     for lb in labels:  # topic을 마지막에 써서 '분류 끝' 표시로 써요
         rest.update("statements", {"id": f"eq.{lb.statement_id}"}, {
-            "korean_text": lb.korean_text, "title": lb.title, "one_line": lb.one_line,
+            "korean_text": lb.korean_text or None, "title": lb.title, "one_line": lb.one_line,
             "topic": lb.topic, "stage": lb.stage,
         })
 
