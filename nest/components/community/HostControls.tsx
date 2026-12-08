@@ -82,11 +82,11 @@ export function BellButton() {
         </g>
       </svg>
     </button>
-    {/* 안내는 둥지의 토스트와 같은 모양인데, 화면 가운데에 띄우고 바탕을 조금 더 비치게 했어요(12/8 동동 요청: 둥지는 아래 · 90%, 여기는 가운데 · 80%). */}
+    {/* 안내는 둥지의 토스트와 같은 모양인데, 화면 가운데에 띄우고 바탕을 조금 더 비치게 했어요(12/8 동동 요청: 둥지는 아래 · 90%, 여기는 가운데 · 60%). 바탕이 옅어도 흰 글씨가 읽히게 뒤를 살짝 흐려요. */}
     {toast && (
       <p
         role="status"
-        className="fixed top-1/2 left-1/2 z-[70] flex w-[calc(100%-48px)] max-w-[392px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[24px] bg-[#222]/80 px-[20px] py-[14px] text-center text-[15px] leading-[18px] font-medium tracking-normal text-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.12)]"
+        className="fixed top-1/2 left-1/2 z-[70] flex w-[calc(100%-48px)] max-w-[392px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[24px] bg-[#222]/60 backdrop-blur-[3px] px-[20px] py-[14px] text-center text-[15px] leading-[18px] font-medium tracking-normal text-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.12)]"
       >
         {toast}
       </p>
