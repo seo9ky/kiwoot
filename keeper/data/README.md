@@ -1,7 +1,7 @@
 # keeper/data — 둥지 지킴이 문장
 
 - `train/` 학습 문장 (팀원1). 파일 이름 예: `m1-001.jsonl`
-- `eval/` 평가 문장 (팀원2). 파일 이름 예: `m2-001.jsonl`
+- `eval/` 평가 문장 (12/8부터 석이가 직접 씀). 파일 이름 예: `seoki-001.jsonl`. 메모장 글은 `python3 scripts/keeper_text.py`로 바꿔요
 - `eval.lock` 평가 문장을 고정한 표시. 석이가 만들어요. 손으로 고치지 않아요.
 
 모양과 기준은 `../LABELING.md`, 검사는 저장소 맨 위에서 `python3 scripts/check_data.py`.

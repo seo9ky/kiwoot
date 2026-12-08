@@ -153,3 +153,32 @@ class DataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KeeperTextTest(unittest.TestCase):
+    """메모장 글 → jsonl. 문장은 뜻 없는 글자예요."""
+
+    def test_converts_labels_hard_and_public(self):
+        import keeper_text
+        text = "# 메모\n정상 | 가나다\n정상* | 라마바\nincite,solicit | 사아자\nabuse@KOLD | 차카타\n"
+        rows, tally = keeper_text.convert(text, "eval", "seoki", 1)
+        self.assertEqual([r["id"] for r in rows], ["ev-seoki-001001", "ev-seoki-001002", "ev-seoki-001003", "ev-seoki-001004"])
+        self.assertEqual(rows[2]["labels"], ["incite", "solicit"])
+        self.assertTrue(rows[1]["hard"])
+        self.assertEqual((rows[3]["source"], rows[0]["source"]), ("public", "written"))
+        self.assertEqual((tally["정상"], tally["incite"], tally["hard"]), (2, 1, 1))
+
+    def test_rows_pass_data_check(self):
+        import keeper_text
+        rows, _ = keeper_text.convert("정상 | 가나다\nrumor | 라마바\n", "eval", "seoki", 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "keeper/data/eval/seoki-001.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+            problems, _ = check_data.find_problems(root)
+            self.assertEqual(problems, [])
+
+    def test_rejects_bad_lines(self):
+        import keeper_text
+        for bad in ("가나다", "lead | 가나다", "incite | ", "abuse@ | 가나다"):
+            with self.assertRaises(keeper_text.TextError):
+                keeper_text.convert(bad, "eval", "seoki", 1)
