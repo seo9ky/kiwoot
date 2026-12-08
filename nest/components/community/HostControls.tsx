@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { StockRoom } from "@/components/SignalBoard";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { Img } from "./Img";
@@ -12,6 +12,7 @@ import { Img } from "./Img";
 // ── 머리 줄의 종(알림) ─────────────────────────────────────────
 // 누르면 종에 금지 표시(빗금)가 생기고, 다시 누르면 사라져요. 03 · 04가 같은 상태를 보게 이 브라우저에 남겨요.
 // 저장소가 막힌 환경에서는 이 탭에서만 기억해요.
+// 누를 때마다 화면 아래에 안내가 2초 떠요: 종만 보이면 '알림이 설정되었어요', 금지 표시가 붙으면 '알림이 해제되었어요'.
 const BELL_KEY = "kiwoot-host-bell-off";
 const BELL_EVENT = "kiwoot:host-bell";
 let bellMemory: boolean | null = null;
@@ -32,14 +33,23 @@ function bellOff(): boolean {
 export function BellButton() {
   // 서버에서는 모르니 켜진 종(피그마 그대로)으로 그려요.
   const off = useSyncExternalStore(subscribeBell, bellOff, () => false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   function press() {
     const next = !off;
     bellMemory = storageSet(BELL_KEY, next ? "1" : "0") ? null : next;
     window.dispatchEvent(new Event(BELL_EVENT));
+    setToast(next ? "알림이 해제되었어요" : "알림이 설정되었어요");
   }
 
   return (
+    <>
     <button
       type="button"
       onClick={press}
@@ -72,6 +82,16 @@ export function BellButton() {
         </g>
       </svg>
     </button>
+    {/* 안내는 둥지의 토스트와 같은 모양이에요. 아래 띠 · 메뉴(107px)와 04의 글쓰기 버튼(아래에서 120~176px)을 가리지 않게 그 위에 띄워요. */}
+    {toast && (
+      <p
+        role="status"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+188px)] left-1/2 z-[70] flex w-[calc(100%-48px)] max-w-[392px] -translate-x-1/2 items-center justify-center rounded-[24px] bg-[#222]/90 px-[20px] py-[14px] text-center text-[15px] leading-[18px] font-medium tracking-normal text-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.12)]"
+      >
+        {toast}
+      </p>
+    )}
+    </>
   );
 }
 
