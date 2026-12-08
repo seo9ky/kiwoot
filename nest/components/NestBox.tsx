@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   emptyText,
   FilterSheet,
@@ -11,10 +11,12 @@ import {
 } from "@/components/BoardParts";
 import { Img } from "@/components/community/Img";
 import { pageCount, pageList, PAGE_SIZE } from "@/lib/board-filter";
+import { dragOffset, swipeTarget, WHEEL_MIN } from "@/lib/swipe-page";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안 '둥지 보관함'). 04 키웃키웃 카드 머리의 '둥지 전체' 아이콘에서 와요.
 // - 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 그 아래 왼쪽에 큰 제목, 오른쪽에 검색 · 필터 아이콘(05 리포트와 같은 모양).
 // - 닫힌 둥지만 두 칸 × 두 줄(한 페이지 4개), 아래 이전 · 페이지 번호 · 다음. 최근에 닫힌 순서예요.
+//   카드 묶음을 좌우로 끌거나(손가락 · 마우스) 트랙패드로 옆으로 밀어도 넘어가요(12/8 석이 요청, SwipePages).
 // - 검색 아이콘을 누르면 제목 옆에 검색창이 펼쳐져요. 필터 아이콘은 09 조회 시트(스크랩 · 참여 · 섹터 · 날짜).
 // - 카드 오른쪽 아래 책갈피는 스크랩이에요(이 브라우저에만, lib/marks.ts). 수는 세지 않아요.
 export function NestBox({
@@ -54,11 +56,17 @@ export function NestBox({
             {emptyText(board, "닫힌", "아직 닫힌 둥지가 없어요.")}
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-[10px]">
-            {slice.map((e) => (
-              <BoxCard key={e.id} entry={e} board={board} />
-            ))}
-          </div>
+          <SwipePages
+            current={current}
+            pages={pages}
+            onPage={(p) => setPage(p)}
+          >
+            <div className="grid grid-cols-2 gap-[10px]">
+              {slice.map((e) => (
+                <BoxCard key={e.id} entry={e} board={board} />
+              ))}
+            </div>
+          </SwipePages>
         )}
         {pages > 1 && (
           <Pager
@@ -266,6 +274,96 @@ function useNarrow(): boolean {
     },
     () => window.matchMedia(NARROW).matches,
     () => false,
+  );
+}
+
+// 카드 묶음을 좌우로 넘겨요. 세로 스크롤은 브라우저에 맡기고(touch-action: pan-y), 옆으로 8px 넘게
+// 움직인 뒤에야 끌기로 봐요. 그래서 카드 · 책갈피를 그냥 누르는 것은 그대로 돼요. 끈 뒤에 오는 누름은 막아요.
+function SwipePages({
+  current,
+  pages,
+  onPage,
+  children,
+}: {
+  current: number;
+  pages: number;
+  onPage: (p: number) => void;
+  children: ReactNode;
+}) {
+  const start = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
+  const swallowClick = useRef(false);
+  const wheel = useRef({ sum: 0, lockUntil: 0 });
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  const end = (e: React.PointerEvent<HTMLDivElement>, cancel: boolean) => {
+    const s = start.current;
+    if (!s || s.id !== e.pointerId) return;
+    start.current = null;
+    if (s.dragging) {
+      setDragging(false);
+      setDx(0);
+      if (!cancel) {
+        const to = swipeTarget(e.clientX - s.x, e.clientY - s.y, current, pages);
+        if (to !== null) onPage(to);
+      }
+    }
+  };
+
+  return (
+    <div
+      className="touch-pan-y select-none"
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        swallowClick.current = false;
+        start.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+      }}
+      onPointerMove={(e) => {
+        const s = start.current;
+        if (!s || s.id !== e.pointerId) return;
+        const mx = e.clientX - s.x;
+        const my = e.clientY - s.y;
+        if (!s.dragging) {
+          if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(my)) {
+            if (Math.abs(my) > 8) start.current = null; // 세로로 움직이면 스크롤이에요
+            return;
+          }
+          s.dragging = true;
+          swallowClick.current = true;
+          setDragging(true);
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }
+        setDx(dragOffset(mx, current, pages));
+      }}
+      onPointerUp={(e) => end(e, false)}
+      onPointerCancel={(e) => end(e, true)}
+      onClickCapture={(e) => {
+        if (swallowClick.current) {
+          swallowClick.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onDragStart={(e) => e.preventDefault()}
+      onWheel={(e) => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        const w = wheel.current;
+        const now = Date.now();
+        if (now < w.lockUntil) return;
+        w.sum += e.deltaX;
+        if (Math.abs(w.sum) < WHEEL_MIN) return;
+        const to = w.sum > 0 ? current + 1 : current - 1;
+        w.sum = 0;
+        w.lockUntil = now + 600; // 한 번 밀기에 한 쪽만
+        if (to >= 1 && to <= pages) onPage(to);
+      }}
+      style={{
+        transform: dx ? `translateX(${dx}px)` : undefined,
+        transition: dragging ? "none" : "transform 200ms ease-out",
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
