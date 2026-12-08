@@ -4,6 +4,7 @@ import { CardActions } from "@/components/community/CardActions";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
 import { StoryRingSvg } from "@/components/MarkSeen";
+import { StoryRefresh, StoryRowMotion } from "@/components/StoryLive";
 import { remainingText, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
@@ -146,13 +147,16 @@ export function KiwootCardView({
             지난 둥지 보기
           </Link>
         </RowMessage>
+        <StoryRefresh />
       </CardShell>
     );
   }
 
   return (
     <CardShell>
-      <div className={ROW}>
+      {/* 새 둥지가 열리면 10초 안에 맨 왼쪽에 '뿅' 생기고 나머지는 오른쪽으로 밀려요(12/8 석이, StoryLive.tsx) */}
+      <StoryRefresh />
+      <StoryRowMotion className={ROW}>
         {open.map((n) => (
           <Story key={n.id} nest={n} open now={now} seen={seen.has(n.id)} />
         ))}
@@ -166,7 +170,7 @@ export function KiwootCardView({
             seen={seen.has(n.id)}
           />
         ))}
-      </div>
+      </StoryRowMotion>
     </CardShell>
   );
 }
@@ -174,7 +178,11 @@ export function KiwootCardView({
 // 열린 둥지 | 닫힌 둥지 사이 세로선(원 가운데 높이)
 function Divider() {
   return (
-    <div className="flex flex-row items-end self-stretch" aria-hidden>
+    <div
+      data-story="divider"
+      className="flex flex-row items-end self-stretch"
+      aria-hidden
+    >
       <div className="relative h-full w-[2px] shrink-0">
         <div className="absolute bottom-[56px] left-0 h-[30px] w-[2px] rounded-[1px] bg-[#e0e0e8]" />
       </div>
@@ -217,6 +225,7 @@ function Story({
     <Link
       href={`/nest/${nest.id}`}
       aria-label={storyLabel(nest, open, now)}
+      data-story={nest.id}
       className="relative isolate flex w-[86px] shrink-0 flex-col items-center"
     >
       {/* 말풍선: 섹터 이름. 폭은 피그마와 같은 계산(bubbleBoxWidth)으로 정하고, 띄어쓰기·가운뎃점은
