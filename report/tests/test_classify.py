@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 
 from report.classify import (
-    DIRECTIONS, STAGES, TOPICS, Label, align_duplicates, check_answer, find_leaders, load_known, normalize, classify_all, output_schema, read_sectors, save, summary,
+    DIRECTIONS, POLICY_MAX_CHARS, POST_MAX_CHARS, STAGES, TOPICS, Label, sent_text, align_duplicates, check_answer, find_leaders, load_known, normalize, classify_all, output_schema, read_sectors, save, summary,
     system_prompt, unclassified, user_message, check_resummary, resummarize_all, save_resummary, resummary_system,
 )
 from report.common import Rest
@@ -19,7 +19,7 @@ US = {"id": 2, "actor": "us_gov", "published_at": "2026-03-02T15:00:00Z", "origi
 
 
 def good(**over):
-    a = {"korean_text": "시험 번역", "title": "시험 제목", "one_line": "시험 한 줄", "topic": "trade",
+    a = {"market_relevant": True, "korean_text": "시험 번역", "title": "시험 제목", "one_line": "시험 한 줄", "topic": "trade",
          "stage": "plan", "sectors": [{"sector_id": S1, "direction": "support"}]}
     a.update(over)
     return a
@@ -76,6 +76,8 @@ class CheckAnswerTest(unittest.TestCase):
             "유형 값": good(topic="tax"),
             "빈 요약": good(one_line=" "),
             "번역 없음": good(korean_text=""),
+            "판별 값": {k: v for k, v in good().items() if k != "market_relevant"},
+            "판별 어긋남": good(market_relevant=False),
             "모양": ["not", "a", "dict"],
             "쓰지 않는 말": good(one_line="시험 대통령 한 줄"),
         }
@@ -248,3 +250,40 @@ class ResummaryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketRelevantTest(unittest.TestCase):
+    """12/8 분류 1단계: 주가에 닿는 내용이 있는지. 아니면 섹터는 0개여야 해요."""
+
+    def test_not_relevant_needs_no_sectors(self):
+        label, why = check_answer(US, good(market_relevant=False, sectors=[], topic="other"), IDS)
+        self.assertEqual((why, label.market_relevant, label.sectors), ("", False, []))
+
+    def test_schema_asks_first(self):
+        schema = output_schema(SECTORS)
+        self.assertEqual(schema["properties"]["market_relevant"], {"type": "boolean"})
+        self.assertIn("market_relevant", schema["required"])
+
+    def test_long_policy_text_is_cut_but_posts_are_not(self):
+        long_text = "가" * 10000
+        policy = dict(KR, source="policy_kr", original_text=long_text)
+        post = dict(KR, source="x", original_text=long_text)
+        self.assertEqual(len(sent_text(policy)), POLICY_MAX_CHARS)
+        self.assertEqual(len(sent_text(post)), POST_MAX_CHARS)
+        self.assertIn("정책 자료", user_message(policy))
+        label, _ = check_answer(policy, good(), IDS)
+        self.assertEqual(len(label.korean_text), POLICY_MAX_CHARS)  # 한국 정책 자료는 보낸 만큼만 둬요
+
+    def test_save_writes_flag_only_when_known(self):
+        calls = []
+
+        def send(method, url, headers, data):
+            calls.append((method, json.loads(data) if data else None))
+            return 204, None
+
+        rest = Rest("https://x.supabase.co", "k", send)
+        save(rest, [Label(1, "글", "제목", "한 줄", "other", "mention", [], False),
+                    Label(2, "글", "제목", "한 줄", "other", "mention", [])])
+        patches = [body for method, body in calls if method == "PATCH"]
+        self.assertIs(patches[0]["market_relevant"], False)
+        self.assertNotIn("market_relevant", patches[1])

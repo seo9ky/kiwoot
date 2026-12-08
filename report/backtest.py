@@ -31,10 +31,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from report.build import Calendar, Engine, domestic_by_sector, load_index, load_statements
+from report.build import Calendar, Engine, Semantic, domestic_by_sector, load_index, load_semantic, load_statements, match_for
 from report.common import ROOT, Rest, load_root_env
 from report.reaction import Reaction, count_signal
-from report.similar import MIN_CASES, Stmt, find_similar
+from report.similar import MIN_CASES, Stmt
 
 LEANS = ("up_lean", "down_lean", "even")
 ACTUALS = ("up", "down", "none")
@@ -56,8 +56,10 @@ def backtest_rows(
     stocks_by_sector: Mapping[str, Sequence[dict]],
     reaction_of: Callable[[dict, dt.date, str], Reaction],
     role: str = "replay",
+    semantic: Optional[Semantic] = None,
 ) -> Tuple[List[dict], Counter]:
-    """견줄 줄(종목·기준일마다 한 줄)과, 실제 판정이 근거 부족·제외라 뺀 건수."""
+    """견줄 줄(종목·기준일마다 한 줄)과, 실제 판정이 근거 부족·제외라 뺀 건수.
+    semantic(의미로 찾은 결과)을 주면 찾아 본 기록이 있는 발언·섹터는 그 결과로 세요(match_level 4)."""
     bd = lambda s: cal.base_date(s.published_at)  # noqa: E731
     best: Dict[Tuple[str, dt.date], dict] = {}
     skipped: Counter = Counter()
@@ -66,7 +68,7 @@ def backtest_rows(
             continue
         day = bd(t)
         for sid in sorted(t.sectors):
-            m = find_similar(t, sid, statements, bd)
+            m = match_for(t, sid, statements, bd, semantic)
             if m.level is None:
                 continue
             past_days = sorted({bd(s) for s in m.statements})
@@ -208,8 +210,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         raise SystemExit("지수 일봉이 없어요. 먼저 키움 지수 받기를 해요.")
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
     cal = Calendar.build(index["KOSPI"], today + dt.timedelta(days=14))
-    engine = Engine(rest, statements, cal, index)
-    rows, skipped = backtest_rows(statements, cal, domestic_by_sector(), engine.reaction)
+    semantic = load_semantic(rest)
+    engine = Engine(rest, statements, cal, index, semantic)
+    print(f"의미로 찾아 본 발언·섹터 짝 {len(semantic)}개(없는 짝은 유형 라벨 방식)")
+    rows, skipped = backtest_rows(statements, cal, domestic_by_sector(), engine.reaction, semantic=semantic)
     for line in report_lines(rows, skipped):
         print(line)
     if a.csv:

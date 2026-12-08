@@ -10,6 +10,66 @@
 4. **과거 반응 판정**: 발언마다, 종목마다 아래 규칙으로 up · down · none · insufficient · excluded
 5. **신호 집계**: 둥지의 종목마다 "○건 중 상승 ○ · 하락 ○ · 무반응 ○" (SQL)
 
+## 12/8 기획서 수정 반영 (가안 · 석이 확인 전)
+
+고친 기획서(04 Data · 05 Technology)를 따라 아래를 더했어요. 가지 `report/similar-disclosure-brief`, DB 변경 30번(`20261208100000_report_events_similar_disclosures.sql`)이 먼저 필요해요. **석이가 확인하기 전에는 `main`에 합치지 않아요.**
+
+### 석이가 정해야 하는 것 (이 저장소의 약속과 닿는 곳)
+
+| 닿는 약속 | 12/8에 한 것 | 지키려고 넣은 것 |
+| - | - | - |
+| 12/6 확정 '임베딩 모델과 벡터 검색은 쓰지 않아요' | 임베딩(BGE-M3, pgvector) → BERTScore → Claude 확인으로 비슷한 발언을 찾아요(`match_level` 4) | 근거용 발언만 · 앞선 기준일만 · 섹터와 방향은 그대로 · 5건 기준 그대로. 찾아 본 기록이 없으면 예전 유형 라벨 방식으로 가요 |
+| 루트 4절 '있었던 일을 건수로만', '키무새의 말은 정해 둔 문장 틀로만' | Claude가 둥지 리포트 글(`nest_briefs`)과 공시 해석(`disclosures.summary`)을 써요 | 글 속 숫자는 코드가 준 사실에 있는 것만 통과, 예측·추천·호재·악재 같은 말이 있으면 버림, 상승과 하락은 함께. 화면에 낼 때는 'AI 요약' 표시 |
+| 루트 3절 8번 '언어 모델이 만든 숫자를 화면에 쓰지 않아요' | 위와 같음 | 건수는 `nest_signals` 값을 그대로 넘기고, 답에 없는 숫자가 나오면 답 전체를 버려요 |
+| 이 글 '지킬 것'의 'Claude API가 하는 일은 번역, 요약, 섹터 고르기뿐' | 주가 영향 판별, 비슷한 발언 확인, 공시 해석, 리포트 글이 더해졌어요 | 건수 · 수익률 · 날짜 계산은 여전히 코드만 해요 |
+
+화면(`nest/`)에는 아직 리포트 글과 공시를 그리지 않았어요. 웹은 `lib/room.ts`에 4단계 문구 한 줄만 더했어요.
+
+### 흐름 (새 순서)
+
+1. **넣기**: X(`x_file.py` · `x_live.py`), 트루스소셜(`collect/truth_file.py`), 정책 자료(`collect/policy_file.py`: 정책브리핑 · GovInfo). 시각은 넣을 때 시간대를 붙여 한 기준으로 맞춰요. 날짜만 아는 미국 정책 자료는 그날 미국 동부 정오로 넣고 `time_precision='date'`로 표시해요(코드로 정한 해석).
+2. **분류**(`classify.py`): 1) 주가에 영향을 줄 만한 내용인가(`market_relevant`) 2) 섹터 · 방향. 1)이 아니오인데 섹터가 있으면 버려요. 긴 정책 자료는 앞 3,000자만 보내요.
+3. **발언 정리**(`events.py`): 같은 쪽이 72시간 안에 낸 거의 같은 글(X와 트루스소셜), 같은 정책을 다룬 글(주제 · 섹터 · 방향이 같고 제목이 절반 이상 같음)을 한 이벤트로 묶어요. 대표는 가장 먼저 나온 발언이에요. 대표만 과거 사례로 세고, 대표가 아닌 발언으로는 둥지를 따로 열지 않아요. 값은 가안이에요.
+4. **임베딩**(`embed.py`): 섹터가 붙은 발언의 제목 + 한국어 글을 BGE-M3로 벡터로 바꿔 `statement_embeddings`에 넣어요. 과거 발언을 한 번 미리 넣고, 새 발언은 같은 명령으로 더해요(없거나 글이 바뀐 것만). 모델은 우리 컴퓨터에서 돌아요.
+5. **과거 반응**(`build.py --reactions`): 그대로예요.
+6. **비슷한 발언 찾기**(`semantic.py`): 대상 발언의 섹터마다 ① 코사인 유사도 상위 50개(DB 함수 `similar_candidates`) ② BERTScore F1 0.8 이상, 높은 것부터 20개 ③ Claude가 '정책 대상이 같은가 · 방향이 같은가'를 확인. 결과는 `statement_similar` · `statement_similar_runs`. 값(50 · 0.5 · 0.8 · 20)은 가안이고, BERTScore는 기준선 보정 없이 재서 0.8의 뜻을 실제 발언으로 확인해야 해요.
+7. **둥지 채우기**(`build.py --open/--nest`): 찾아 본 기록이 있는 발언 · 섹터는 그 결과(4단계), 없으면 유형 라벨 방식(0~3단계)이에요. `--coverage` · `--candidates` · 백테스트 · 하루 업데이트도 같아요.
+8. **공시**(`disclosure/`): `files.py`(팀원이 모은 DART · SEC 목록) 또는 `dart.py` · `sec.py`(직접 받기) → `link.py`(둥지 종목마다 발언 전 가장 최근 공시 하나, 같은 날이면 '동시 공시', 90일 한도는 가안) → `explain.py`(Claude가 2~3문장으로 풀이. 호재 · 악재 판정과 매매 의견 없음).
+9. **리포트 글**(`brief.py`): 비슷한 과거 발언, 종목별 건수, 공시 풀이를 모아 Claude가 글로 정리해 `nest_briefs`에 넣어요. 근거가 모자란 섹터의 문장과 끝 안내 문장은 코드가 붙여요.
+
+```bash
+uv run python report/collect/truth_file.py --dry-run
+uv run python report/collect/policy_file.py --dry-run
+uv run python -m report.classify --limit 20 --dry-run
+uv run python -m report.events --dry-run
+uv sync --group similar
+uv run --group similar python -m report.embed --dry-run
+uv run --group similar python -m report.embed
+uv run python -m report.build --reactions
+uv run --group similar python -m report.semantic --role replay --missing --limit 5 --dry-run
+uv run python -m report.build --coverage
+uv run python -m report.build --open 1234
+uv run python -m report.disclosure.files --dry-run
+uv run python -m report.disclosure.link --nest 3
+uv run python -m report.disclosure.explain --nest 3 --dry-run
+uv run python -m report.brief --nest 3 --dry-run
+```
+
+### 새로 필요한 값 (석이가 맨 위 `.env`에 넣어요. 이름은 `.env.example`)
+
+- `DART_API_KEY`: DART OpenAPI 인증키(`disclosure/dart.py`, 국내 공시 풀이).
+- `SEC_USER_AGENT`: SEC가 자동 요청에 요구하는 연락처 문자열(`disclosure/sec.py`, 미국 공시 풀이). 코드에는 이름 · 이메일을 적지 않아요.
+- 임베딩 · BERTScore 모델은 Hugging Face에서 처음 한 번 내려받아요(BGE-M3 약 2GB). 공개 모델이라 토큰은 필요 없어요.
+- 팀원이 모아 둔 파일을 둘 자리(저장소에 올리지 않아요): `report/data/raw/truth/` · `raw/policy/` · `raw/disclosure/`.
+
+### 확인한 것과 확인하지 못한 것 (12/8)
+
+- 돌려 본 것: 시험(가짜 응답 · 가짜 인코더), 팀원 파일의 `--dry-run` 건수(트루스소셜 5,257건, 정책 자료 3,591건, 공시 DART 5,075건 · SEC 4,105건).
+- 돌려 보지 못한 것: DB 변경 30번 적용, Claude API · DART · SEC 실제 호출, 실제 발언으로 잰 유사도 분포와 5건을 찾는 비율, 발언이 6배쯤 늘었을 때의 Claude 비용.
+- 알려진 것: 팀원 DART 목록에는 영업(잠정)실적이 0건이에요(수집 낱말이 제목과 맞지 않았어요. `dart.py`로 다시 받으면 들어와요). SEC `acceptanceDateTime`의 'Z'는 실제 UTC로 봤어요(4만 3천 줄의 시간대 분포로 판단, `sec.py` 주석).
+- 미국 종목의 반응 판정은 여전히 하지 않아요(국내 종목만). 그래서 미국 공시는 넣어도 둥지 종목에 붙는 곳이 아직 없어요.
+- 기획서 05 ⑥의 '반등 · 상승 지속 · 하락 전환 패턴'은 계산하지 않아요. 판정 규칙(2일 누적)은 그대로라 리포트 글은 건수를 문장으로 옮기기만 해요.
+
 ## 실시간 수집 (12/6, 석이가 정함)
 
 - `report/collect/x_live.py`: X API v2로 정해 둔 계정(가안: 이재명·트럼프 두 개)의 새 게시물을 가져와 `statements`에 넣어요(`source='x'`, `source_ref`=게시물 번호, `collected_at`=가져온 시각).
@@ -70,6 +130,8 @@ uv run python -m report.thumbnail
 ```
 
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정)
+
+**12/8 가안**: 먼저 쓰는 방법은 의미로 찾기(`report/semantic.py`, 위 '12/8 기획서 수정 반영')예요. 아래 유형 라벨 방식은 그 발언 · 섹터를 의미로 찾아 본 기록이 없을 때 써요. 석이가 정하면 이 절을 고쳐요.
 
 Claude API가 발언마다 유형을 붙이고, SQL로 찾아요. 임베딩 모델과 벡터 검색은 쓰지 않아요.
 
@@ -227,7 +289,7 @@ uv run python -m report.kiwoom.market_cap
 ## 지킬 것
 
 - **숫자는 테스트로 증명해요.** 반응 판정과 집계에는 손으로 계산한 값과 견주는 테스트를 꼭 둬요(`report/tests/`). 테스트용 가격은 지어낸 숫자열을 써요. 실제 시세는 저장소에 올리지 않아요.
-- **언어 모델에게 계산을 시키지 않아요.** Claude API가 하는 일은 번역, 요약, 섹터 고르기뿐이에요. 건수, 수익률, 날짜 계산은 코드가 해요.
+- **언어 모델에게 계산을 시키지 않아요.** Claude API가 하는 일은 번역, 요약, 섹터 고르기예요. 12/8 가안으로 주가 영향 판별, 비슷한 발언 확인, 공시 풀이, 리포트 글이 더해졌어요(석이 확인 전). 건수, 수익률, 날짜 계산은 코드가 해요. 언어 모델의 글에 코드가 주지 않은 숫자가 있으면 버려요.
 - **섹터와 종목은 파일에서만.** `report/data/reference/`의 섹터 DB(섹터 62개 N01~N62, 종목 1,505개, 종목 ID는 U0001·K1018 같은 모양)를 읽어요. 종목코드를 기억으로 적지 않아요. 모델이 고른 섹터가 62개 안에 없으면 버려요.
 - **키가 필요한 실행은 석이가 해요.** Claude API, Supabase 적재, 키움 수집이 그래요. 예외: 시연 데이터 준비(둥지 열기·채우기, 원 안 그림)는 석이가 시키면 Claude가 돌려요(루트 `CLAUDE.md` 3절 4번). 팀원은 코드를 쓰고, 가짜 응답(fixture)으로 테스트해요. 실제 실행 결과는 석이가 PR에 적어 줘요.
 - **키움**: 수집 코드는 `report/kiwoom/`에 쓰기만 해요. 실행하지 않아요. 받은 원본은 `report/data/raw/`에 두고 저장소에는 올리지 않아요(.gitignore).

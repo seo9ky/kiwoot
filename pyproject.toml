@@ -16,6 +16,15 @@ dependencies = [
     "openpyxl>=3.1",
 ]
 
+# 비슷한 발언 찾기(12/8): 임베딩(BGE-M3)과 BERTScore. torch가 딸려 와 무거워서 따로 묶었어요.
+# 필요한 컴퓨터에서만: `uv sync --group similar`, 실행은 `uv run --group similar python -m report.embed`.
+# 시험(report/tests)은 이 묶음 없이 돌아요(가짜 인코더·가짜 점수).
+[dependency-groups]
+similar = [
+    "sentence-transformers>=3.0",
+    "bert-score>=0.3.13",
+]
+
 [tool.uv]
 # 설치할 패키지(라이브러리)가 아니라 돌리는 도구 모음이라 프로젝트 자신은 깔지 않아요.
 package = false

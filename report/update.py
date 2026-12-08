@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from report.build import Engine, domestic_by_sector, prepare, run_nest, run_reactions, select_all  # noqa: E402
+from report.build import Engine, domestic_by_sector, load_semantic, prepare, run_nest, run_reactions, select_all  # noqa: E402
 from report.common import Rest, load_root_env  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -161,7 +161,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     before = {(int(r["statement_id"]), r["stock_id"]): r["verdict"]
               for r in select_all(rest, "reactions", {"select": "statement_id,stock_id,verdict"}, key="statement_id,stock_id")}
     statements, index, cal = prepare(rest)
-    engine = Engine(rest, statements, cal, index)
+    engine = Engine(rest, statements, cal, index, load_semantic(rest))  # 의미로 찾은 결과가 있으면 둥지 채우기에 써요
     stocks = domestic_by_sector()
     tally = run_reactions(engine, stocks)
     after = select_all(rest, "reactions", {"select": "statement_id,stock_id,verdict"}, key="statement_id,stock_id")

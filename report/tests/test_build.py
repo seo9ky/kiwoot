@@ -69,8 +69,8 @@ class CoverageTest(unittest.TestCase):
         lines = coverage(hist + [target], cal)
         self.assertIn("replay 발언 1건(섹터 있음) · 발언·섹터 짝 2개", lines[0])
         self.assertIn("0단계(모두 같음)에서 찾음 1", lines[1])
-        self.assertIn("근거 부족(3단계까지 5건 미만) 1", lines[5])
-        self.assertIn("근거 있는 섹터가 하나라도 있는 발언 1 / 1", lines[6])
+        self.assertIn("근거 부족(5건 미만) 1", lines[6])
+        self.assertIn("근거 있는 섹터가 하나라도 있는 발언 1 / 1", lines[7])
 
 
 class CandidatesTest(unittest.TestCase):

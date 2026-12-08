@@ -12,7 +12,9 @@
         uv run python -m report.build --open 1234
 
 지키는 것
-    - 숫자는 모두 이 코드가 계산해요(reaction.judge, count_signal). 언어 모델은 쓰지 않아요.
+    - 숫자는 모두 이 코드가 계산해요(reaction.judge, count_signal). 이 파일은 언어 모델을 부르지 않아요.
+    - 비슷한 과거 발언: 그 발언·섹터를 의미로 찾아 본 기록(report/semantic.py)이 있으면 그 결과를 쓰고(4단계 표시),
+      없으면 유형 라벨 방식(report/similar.py 0~3단계)을 써요.
     - 국내 종목만 계산해요. 미국 종목은 기준일 규칙과 시세 요청 형식이 아직 정해지지 않았어요.
     - 투표(votes)는 읽지 않아요.
     - 화면에는 건수만 찍어요. 발언 원문은 찍지 않아요.
@@ -28,7 +30,7 @@ from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, 
 
 from report.common import Rest, load_root_env
 from report.reaction import Params, Reaction, base_date_for, count_signal, judge, judgement_dates
-from report.similar import LEVEL_NAMES, MIN_CASES, Match, Stmt, by_sector, find_similar
+from report.similar import LEVEL_NAMES, MIN_CASES, Match, Stmt, by_sector, find_similar, semantic_match  # noqa: F401
 
 KR_TZ = "Asia/Seoul"
 KR_CLOSE = dt.time(15, 30)
@@ -58,6 +60,27 @@ class Calendar:
 
     def base_date(self, published_at: dt.datetime) -> dt.date:
         return base_date_for(published_at, self.days, KR_CLOSE, KR_TZ)
+
+
+# ── 비슷한 과거 발언 고르기 ───────────────────────────────────────
+
+# (발언 id, 섹터) → 의미로 찾아 확인까지 받은 과거 발언 id(순위 순서). 찾아 본 기록이 있는 짝만 들어 있어요.
+Semantic = Mapping[Tuple[int, str], Sequence[int]]
+
+
+def match_for(target: Stmt, sector_id: str, statements: Sequence[Stmt],
+              base_date_of: Callable[[Stmt], dt.date], semantic: Optional[Semantic] = None) -> Match:
+    """그 발언·섹터의 비슷한 과거 발언. 의미로 찾아 본 기록이 있으면 그 결과, 없으면 유형 라벨 방식이에요.
+
+    Args:
+        semantic: load_semantic()이 읽은 것. None이거나 그 짝이 없으면 유형 라벨 방식으로 찾아요.
+
+    Returns:
+        Match. level은 0~3(유형 라벨) · 4(의미로 찾음) · None(근거 부족).
+    """
+    if semantic is not None and (target.id, sector_id) in semantic:
+        return semantic_match(target, sector_id, semantic[(target.id, sector_id)], statements, base_date_of)
+    return find_similar(target, sector_id, statements, base_date_of)
 
 
 # ── 반응과 신호 ───────────────────────────────────────────────────
@@ -107,25 +130,29 @@ def nest_rows(
     return sectors, similar, signals
 
 
-def coverage(statements: Sequence[Stmt], cal: Calendar, role: str = "replay") -> List[str]:
-    """그 역할의 발언마다, 섹터마다 몇 단계에서 5건을 찾는지 세어요(건수만)."""
+def coverage(statements: Sequence[Stmt], cal: Calendar, role: str = "replay",
+             semantic: Optional[Semantic] = None) -> List[str]:
+    """그 역할의 발언마다, 섹터마다 몇 단계에서 5건을 찾는지 세어요(건수만). 이벤트 대표만 봐요."""
     levels: Counter = Counter()
     ok_stmts, total_stmts = 0, 0
     for t in statements:
-        if t.role != role or not t.sectors:
+        if t.role != role or not t.sectors or not t.leads_event:
             continue
         total_stmts += 1
         found = False
         for sid in t.sectors:
-            m = find_similar(t, sid, statements, lambda s: cal.base_date(s.published_at))
+            m = match_for(t, sid, statements, lambda s: cal.base_date(s.published_at), semantic)
             levels[m.level] += 1
             found = found or m.level is not None
         ok_stmts += found
     pairs = sum(levels.values())
     lines = [f"{role} 발언 {total_stmts}건(섹터 있음) · 발언·섹터 짝 {pairs}개"]
-    for lv in (0, 1, 2, 3):
+    for lv in (0, 1, 2, 3, 4):
         lines.append(f"  {lv}단계({LEVEL_NAMES[lv]})에서 찾음 {levels[lv]}")
-    lines.append(f"  근거 부족(3단계까지 {MIN_CASES}건 미만) {levels[None]}")
+    lines.append(f"  근거 부족({MIN_CASES}건 미만) {levels[None]}")
+    if semantic is not None:
+        tried = sum(1 for t in statements if t.role == role and t.leads_event for sid in t.sectors if (t.id, sid) in semantic)
+        lines.append(f"  의미로 찾아 본 짝 {tried} / {pairs} (나머지는 유형 라벨 방식)")
     lines.append(f"  근거 있는 섹터가 하나라도 있는 발언 {ok_stmts} / {total_stmts}")
     if cal.approx_from:
         lines.append(f"  참고: {cal.approx_from}부터는 지수 자료가 없어 평일로 어림했어요")
@@ -138,15 +165,16 @@ def candidates(
     stocks_by_sector: Mapping[str, Sequence[dict]],
     reaction_of: Callable[[dict, dt.date, str], Reaction],
     role: str = "replay",
+    semantic: Optional[Semantic] = None,
 ) -> List[dict]:
     """둥지를 열 만한 발언: 그 역할의 섹터 있는 발언마다 근거 있는 섹터 수와 사례 5건 이상인 종목 수.
-    종목이 많은 것부터, 같으면 최근 발언부터."""
+    종목이 많은 것부터, 같으면 최근 발언부터. 같은 일을 다룬 묶음은 대표만 넣어요."""
     bd = lambda s: cal.base_date(s.published_at)  # noqa: E731
     out = []
     for t in statements:
-        if t.role != role or not t.sectors:
+        if t.role != role or not t.sectors or not t.leads_event:
             continue
-        matches = [find_similar(t, sid, statements, bd) for sid in t.sectors]
+        matches = [match_for(t, sid, statements, bd, semantic) for sid in t.sectors]
         _, _, signals = nest_rows(0, matches, stocks_by_sector, reaction_of, bd)
         out.append({
             "statement_id": t.id,
@@ -175,15 +203,36 @@ def select_all(rest: Rest, table: str, query: Dict[str, str], key: str = "id") -
 
 
 def load_statements(rest: Rest) -> List[Stmt]:
-    rows = select_all(rest, "statements", {
-        "select": "id,actor,topic,stage,published_at,role", "topic": "not.is.null", "actor": "not.is.null"})
+    query = {"topic": "not.is.null", "actor": "not.is.null"}
+    try:
+        rows = select_all(rest, "statements", dict(query, select="id,actor,topic,stage,published_at,role,event_id"))
+    except RuntimeError:  # DB 변경 30번 전: event_id 칸이 아직 없어요
+        rows = select_all(rest, "statements", dict(query, select="id,actor,topic,stage,published_at,role"))
     pairs = select_all(rest, "statement_sectors", {"select": "statement_id,sector_id,direction"}, key="statement_id,sector_id")
     sectors: Dict[int, Dict[str, str]] = {}
     for p in pairs:
         sectors.setdefault(p["statement_id"], {})[p["sector_id"]] = p["direction"]
     return [Stmt(r["id"], r["actor"], r["topic"], r["stage"],
                  dt.datetime.fromisoformat(str(r["published_at"]).replace("Z", "+00:00")), r["role"],
-                 sectors.get(r["id"], {})) for r in rows]
+                 sectors.get(r["id"], {}), r.get("event_id")) for r in rows]
+
+
+def load_semantic(rest: Rest) -> Dict[Tuple[int, str], List[int]]:
+    """의미로 찾은 결과: 찾아 본 기록이 있는 (발언, 섹터)마다 확인까지 받은 과거 발언 id(순위 순서).
+    DB 변경 30번 전이라 표가 없으면 빈 것을 돌려줘요(유형 라벨 방식으로 가요)."""
+    try:
+        runs = select_all(rest, "statement_similar_runs", {"select": "statement_id,sector_id"}, key="statement_id,sector_id")
+        rows = select_all(rest, "statement_similar", {
+            "select": "statement_id,sector_id,similar_id,rank_no", "verified": "is.true"},
+            key="statement_id,sector_id,rank_no")
+    except RuntimeError:
+        return {}
+    out: Dict[Tuple[int, str], List[int]] = {(r["statement_id"], r["sector_id"]): [] for r in runs}
+    for r in rows:
+        key = (r["statement_id"], r["sector_id"])
+        if key in out:
+            out[key].append(r["similar_id"])
+    return out
 
 
 def load_index(rest: Rest, code: str) -> Dict[dt.date, float]:
@@ -211,8 +260,10 @@ def domestic_by_sector() -> Dict[str, List[dict]]:
 class Engine:
     """반응을 기억해 두고(같은 종목·기준일·섹터는 한 번만), 가격은 종목마다 한 번만 읽어요."""
 
-    def __init__(self, rest: Rest, statements: Sequence[Stmt], cal: Calendar, index: Dict[str, Dict[dt.date, float]]):
+    def __init__(self, rest: Rest, statements: Sequence[Stmt], cal: Calendar, index: Dict[str, Dict[dt.date, float]],
+                 semantic: Optional[Semantic] = None):
         self.rest, self.statements, self.cal, self.index = rest, statements, cal, index
+        self.semantic = semantic  # 의미로 찾은 결과(없으면 유형 라벨 방식)
         self._prices: Dict[str, Prices] = {}
         self._skip: Dict[str, set] = {}
         self._memo: Dict[Tuple[str, dt.date, str], Reaction] = {}
@@ -258,7 +309,7 @@ def run_nest(engine: Engine, nest_id: int, stocks_by_sector: Mapping[str, Sequen
     if target is None or not target.sectors:
         raise SystemExit("그 둥지의 발언이 분류되지 않았거나 섹터가 0개예요(둥지를 열지 않는 발언)")
     bd = lambda s: engine.cal.base_date(s.published_at)  # noqa: E731
-    matches = [find_similar(target, sid, engine.statements, bd) for sid in target.sectors]
+    matches = [match_for(target, sid, engine.statements, bd, engine.semantic) for sid in target.sectors]
     sectors, similar, signals = nest_rows(nest_id, matches, stocks_by_sector, engine.reaction, bd)
     engine.rest.upsert("nest_sectors", sectors, on_conflict="nest_id,sector_id")
     engine.rest.delete("nest_similar", {"nest_id": f"eq.{nest_id}"})
@@ -305,13 +356,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     rest = Rest.from_env()
     statements, index, cal = prepare(rest)
 
+    semantic = load_semantic(rest)
+    print(f"의미로 찾아 본 발언·섹터 짝 {len(semantic)}개" + ("" if semantic else " (없으면 유형 라벨 방식으로 찾아요)"))
     if args.coverage:
-        for line in coverage(statements, cal, args.role):
+        for line in coverage(statements, cal, args.role, semantic):
             print(line)
         return 0
     if not index["KOSPI"] or not index["KOSDAQ"]:
         raise SystemExit("지수 일봉이 없어요. 먼저 키움 지수 받기(report/CLAUDE.md '키움 주가 받기')를 해요.")
-    engine = Engine(rest, statements, cal, index)
+    engine = Engine(rest, statements, cal, index, semantic)
     stocks = domestic_by_sector()
     if args.reactions:
         tally = run_reactions(engine, stocks)
@@ -319,7 +372,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if args.candidates:
         opened = {r["statement_id"] for r in rest.select("nests", {"select": "statement_id"})}
-        rows = candidates(statements, cal, stocks, engine.reaction, args.role)
+        rows = candidates(statements, cal, stocks, engine.reaction, args.role, semantic)
         print(f"{args.role} 발언 {len(rows)}건 중 근거 있는 섹터가 있는 것 {sum(1 for r in rows if r['sectors_found'])}건. 위에서 {args.limit}건:")
         print("  발언 번호 · 게시일(한국) · 인물 · 근거 있는 섹터/전체 · 찾은 단계 · 사례 5건 이상 종목 수")
         for r in rows[: args.limit]:

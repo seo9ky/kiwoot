@@ -204,6 +204,11 @@ test("넓혀 찾은 섹터는 단계마다 실제 뜻으로 밝혀요", () => {
   assert.deepEqual(widenedNotes([{ name: "반도체", matchLevel: 0 }], 5), []);
   assert.equal(similarLabel(0), "같은 유형 발언");
   assert.equal(similarLabel(3), "비슷한 발언");
+  // 4 = 글의 뜻으로 찾은 섹터(12/8)
+  assert.deepEqual(widenedNotes([{ name: "반도체", matchLevel: 4 }], 5), [
+    "반도체: 뜻이 비슷한 발언으로 찾음",
+  ]);
+  assert.equal(similarLabel(4), "비슷한 발언");
 });
 
 test("보유 정렬(시연용)은 보유 종목을 위로 올리고 나머지 순서는 그대로예요", () => {

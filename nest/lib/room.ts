@@ -266,6 +266,8 @@ export const WIDENED_TEXT: Record<number, string> = {
   1: "단계를 넓혀 찾음",
   2: "단계·인물을 넓혀 찾음",
   3: "섹터·방향만 같은 발언으로 넓혀 찾음",
+  // 4 = 유형 라벨이 아니라 글의 뜻으로 찾은 것(report/semantic.py, 12/8 가안 · 석이 확인 전)
+  4: "뜻이 비슷한 발언으로 찾음",
 };
 
 // 종목 시트 '과거 신호' 머리의 말: 0단계면 피그마 그대로 '같은 유형 발언', 넓혔으면 '비슷한 발언'.
@@ -279,7 +281,7 @@ export function widenedNotes(
   minCases: number,
 ): string[] {
   const notes: string[] = [];
-  for (const level of [1, 2, 3]) {
+  for (const level of [1, 2, 3, 4]) {
     const names = sectors
       .filter((s) => s.matchLevel === level)
       .map((s) => s.name);
