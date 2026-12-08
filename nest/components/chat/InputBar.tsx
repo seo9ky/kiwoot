@@ -12,6 +12,7 @@ export type Blocked =
   | { kind: "freeze"; endsAt: string }
   | { kind: "mute"; endsAt: string }
   | { kind: "stop" }
+  | { kind: "closed" } // 07 닫힌 둥지(12/8 석이 요청: 열린 둥지와 같은 입력 줄을 잠가 둠)
   | { kind: "wait"; text: string }; // 로그인 전·로그인 실패 등
 
 function BlockedText({ blocked }: { blocked: Blocked }) {
@@ -29,6 +30,8 @@ function BlockedText({ blocked }: { blocked: Blocked }) {
     );
   if (blocked.kind === "stop")
     return <>채팅 정지 중이에요 · 둥지가 닫힐 때까지</>;
+  if (blocked.kind === "closed")
+    return <>둥지가 닫혀 이제는 채팅할 수 없어요</>;
   return <>{blocked.text}</>;
 }
 

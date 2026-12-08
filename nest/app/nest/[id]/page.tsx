@@ -7,7 +7,6 @@ import { NestHeader, NestRoom } from "@/components/NestRoom";
 import type { StockRow } from "@/components/SignalBoard";
 import { isOpen } from "@/lib/clock";
 import { getNest, MIN_CASES } from "@/lib/nests";
-import { nestPeople } from "@/lib/people";
 import { parseNestId } from "@/lib/room";
 import { readTally } from "@/lib/votes";
 
@@ -36,13 +35,9 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
   const nestId = parseNestId(id);
   if (nestId === null) notFound();
 
-  // 참여 인원(DB 변경 20번 nest_people)과 투표 결과는 둥지와 같이 읽어요.
-  // 참여 인원 함수가 없으면 빈 값이라 화면이 'N표'로 돌아가요. 투표 결과는 닫힌 둥지에만 써요.
-  const [res, people, tally] = await Promise.all([
-    getNest(nestId),
-    nestPeople([nestId]),
-    readTally(nestId),
-  ]);
+  // 투표 결과는 둥지와 같이 읽어요(닫힌 둥지에만 써요).
+  // 닫힌 둥지의 '투표 마감 · N명 참여' 줄은 12/8 석이 요청으로 뺐어요.
+  const [res, tally] = await Promise.all([getNest(nestId), readTally(nestId)]);
   if (!res.ok)
     return (
       <div className="px-[19px] py-4">
@@ -79,7 +74,6 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         closedNote={closedNote(nest.closesAt, nest.closedAt)}
         stocks={stocks}
         minCases={MIN_CASES}
-        voters={open ? null : (people.get(nest.id)?.voters ?? null)}
         initialTally={open ? null : tally}
         isDemo={nest.isDemo}
         post={
