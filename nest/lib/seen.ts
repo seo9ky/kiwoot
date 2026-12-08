@@ -68,7 +68,7 @@ export function seenCookieLine(ids: number[]): string {
   return `${SEEN_COOKIE}=${formatSeen(ids)}; path=/; max-age=${SEEN_MAX_AGE}; samesite=lax`;
 }
 
-// '들어가 봄'을 지우는 한 줄(쓸 때와 같은 path라야 같은 쿠키로 알아봐요). 01 '설정' 아이콘 길게 누르기가 써요.
+// '들어가 봄'을 지우는 한 줄(쓸 때와 같은 path라야 같은 쿠키로 알아봐요). 01 설정 창(SettingsPanel)이 써요.
 export function seenClearLine(): string {
   return `${SEEN_COOKIE}=; path=/; max-age=0; samesite=lax`;
 }
