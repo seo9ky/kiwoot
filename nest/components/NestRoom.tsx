@@ -16,6 +16,7 @@ import type { TallyRow } from "@/lib/tally";
 // 시트 높이(05 반쯤 · 06 펼침 · 05-5 내림)를 여기서 들고 있어요.
 // 07 닫힌 둥지는 채팅 시트를 그리지 않아요(12/8 석이: 닫힌 둥지의 채팅은 누구에게도 보이지 않음).
 // 리포트(게시물 · 신호 · 공시)와 투표 결과만 보이고, 맨 아래에 키무새 안내 한 줄을 둬요.
+// 화면 맨 아래 입력창 자리는 남기되 잠가 둬요(12/8 석이 요청: 입력창이 아예 사라지면 어색함).
 export function NestRoom({
   nestId,
   open,
@@ -41,7 +42,7 @@ export function NestRoom({
 }) {
   const [mode, setMode] = useState<SheetMode>("half");
   const bottom = !open
-    ? 0
+    ? CLOSED_BAR_HEIGHT
     : mode === "mini"
       ? SHEET_HEIGHT.mini
       : SHEET_HEIGHT.half;
@@ -71,6 +72,7 @@ export function NestRoom({
           </div>
         )}
       </div>
+      {!open && <ClosedInputBar />}
       {open && (
         <ChatSheet
           nestId={nestId}
@@ -82,6 +84,23 @@ export function NestRoom({
         />
       )}
     </>
+  );
+}
+
+// 07 닫힌 둥지의 잠긴 입력창: 채팅 시트의 입력 줄(56px)과 같은 높이 · 모양으로 화면 아래에 붙어요.
+const CLOSED_BAR_HEIGHT = 56;
+
+function ClosedInputBar() {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px] border-t border-[#eeeef2] bg-white pb-[env(safe-area-inset-bottom)]">
+      <div className="flex h-[56px] items-center px-[12px] py-[8px]">
+        <p className="flex flex-1 items-center justify-center gap-[6px] rounded-[18px] bg-[#f5f5f5] px-[14px] py-[8px] text-[14px] leading-[20px] text-[#666]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/figma/05/icon-lock.svg" alt="" className="size-[14px]" />
+          둥지가 닫혀 이제는 채팅할 수 없어요
+        </p>
+      </div>
+    </div>
   );
 }
 

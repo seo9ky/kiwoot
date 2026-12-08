@@ -6,7 +6,8 @@ import { readScraps, setScrap } from "@/lib/marks";
 
 // 05 · 07 키무새 게시물 아래 줄: 하트(게시물 공감)와 스크랩(12/7 석이 요청).
 // 게시물 공감은 하트, 채팅 공감은 모이예요.
-// - 하트: DB(nest_likes, DB 변경 22번)에 한 사람 1번, 다시 누르면 취소. 열린 둥지에서만 누르고, 닫힌 둥지는 수만 보여요.
+// - 하트: DB(nest_likes, DB 변경 22번)에 한 사람 1번, 다시 누르면 취소. 닫힌 둥지도 눌러요(12/8 석이 요청, DB 변경 32번.
+//   32번 전에는 DB가 'closed'로 막아 토스트가 떠요).
 //   수는 DB가 센 값만 써요(nest_like_info). 못 읽으면 수를 빼요.
 // - 스크랩: 08 카드의 알과 같은 표시예요(이 브라우저에만 남아요, lib/marks.ts). 09 '스크랩한 둥지만'에 들어가요.
 
@@ -45,13 +46,7 @@ function Bookmark({ on }: { on: boolean }) {
   );
 }
 
-export function PostActions({
-  nestId,
-  open,
-}: {
-  nestId: number;
-  open: boolean;
-}) {
+export function PostActions({ nestId }: { nestId: number }) {
   const [likes, setLikes] = useState<number | null>(null);
   const [liked, setLiked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -94,10 +89,6 @@ export function PostActions({
 
   async function pressLike() {
     if (busy) return;
-    if (!open) {
-      setToast(FAIL.closed);
-      return;
-    }
     const db = getSupabaseBrowser();
     if (!db) {
       setToast(LIKE_FAIL);
