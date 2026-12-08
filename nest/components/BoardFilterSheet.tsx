@@ -278,7 +278,7 @@ function MainSheet({
       />
       <ToggleRow
         title="참여한 둥지만"
-        sub="투표 · 채팅 · 모이 주기를 한 둥지"
+        sub="열려 있을 때 들어가 투표 · 채팅 · 모이를 남긴 둥지"
         on={draft.joinedOnly}
         onChange={(v) => setDraft({ ...draft, joinedOnly: v })}
       />
