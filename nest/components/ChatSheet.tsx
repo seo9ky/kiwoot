@@ -11,6 +11,13 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import {
+  dragHeight,
+  releaseMode,
+  TAP,
+  type SheetHeights,
+  type SheetMode,
+} from "@/lib/sheet-drag";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { editChat, explainChat, sendChat } from "@/app/nest/[id]/chat-actions";
 import {
@@ -73,14 +80,13 @@ import {
 // 머리의 수: 모이·채팅은 nest_activity(). 사람 수는 열린 둥지면 지금 채팅방에 있는 사람(채널 'nest:<id>:people'의 presence, DB 변경 21번),
 // 닫힌 둥지면 참여한 사람 nest_people()(DB 변경 20번 전이면 빼요).
 
-export type SheetMode = "mini" | "half" | "full";
+export type { SheetMode } from "@/lib/sheet-drag";
 
 // 시트 높이(홈 막대 자리 safe-area는 빼고). 피그마 05: 손잡이 16 + 머리 40 + 목록 178 + 입력창 52
 export const SHEET_HEIGHT = { mini: 56, half: 286 } as const;
 
 const PAGE_SIZE = 50;
 const MAX_LINES = 300; // 화면에 들고 있는 최근 채팅 줄
-const DRAG_STEP = 40;
 const NOTICE_MS = 5000; // 안내 줄이 저절로 사라지는 시간
 const COUNTS_GAP = 3000; // 머리 수를 다시 읽는 가장 짧은 간격(throttle)
 const INFO_DELAY = 800; // 줄 정보(모이 수·배지·내 글)를 모아 읽는 시간
@@ -281,22 +287,6 @@ function mergeFreezes(prev: FreezeInfo[], rows: FreezeRow[]): FreezeInfo[] {
     .slice(0, 10);
 }
 
-const UP: Record<SheetMode, SheetMode> = {
-  mini: "half",
-  half: "full",
-  full: "full",
-};
-const DOWN: Record<SheetMode, SheetMode> = {
-  mini: "mini",
-  half: "mini",
-  full: "half",
-};
-const TAP: Record<SheetMode, SheetMode> = {
-  mini: "half",
-  half: "full",
-  full: "half",
-};
-
 export function ChatSheet({
   nestId,
   open,
@@ -377,7 +367,15 @@ export function ChatSheet({
   const linesRef = useRef<ChatLine[]>([]);
   const sanctionRef = useRef<MySanction | null>(null);
   const prepend = useRef<{ height: number; top: number } | null>(null);
-  const drag = useRef<{ y: number } | null>(null);
+  const drag = useRef<{
+    id: number;
+    y: number;
+    start: number;
+    heights: SheetHeights;
+  } | null>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  // 끄는 동안 시트 높이(px). 놓으면 null로 돌아가 세 높이 가운데 하나로 붙어요.
+  const [dragH, setDragH] = useState<number | null>(null);
   const noticeSeq = useRef(0);
   const infoQueue = useRef(new Set<number>());
   const infoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1463,17 +1461,51 @@ export function ChatSheet({
     });
   }
 
-  // 손잡이·머리를 위아래로 끌면 시트가 한 칸씩 올라가고 내려가요. 누르면 05 ↔ 06.
-  function dragStart(e: ReactPointerEvent) {
-    drag.current = { y: e.clientY };
+  // 손잡이·머리를 위아래로 끌면 시트가 손가락·마우스를 따라 움직이고, 놓으면 가장 가까운
+  // 높이(접힘 · 중간 · 전체)에 붙어요. 누르면 05 ↔ 06. 마우스는 손잡이 밖에서 놓아도 끝나게
+  // 누른 순간 포인터를 붙잡아요(setPointerCapture). 손가락은 원래 저절로 붙잡혀요.
+  function dragStart(e: ReactPointerEvent<HTMLElement>) {
+    if (e.pointerType === "mouse") {
+      if (e.button !== 0) return;
+      e.preventDefault(); // 끄는 동안 글자가 선택되거나 그림이 끌려 나가지 않게
+    }
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    // 중간 · 접힘 높이에는 홈 막대 자리(아래 여백)가 더해져 있어요. 전체는 화면 높이로 어림해요.
+    const pad = parseFloat(getComputedStyle(sheet).paddingBottom) || 0;
+    drag.current = {
+      id: e.pointerId,
+      y: e.clientY,
+      start: sheet.getBoundingClientRect().height,
+      heights: {
+        mini: SHEET_HEIGHT.mini + pad,
+        half: SHEET_HEIGHT.half + pad,
+        full: window.innerHeight,
+      },
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 붙잡지 못해도 손잡이 위에서 놓으면 그대로 돼요.
+    }
   }
-  function dragEnd(e: ReactPointerEvent) {
-    if (!drag.current) return;
-    const dy = e.clientY - drag.current.y;
+  function dragMove(e: ReactPointerEvent<HTMLElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dy = e.clientY - d.y;
+    if (dragH === null && Math.abs(dy) < 4) return; // 누르기만 할 때는 흔들지 않아요
+    setDragH(dragHeight(d.start, dy, d.heights));
+  }
+  function dragEnd(e: ReactPointerEvent<HTMLElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    if (dy < -DRAG_STEP) onMode(UP[mode]);
-    else if (dy > DRAG_STEP) onMode(DOWN[mode]);
-    else if (Math.abs(dy) < 8) onMode(TAP[mode]);
+    setDragH(null);
+    onMode(releaseMode(mode, d.start, e.clientY - d.y, d.heights));
+  }
+  function dragCancel() {
+    drag.current = null;
+    setDragH(null);
   }
 
   // 목록 줄: 채팅과 키무새 안내 줄(얼림 · 남의 조치)을 시각 순서로
@@ -1531,8 +1563,9 @@ export function ChatSheet({
   return (
     <section
       aria-label={open ? "실시간 채팅" : "채팅 기록"}
-      className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-[440px] -translate-x-1/2 flex-col overflow-hidden rounded-t-[24px] bg-white pb-[env(safe-area-inset-bottom)] tracking-[-0.02em] shadow-[0_-4px_16px_rgba(34,20,90,0.06)] transition-[height] duration-300 ease-out"
-      style={{ height: sheetHeight }}
+      ref={sheetRef}
+      className={`fixed bottom-0 left-1/2 z-50 flex w-full max-w-[440px] -translate-x-1/2 flex-col overflow-hidden rounded-t-[24px] bg-white pb-[env(safe-area-inset-bottom)] tracking-[-0.02em] shadow-[0_-4px_16px_rgba(34,20,90,0.06)] ${dragH === null ? "transition-[height] duration-300 ease-out" : ""}`}
+      style={{ height: dragH === null ? sheetHeight : `${dragH}px` }}
     >
       <SheetHeader
         open={open}
@@ -1542,8 +1575,9 @@ export function ChatSheet({
         counts={counts && { ...counts, people: open ? here : counts.people }}
         onToggle={() => onMode(TAP[mode])}
         onDragStart={dragStart}
+        onDragMove={dragMove}
         onDragEnd={dragEnd}
-        onDragCancel={() => (drag.current = null)}
+        onDragCancel={dragCancel}
       />
 
       {!open && mode !== "mini" && (

@@ -42,6 +42,7 @@ export function SheetHeader({
   counts,
   onToggle,
   onDragStart,
+  onDragMove,
   onDragEnd,
   onDragCancel,
 }: {
@@ -51,15 +52,18 @@ export function SheetHeader({
   closesAt: string;
   counts: Counts | null;
   onToggle: () => void;
-  onDragStart: (e: ReactPointerEvent) => void;
-  onDragEnd: (e: ReactPointerEvent) => void;
+  onDragStart: (e: ReactPointerEvent<HTMLElement>) => void;
+  onDragMove: (e: ReactPointerEvent<HTMLElement>) => void;
+  onDragEnd: (e: ReactPointerEvent<HTMLElement>) => void;
   onDragCancel: () => void;
 }) {
   return (
     <div
       onPointerDown={onDragStart}
+      onPointerMove={onDragMove}
       onPointerUp={onDragEnd}
       onPointerCancel={onDragCancel}
+      onLostPointerCapture={onDragCancel}
       className="shrink-0 cursor-grab touch-none select-none"
     >
       <button
