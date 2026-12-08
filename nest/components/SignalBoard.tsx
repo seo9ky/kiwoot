@@ -217,12 +217,12 @@ export function SignalBoard({
 
   // 05-4·05-5: 보유순이면 시연용 보유 종목을 위로(나머지는 시가총액순 그대로).
   // 05-6: 이름에 검색어가 들어간 종목만 남겨요.
-  const sorted = open ? sortByHolding(stocks, sort) : stocks;
+  const sorted = sortByHolding(stocks, sort);
   const q = query.trim();
   const shown = q
     ? sorted.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()))
     : sorted;
-  const showHeld = open && sort !== "cap";
+  const showHeld = sort !== "cap";
   const anyHeld = showHeld && stocks.some((r) => isDemoHeld(r.name));
   const votesTotal = Object.values(tally).reduce(
     (s, t) => s + t.up + t.down,
@@ -287,8 +287,9 @@ export function SignalBoard({
                     />
                   </button>
                 ))}
-              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요. */}
-              {open && !(searching || q) && (
+              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요.
+                  닫힌 둥지에도 둬요(12/8 석이 요청). */}
+              {!(searching || q) && (
                 <SortMenu value={sort} onChange={setSort} />
               )}
             </div>
@@ -316,9 +317,14 @@ export function SignalBoard({
             이름에 &quot;{q}&quot;가 들어간 종목이 없어요.
           </p>
         ) : (
+          // 12/8 석이 요청(스크롤이 잘 안 됨): 펼친 카드(닫힌 둥지 · 채팅을 내린 05-5 · 검색 중)는
+          // 목록 안에 따로 스크롤 상자를 두지 않고 화면 전체가 스크롤돼요. 상자 안 스크롤이 손가락을 붙잡아
+          // 화면이 안 움직이던 것을 막아요. 채팅 시트를 반쯤 올린 05만 212px 상자 안에서 스크롤해요.
           <ul
-            className={`flex flex-col overflow-y-auto overscroll-contain ${
-              expanded || q ? "" : "max-h-[212px]"
+            className={`flex flex-col ${
+              expanded || q
+                ? ""
+                : "max-h-[212px] touch-pan-y overflow-y-auto overscroll-y-contain"
             }`}
           >
             {shown.map((r, i) => {
