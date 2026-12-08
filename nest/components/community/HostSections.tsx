@@ -6,10 +6,12 @@ import {
   DEMO_TRADERS,
 } from "@/lib/demo-community";
 import { KrBadge } from "./Flags";
+import { ChatPreview, DiscussionActions, RefreshButton } from "./HostControls";
 import { Img } from "./Img";
 
 // 영웅문S# 커뮤니티 탭의 기존 영역(피그마 04의 키웃키웃 카드 아래). 바꾸지 않고 피그마 그대로 옮겼어요.
-// 값은 모두 시연용(lib/demo-community.ts)이고, 누르는 기능은 연결하지 않아요.
+// 값은 모두 시연용(lib/demo-community.ts)이에요. 누르면 반응하는 곳은 세 가지뿐이에요(12/8 동동 요청, 석이 확인, HostControls.tsx):
+// 인기 채팅방의 새로고침(아이콘이 한 바퀴 돎) · 미리보기 채팅(그 종목의 종목방 자리 표시가 열림) · 토론 카드의 하트와 스크랩(눌렀다는 표시).
 // 피그마에서 바꾼 것: 영역 제목 옆 '시연용' 표시, 좁은 폰(440px보다 좁음)에서 넘치지 않게 줄어드는 칸.
 
 const TITLE = "whitespace-nowrap text-[22px] font-bold leading-[1.2] tracking-[-0.44px] text-[#222]";
@@ -58,7 +60,7 @@ function SectionHead({ title, icon }: { title: string; icon: "refresh" | "chevro
     <div className="flex w-full shrink-0 items-center justify-between">
       <Title>{title}</Title>
       {icon === "refresh" ? (
-        <Img src="/figma/04/icon-refresh.svg" width={24} height={24} className="block size-[24px] shrink-0" />
+        <RefreshButton />
       ) : (
         <Img src="/figma/04/icon-chevron.svg" width={16} height={16} className="block size-[16px] shrink-0" />
       )}
@@ -125,10 +127,7 @@ function ChatRooms() {
               </span>
             </div>
           </div>
-          <div className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] font-normal leading-[1.2] tracking-[-0.3px]">
-            <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{r.nick}</span>
-            <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{r.message}</span>
-          </div>
+          <ChatPreview name={r.name} nick={r.nick} message={r.message} />
         </div>
       ))}
       <div className="flex w-full shrink-0 items-center justify-center gap-[6px] pt-[4px]">
@@ -179,15 +178,7 @@ function Discussions() {
               ))}
             </div>
             <div className="min-h-px w-px flex-[1_0_0]" />
-            <div className="flex w-full shrink-0 items-center gap-[6px]">
-              <Img src="/figma/04/icon-heart.svg" width={20} height={20} className="block size-[20px] shrink-0" />
-              <span className={`${SUB14} text-[#b6b6b6]`}>{d.likes}</span>
-              <span className="h-px w-[12px] shrink-0" />
-              <Img src="/figma/04/icon-comment.svg" width={20} height={20} className="block size-[20px] shrink-0" />
-              <span className={`${SUB14} text-[#b6b6b6]`}>{d.comments}</span>
-              <span className="h-px min-w-px flex-[1_0_0]" />
-              <Img src="/figma/04/icon-bookmark.svg" width={20} height={20} className="block size-[20px] shrink-0" />
-            </div>
+            <DiscussionActions likes={d.likes} comments={d.comments} />
           </article>
         ))}
       </div>

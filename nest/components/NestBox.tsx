@@ -90,7 +90,7 @@ export function NestBox({
   );
 }
 
-// 05 · 07과 같은 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만)
+// 05 · 07과 같은 머리: 뒤로 · 키웃키웃 로고(누르면 04로) · 더보기(모양만)
 export function BoxHeader() {
   return (
     <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
@@ -101,12 +101,18 @@ export function BoxHeader() {
       >
         <Img src="/figma/04/icon-back.svg" className="size-[30px]" />
       </Link>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/figma/04/kiwoot-logo.svg"
-        alt="키웃키웃"
-        className="pointer-events-none absolute top-[12px] left-1/2 h-[20px] w-[80px] -translate-x-1/2"
-      />
+      <Link
+        href="/community"
+        aria-label="키웃키웃 홈으로"
+        className="absolute top-[12px] left-1/2 h-[20px] w-[80px] -translate-x-1/2 after:absolute after:-inset-[12px] after:content-['']"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/figma/04/kiwoot-logo.svg"
+          alt=""
+          className="block h-[20px] w-[80px]"
+        />
+      </Link>
       <span
         aria-hidden
         className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"

@@ -2,11 +2,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BottomMenu } from "@/components/community/HostChrome";
 import { KrBadge } from "@/components/community/Flags";
+import { AccountCard, BellButton, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
 
 // 피그마 03 · 영웅문S# 앱 홈 · 주식 탭. 키웃키웃이 들어가기 전의 영웅문S# 화면이라 피그마 그대로 옮겼어요.
-// 값(계좌, 종목, 등락률, 지수, 상장 종목, 랭킹)은 모두 피그마의 시연용 값이고 누르는 기능은 없어요.
-// 누를 수 있는 것은 뒤로(01 홈 화면)와 '커뮤니티' 탭(04)뿐이에요.
+// 값(계좌, 종목, 등락률, 지수, 상장 종목, 랭킹)은 모두 피그마의 시연용 값이에요.
+// 누를 수 있는 것은 뒤로(01 홈 화면), '커뮤니티' 탭(04), 그리고 눌렀다는 표시만 하는 두 곳이에요(12/8 동동 요청, 석이 확인,
+// components/community/HostControls.tsx): 머리 줄의 종(알림 끔 표시), 내계좌의 눈 아이콘('0원' ↔ '-원'),
+// '지금 이 순간' · '오늘의 시장'의 새로고침(아이콘이 한 바퀴 돎).
 // 상태 표시줄과 홈 표시는 휴대폰이 그려 주는 자리라 그리지 않아요.
 
 const A = "/figma/03";
@@ -167,7 +170,7 @@ function Service({ title, desc, isNew = false, children }: { title: string; desc
 
 function Header() {
   return (
-    <div className="flex h-[38px] w-full shrink-0 items-center justify-between overflow-clip pr-[18.5px] pl-[15px]">
+    <div className="flex h-[38px] w-full shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
       <Link
         href="/"
         aria-label="휴대폰 홈 화면으로"
@@ -175,8 +178,8 @@ function Header() {
       >
         <Img src={`${A}/icon-back.svg`} width={30} height={30} className="block size-[30px]" />
       </Link>
-      <div aria-hidden className="flex shrink-0 items-center gap-[20px] overflow-clip">
-        <div className="flex shrink-0 items-center overflow-clip rounded-[18px] border border-solid border-[#dfe0e5] bg-white p-[3px]">
+      <div className="flex shrink-0 items-center gap-[20px]">
+        <div aria-hidden className="flex shrink-0 items-center overflow-clip rounded-[18px] border border-solid border-[#dfe0e5] bg-white p-[3px]">
           <span className="flex items-center rounded-[15px] bg-linear-to-r from-[#6e5cff] to-[#c643fe] px-[8px] py-[4px] text-[14px] font-bold leading-[20px] tracking-[-0.28px] text-white">
             일반
           </span>
@@ -184,8 +187,8 @@ function Header() {
             간편
           </span>
         </div>
-        <Img src={`${A}/icon-bell.svg`} width={29} height={29} className="block size-[29px] shrink-0" />
-        <Img src={`${A}/icon-more.svg`} width={15} height={30} className="block h-[30px] w-[15px] shrink-0" />
+        <BellButton />
+        <Img aria-hidden src={`${A}/icon-more.svg`} width={15} height={30} className="block h-[30px] w-[15px] shrink-0" />
       </div>
     </div>
   );
@@ -243,37 +246,13 @@ function Body() {
         </span>
       </div>
 
-      {/* 내계좌(가짜 번호 · 0원, 시연용) */}
-      <div className={`${CARD} gap-[9px] pt-[27px] pb-[21px]`}>
-        <div className="flex w-full items-center gap-[10px]">
-          <span className="flex items-center justify-center rounded-[12px] bg-[#f0ebfc] px-[13.5px] py-px text-[15px] font-medium leading-[22px] tracking-[-0.3px] text-[#6a42de]">
-            내계좌
-          </span>
-          <span className="truncate text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#222]">1234-5678 [위탁종합]</span>
-          <Img src={`${A}/icon-account-chevron.svg`} width={24} height={19} className="block h-[19.2px] w-[24.2px] shrink-0" />
-          <span className="h-px min-w-px flex-1" />
-          <Img src={`${A}/icon-copy.svg`} width={24} height={20} className="block h-[20px] w-[24px] shrink-0" />
-          <Img src={`${A}/icon-eye.svg`} width={22} height={22} className="block size-[22px] shrink-0" />
-        </div>
-        <span className="h-px w-full bg-[#e2e2e2]" />
-        <div className="flex h-[37px] w-full items-center justify-between pt-[11px] whitespace-nowrap">
-          <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">국내주식 평가금액</span>
-          <span className="text-[19px] font-bold leading-[23px] tracking-[-0.38px] text-[#222]">0원</span>
-        </div>
-        <div className="flex w-full items-center justify-between whitespace-nowrap">
-          <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">총 평가손익</span>
-          <span className="text-[19px] font-bold leading-[23px] tracking-[-0.38px] text-[#222]">0원</span>
-        </div>
-        <div className="flex w-full items-center justify-center gap-[6px] pt-[10px]">
-          <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">펼치기</span>
-          <Img src={`${A}/icon-expand.svg`} width={21} height={21} className="block size-[20.8px]" />
-        </div>
-      </div>
+      {/* 내계좌(가짜 번호 · 0원, 시연용). 눈 아이콘을 누르면 '0원'이 '-원'으로 바뀌어요(12/8). */}
+      <AccountCard />
 
       <div className={`${CARD} gap-[11px] pt-[28px] pb-[22px]`}>
         <div className="flex w-full items-center justify-between pb-[10px]">
           <Title demo>지금 이 순간</Title>
-          <Img src={`${A}/icon-refresh.svg`} width={24} height={24} className="block size-[24px]" />
+          <RefreshButton />
         </div>
         <div className="flex h-[47px] w-full items-start gap-[7px] overflow-x-auto overflow-y-clip pb-[8px] [scrollbar-width:none]">
           <Chip on>실시간조회</Chip>
@@ -309,7 +288,7 @@ function Body() {
             <Title demo>오늘의 시장</Title>
             <Img src={`${A}/icon-info.svg`} width={16} height={16} className="block size-[16px]" />
           </div>
-          <Img src={`${A}/icon-refresh.svg`} width={24} height={24} className="block size-[24px]" />
+          <RefreshButton />
         </div>
         <div className="flex w-full items-start gap-[10px] leading-[1.2] whitespace-nowrap">
           {[

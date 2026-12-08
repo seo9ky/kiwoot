@@ -411,7 +411,7 @@ export function SignalBoard({
       )}
       {room && (
         <StockRoom
-          row={room}
+          name={room.name}
           onClosed={() => {
             setRoom(null);
             rowRef.current?.focus();
@@ -1065,7 +1065,16 @@ const ROOM_BARS = [
   96, 150, 70, 188, 120, 84, 210, 132, 60, 174, 110, 146, 92, 200, 128, 76,
 ];
 
-function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
+// 04 '실시간 인기 채팅방'의 미리보기 채팅에서도 열어요(12/8, components/community/HostControls.tsx).
+export function StockRoom({
+  name,
+  backLabel = "둥지로 돌아가기",
+  onClosed,
+}: {
+  name: string;
+  backLabel?: string;
+  onClosed: () => void;
+}) {
   const backRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -1098,7 +1107,7 @@ function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
           ref={backRef}
           type="button"
           onClick={back}
-          aria-label="둥지로 돌아가기"
+          aria-label={backLabel}
           className="relative size-[30px] shrink-0 after:absolute after:-inset-[7px] after:content-['']"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1108,7 +1117,7 @@ function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
           id={titleId}
           className="min-w-0 flex-1 truncate text-[18px] leading-[24px] font-medium text-[#222]"
         >
-          {row.name} 종목방
+          {name} 종목방
         </h2>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -1139,7 +1148,7 @@ function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
           className="size-[28px]"
         />
         <span className="min-w-0 flex-1 truncate text-[16px] leading-[1.2] font-medium text-[#1c4fde]">
-          {row.name}
+          {name}
         </span>
         <span className="flex shrink-0 rounded-[14px] bg-[#f5f5f5] p-[3px] text-[12px] leading-[1.2]">
           <span className="px-[10px] py-[4px] text-[#666]">국내</span>
