@@ -1,0 +1,176 @@
+"use client";
+
+// 05-1 종목 시트 '관련 공시'(12/8 석이 요청, 과거 신호와 투표 사이). DB 함수 stock_disclosures()(DB 변경 30번)로 읽어요.
+// 둥지가 닫힌 때(열려 있으면 지금)까지 60일 안에 그 종목이 낸 공시를 새것부터 3개.
+// 공시마다: 출처(SEC · DART) · 무슨 공시인지(AI 제목, 없으면 항목 이름) · 양식 · 접수일 · AI 요약(사실만, 숫자 없이).
+// AI 요약에는 'AI 요약' 표시와 '원문 보기'를 늘 같이 둬요. 숫자는 원문에서 봐요.
+// 30번 전이거나 못 읽으면 칸을 빼요. 공시는 신호 · 투표와 서로 읽지 않아요.
+
+import { useEffect, useState } from "react";
+import { getSupabaseBrowser } from "@/lib/supabase-browser";
+import { disclosureMeta, toDisclosures, type Disclosure } from "@/lib/disclosures";
+
+export function StockDisclosures({
+  nestId,
+  stockId,
+}: {
+  nestId: number;
+  stockId: string;
+}) {
+  const [list, setList] = useState<Disclosure[] | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+
+  useEffect(() => {
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await db.rpc("stock_disclosures", {
+          p_nest_id: nestId,
+          p_stock_id: stockId,
+          p_limit: 3,
+        });
+        if (!cancelled && !error) setList(toDisclosures(data));
+      } catch {
+        // 칸을 빼요
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [nestId, stockId]);
+
+  if (!list) return null;
+
+  return (
+    <section
+      aria-label="관련 공시"
+      className="flex flex-col gap-[12px] rounded-[16px] bg-[#fafafc] p-[16px]"
+    >
+      <div className="flex items-center justify-between gap-[8px]">
+        <h4 className="text-[18px] leading-[1.2] font-medium text-[#222]">
+          관련 공시
+        </h4>
+        <span className="text-[14px] leading-[1.2] text-[#666]">
+          최근 60일
+          {list.length > 0 && (
+            <>
+              {" "}
+              <b className="font-bold text-[#222]">{list.length}건</b>
+            </>
+          )}
+        </span>
+      </div>
+
+      {list.length === 0 ? (
+        <p className="text-[14px] leading-[19px] text-[#666]">
+          이 기간에 낸 공시가 없어요.
+        </p>
+      ) : (
+        <ul className="flex flex-col">
+          {list.map((d, i) => (
+            <DisclosureItem
+              key={d.id}
+              d={d}
+              first={i === 0}
+              expanded={open === d.id}
+              onToggle={() => setOpen(open === d.id ? null : d.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function DisclosureItem({
+  d,
+  first,
+  expanded,
+  onToggle,
+}: {
+  d: Disclosure;
+  first: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const meta = disclosureMeta(d);
+  return (
+    <li
+      className={`flex gap-[10px] ${first ? "" : "mt-[12px] border-t border-[#ececf2] pt-[12px]"}`}
+    >
+      <span
+        className={`mt-[1px] flex h-[24px] shrink-0 items-center rounded-[6px] px-[7px] text-[13px] font-bold tracking-normal ${
+          d.source === "sec"
+            ? "bg-[#f0ebfc] text-[#6a42de]"
+            : "bg-[#e9f0ff] text-[#2b54d6]"
+        }`}
+      >
+        {d.source === "sec" ? "SEC" : "DART"}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={d.summary ? expanded : undefined}
+          disabled={!d.summary}
+          className="flex flex-col gap-[3px] text-left disabled:cursor-default"
+        >
+          <span className="flex w-full items-start justify-between gap-[6px]">
+            <span className="text-[16px] leading-[22px] font-bold text-[#222]">
+              {d.headline}
+            </span>
+            {d.summary && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/figma/05/icon-chevron-16.svg"
+                alt=""
+                width={16}
+                height={16}
+                className={`mt-[3px] size-[16px] shrink-0 opacity-60 transition-transform ${
+                  expanded ? "-rotate-90" : "rotate-90"
+                }`}
+              />
+            )}
+          </span>
+          <span className="truncate text-[13px] leading-[18px] text-[#888]">
+            {meta}
+          </span>
+          {d.summary && (
+            <span
+              className={`text-[14px] leading-[20px] text-[#444] ${
+                expanded ? "" : "line-clamp-2"
+              }`}
+            >
+              {d.summary}
+            </span>
+          )}
+        </button>
+        <span className="flex items-center justify-between gap-[8px]">
+          {d.summary ? (
+            <span className="flex items-center gap-[3px] text-[11px] leading-[16px] text-[#999]">
+              <i
+                aria-hidden
+                className="flex size-[12px] items-center justify-center rounded-full border border-[#bbb] text-[8px] leading-none font-bold not-italic"
+              >
+                !
+              </i>
+              AI 요약
+            </span>
+          ) : (
+            <span />
+          )}
+          <a
+            href={d.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative text-[13px] leading-[18px] font-medium text-[#6a42de] after:absolute after:-inset-[8px] after:content-['']"
+          >
+            원문 보기 &gt;
+          </a>
+        </span>
+      </div>
+    </li>
+  );
+}
