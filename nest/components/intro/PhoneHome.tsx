@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Img } from "@/components/community/Img";
-import { HoldToResetSeen } from "./HoldToResetSeen";
+import { SettingsPanel } from "./SettingsPanel";
 import { BottomLayer, IOS_FONT, SCREEN_H, Stage, STATUS_BAR, TopLayer, u } from "./Stage";
 
 // 피그마 01 · 아이폰 홈 화면. 시연은 여기서 시작해 영웅문S# 앱 아이콘을 눌러 들어가요(02 로딩 → 03 앱 홈 → 04).
 // 아이콘·바탕 그림은 모두 피그마에서 받은 것이고(public/figma/01), 쓰임은 준법 검토 필요예요.
-// 영웅문S# 말고는 누를 수 없어요('설정'을 길게 누르면 들어가 본 기록만 지워요). 상태 표시줄과 홈 막대는 휴대폰이 그려 주는 자리라 그리지 않아요.
+// 영웅문S#과 '설정'만 누를 수 있어요('설정'은 설정 창을 띄워요, SettingsPanel). 상태 표시줄과 홈 막대는 휴대폰이 그려 주는 자리라 그리지 않아요.
 // 자리와 크기는 실제 아이폰 홈 화면(440×956)과 같아요(12/7 석이가 준 스크린샷으로 확인: 아이콘 68,
 // 첫 줄 94, 칸 간격 100.67 · 줄 간격 108.67, 독은 아래 · 양옆 17). 앱 칸은 위에, 검색과 독은 아래에 붙여요(Stage.tsx).
 
@@ -51,7 +51,7 @@ function AppLabel({ name }: { name: string }) {
   );
 }
 
-// 피그마 '앱 아이콘'(68×68 그림 + 이름). '설정'은 길게 누르면 '들어가 봄'을 지워요(HoldToResetSeen).
+// 피그마 '앱 아이콘'(68×68 그림 + 이름). '설정'은 누르면 설정 창이 떠요(SettingsPanel).
 function AppIcon({ x, y, src, name }: { x: number; y: number; src: string; name: string }) {
   const content = (
     <>
@@ -60,7 +60,7 @@ function AppIcon({ x, y, src, name }: { x: number; y: number; src: string; name:
     </>
   );
   if (name === "설정") {
-    return <HoldToResetSeen style={at(x, y, 68, 87.375)}>{content}</HoldToResetSeen>;
+    return <SettingsPanel style={at(x, y, 68, 87.375)}>{content}</SettingsPanel>;
   }
   return (
     <div aria-hidden style={at(x, y, 68, 87.375)}>
