@@ -5,6 +5,8 @@
 //   npm run crowd:backfill -- --limit 1       닫힌 둥지 1개 · 종목방 1개만 넣어요(처음 한 번 확인용)
 //   npm run crowd:backfill -- --only nests    닫힌 둥지만(--only rooms: 종목방만)
 //   npm run crowd:backfill                    모두
+//   npm run crowd:backfill -- --engine-from 2026-12-09T16:35:00Z
+//                                             활동 엔진이 돌던 때 열려 있던 둥지는 엔진을 켠 시각 전까지만 채워요(아래)
 //
 // 하는 일
 //   1. 저장소 맨 위 .env의 NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SECRET_KEY를 node가 읽어요(npm 명령의 --env-file-if-exists).
@@ -15,6 +17,9 @@
 //      이름을 넣고 둥지 지킴이 규칙(lib/keeper/rules.ts)을 그대로 통과한 것만 써요. 외부 API는 부르지 않아요.
 //   4. DB 변경 36번의 crowd_vote · crowd_like · crowd_scrap · crowd_past_chat · crowd_feed · crowd_room_chat으로 넣어요
 //      (가상 이용자의 줄만, 한 번에 1,000줄까지, 기존 함수와 같은 검사). 최근에 열린 둥지부터 채워요.
+//   --engine-from: 활동 엔진(lib/crowd/run.ts)은 열린 둥지에 가상 채팅을 바로 넣어요. 그 둥지가 닫힌 뒤에는 가상 채팅이 있어
+//   보통은 '이미 채운 둥지'로 건너뛰어요. 이 옵션을 주면 그 시각에 열려 있던 둥지는 연 때부터 엔진을 켠 시각 전까지만 계획하고,
+//   계획의 첫 채팅 시각에 채팅이 있는지로 채웠는지 봐요(엔진이 넣은 줄은 그대로 둬요). 엔진을 처음 켠 시각은 docs/admin-guide.md.
 //   다시 돌려도 돼요: 가상 채팅이 있는 닫힌 둥지와 가상 글이 있는 종목방은 건너뛰어요. 새로 닫힌 둥지가 생기면 한 번 더 돌려요.
 //   처음 실패에서 멈춰요. 다시 돌리면 멈춘 둥지부터 이어서 채워요(투표 · 하트 · 스크랩 · 모이는 같은 줄을 두 번 넣지 않고,
 //   채팅은 둥지마다 한 번에 넣어서 반만 들어가지 않아요).
@@ -60,7 +65,7 @@ function stop(message) {
 }
 
 function parseArgs(argv) {
-  const opts = { dryRun: false, only: null, limit: Infinity };
+  const opts = { dryRun: false, only: null, limit: Infinity, engineFrom: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--dry-run") opts.dryRun = true;
@@ -72,6 +77,10 @@ function parseArgs(argv) {
       const n = Number(argv[++i]);
       if (!Number.isInteger(n) || n < 1) stop("--limit는 1 이상의 정수예요");
       opts.limit = n;
+    } else if (arg === "--engine-from") {
+      const t = Date.parse(argv[++i] ?? "");
+      if (!Number.isFinite(t)) stop("--engine-from 뒤에는 시각을 써요(예: 2026-12-09T16:35:00Z)");
+      opts.engineFrom = t;
     } else stop(`모르는 옵션이에요: ${arg}`);
   }
   return opts;
@@ -217,6 +226,20 @@ function statusOf(plan, c) {
   return "todo";
 }
 
+// 엔진이 돌던 때 열려 있던 둥지: 계획의 첫 채팅 시각에 채팅이 있으면 채운 둥지예요.
+// (서버 키는 채팅의 번호 · 둥지 · 시각만 읽어요. 글은 읽지 않아요.) 채팅 계획이 없으면 다른 줄 수로 봐요.
+async function engineStatusOf(supabase, plan, c) {
+  if (plan.chats.length === 0) return statusOf(plan, { ...c, chats: 0 });
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .select("id")
+    .eq("nest_id", plan.nestId)
+    .eq("created_at", plan.chats[0].at)
+    .limit(1);
+  if (error) stop(`둥지 ${plan.nestId}의 채팅 시각을 읽지 못했어요(${error.message})`);
+  return data.length > 0 ? "filled" : "todo";
+}
+
 const median = (xs) => {
   if (xs.length === 0) return 0;
   const s = xs.slice().sort((a, b) => a - b);
@@ -270,10 +293,16 @@ async function fillNests(supabase, world, opts, now) {
   const counts = await nestCounts(supabase, closed.map((n) => n.id));
   const items = closed
     .map((n) => {
-      const endsAt =
+      const closedAt =
         n.closed_at !== null && Date.parse(n.closed_at) < Date.parse(n.closes_at)
           ? n.closed_at
           : n.closes_at;
+      // --engine-from: 그 시각에 열려 있던 둥지는 엔진을 켠 시각 전까지만 계획해요.
+      const engine =
+        opts.engineFrom !== null &&
+        Date.parse(n.opened_at) < opts.engineFrom &&
+        opts.engineFrom < Date.parse(closedAt);
+      const endsAt = engine ? new Date(opts.engineFrom).toISOString() : closedAt;
       const plan = planNest(
         {
           id: n.id,
@@ -286,10 +315,16 @@ async function fillNests(supabase, world, opts, now) {
         NEST_BOOK,
       );
       const count = counts.get(n.id) ?? ZERO;
-      return { nest: n, plan, count, status: statusOf(plan, count) };
+      return { nest: n, plan, count, engine, status: engine ? null : statusOf(plan, count) };
     })
     .sort((a, b) => Date.parse(b.nest.opened_at) - Date.parse(a.nest.opened_at)); // 최근에 열린 둥지부터
 
+  for (const it of items) if (it.engine) it.status = await engineStatusOf(supabase, it.plan, it.count);
+  const engineCount = items.filter((it) => it.engine).length;
+  if (engineCount > 0)
+    console.log(
+      `엔진이 돌던 때 열려 있던 둥지 ${engineCount}개는 ${new Date(opts.engineFrom).toISOString()} 전까지만 채워요.`,
+    );
   const by = (s) => items.filter((it) => it.status === s);
   const todo = by("todo").slice(0, opts.limit);
   const feedsMissing = by("feeds_missing");
