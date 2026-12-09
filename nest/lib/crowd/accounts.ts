@@ -11,7 +11,8 @@ export const CROWD_COUNT = 300;
 export const CROWD_FACE_COUNT = 21;
 const SEED = 20261209;
 
-// 계정 주소: example.com은 문서용으로 비워 둔 주소라 메일이 가지 않아요. 비밀번호 없이 만들어 로그인할 수 없어요.
+// 계정 주소: example.com은 문서용으로 비워 둔 주소라 메일이 가지 않아요.
+// 비밀번호를 주지 않아 Supabase가 아무도 모르는 무작위 값을 넣어 두니 아무도 로그인할 수 없어요.
 export const CROWD_EMAIL_PATTERN = /^kiwoot-crowd-\d{3}@example\.com$/;
 
 export function crowdEmail(n: number): string {
