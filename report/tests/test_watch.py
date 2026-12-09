@@ -3,9 +3,11 @@
 돌리기: python3 -m unittest discover -s report/tests -t .
 """
 import datetime as dt
+import subprocess
 import unittest
+from unittest import mock
 
-from report.watch import FAST, SLOW, one_round, to_classify, to_open
+from report.watch import FAST, SLOW, module_run, one_round, to_classify, to_open
 
 NOW = dt.datetime(2026, 12, 8, 12, 0, tzinfo=dt.timezone.utc)
 
@@ -188,6 +190,16 @@ class SameEventGateTest(unittest.TestCase):
         self.assertNotIn(["report.thumbnail"], calls)
         got, calls = self.run_round(rest, build_code=3, memo=memo)
         self.assertNotIn(["report.build", "--open", "70"], calls)
+
+
+class ModuleRunTest(unittest.TestCase):
+    def test_child_gets_empty_stdin(self):
+        # 켠 터미널이 닫혀도 자식 파이썬이 끊긴 입력을 물려받아 죽지 않게 비워서 넘겨요(12/9).
+        with mock.patch("report.watch.subprocess.run") as run:
+            run.return_value.returncode = 3
+            self.assertEqual(module_run(["report.build", "--open", "1"]), 3)
+        self.assertEqual(run.call_args.args[0][1:], ["-m", "report.build", "--open", "1"])
+        self.assertIs(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,9 @@
     uv run python -m report.watch --once --dry-run   한 바퀴: 무엇을 분류 · 열지 번호만 보여 줘요(수집 · 분류 · 열기 안 함)
     uv run python -m report.watch --once             한 바퀴 돌리기
     uv run python -m report.watch                    120초마다 계속(멈추기 Ctrl+C)
+
+터미널을 닫아도 계속 돌리려면(기록은 report/data/cache/watch.log, 끄기는 kill <번호>):
+    nohup caffeinate -i uv run python -u -m report.watch < /dev/null >> report/data/cache/watch.log 2>&1 &
 """
 from __future__ import annotations
 
@@ -114,8 +117,13 @@ def recent_peers(rest: Rest, now: dt.datetime, hours: float = PEER_HOURS) -> Lis
 
 
 def module_run(args: List[str]) -> int:
-    """`python -m <모듈> ...`을 이 파이썬으로 돌리고 끝 코드를 돌려줘요. 출력은 그대로 보여요."""
-    return subprocess.run([sys.executable, "-m", *args], check=False).returncode
+    """`python -m <모듈> ...`을 이 파이썬으로 돌리고 끝 코드를 돌려줘요. 출력은 그대로 보여요.
+
+    표준 입력은 비워서 넘겨요(12/9). watch를 켠 터미널이 닫히면 그 입력이 끊기고, 끊긴 입력을 물려받은
+    자식 파이썬은 시작하자마자 'init_sys_streams ... Bad file descriptor'로 죽어요. 12/9 09:42부터
+    수집이 바퀴마다 이렇게 실패했어요. 자식 명령(수집 · 분류 · 열기 · 그림)은 입력을 읽지 않아요.
+    """
+    return subprocess.run([sys.executable, "-m", *args], check=False, stdin=subprocess.DEVNULL).returncode
 
 
 def one_round(rest: Rest, run: Run, now: dt.datetime, slow_due: bool, dry_run: bool,
