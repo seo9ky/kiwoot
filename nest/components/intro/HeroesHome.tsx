@@ -173,7 +173,7 @@ function Service({ title, desc, isNew = false, children }: { title: string; desc
 
 function Header() {
   return (
-    <div className="flex h-[38px] w-full shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
+    <div className="flex h-[44px] w-full shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
       <Link
         href="/"
         aria-label="휴대폰 홈 화면으로"
