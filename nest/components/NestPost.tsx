@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DemoBadge } from "@/components/Notice";
 import { FollowButton } from "@/components/FollowButton";
 import { PostActions } from "@/components/PostActions";
@@ -43,33 +44,30 @@ export function NestPost({
   return (
     <article className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] py-[20px] tracking-[-0.02em] max-[400px]:px-[16px]">
       <div className="flex items-center gap-[10px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/06/kimusae.svg"
-          alt=""
-          className="size-[40px] shrink-0 rounded-full"
-        />
+        {/* 키무새 그림과 이름을 누르면 키무새 프로필(/kimusae)로 가요. 읽기 도구에는 이름 링크 하나만 읽혀요. */}
+        <Link
+          href="/kimusae"
+          aria-hidden
+          tabIndex={-1}
+          className="shrink-0 rounded-full active:opacity-70"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/figma/06/kimusae.svg"
+            alt=""
+            className="size-[40px] rounded-full"
+          />
+        </Link>
         <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
           <div className="flex items-center gap-[6px]">
-            <span className="text-[16px] leading-[23px] font-bold text-[#222]">
+            <Link
+              href="/kimusae"
+              aria-label="키무새 프로필 보기"
+              className="relative text-[16px] leading-[23px] font-bold text-[#222] after:absolute after:-inset-x-[4px] after:-inset-y-[8px] after:content-[''] active:opacity-70"
+            >
               키무새
-            </span>
-            <span className="flex items-center gap-[3px] rounded-[4px] bg-[#eef6ff] py-px pr-[5px] pl-[6px]">
-              <span className="text-[12px] leading-[17px] font-medium text-[#2d82fb]">
-                공식
-              </span>
-              <svg viewBox="0 0 10 10" className="size-[10px]" aria-hidden>
-                <circle cx="5" cy="5" r="5" fill="#2d82fb" />
-                <path
-                  d="M3 5.1 4.4 6.4 7 3.8"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
+            </Link>
+            <OfficialBadge />
             {isDemo && <DemoBadge />}
           </div>
           <span className="text-[14px] leading-[18px] text-[#999]">
@@ -127,6 +125,28 @@ export function NestPost({
 
       <PostActions nestId={nestId} />
     </article>
+  );
+}
+
+// 키무새 이름 옆 '공식' 배지. 게시물 작성자 줄과 키무새 프로필이 같이 써요.
+export function OfficialBadge() {
+  return (
+    <span className="flex shrink-0 items-center gap-[3px] rounded-[4px] bg-[#eef6ff] py-px pr-[5px] pl-[6px]">
+      <span className="text-[12px] leading-[17px] font-medium text-[#2d82fb]">
+        공식
+      </span>
+      <svg viewBox="0 0 10 10" className="size-[10px]" aria-hidden>
+        <circle cx="5" cy="5" r="5" fill="#2d82fb" />
+        <path
+          d="M3 5.1 4.4 6.4 7 3.8"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }
 

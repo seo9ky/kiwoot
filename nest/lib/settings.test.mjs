@@ -20,7 +20,7 @@ test("아이디는 앞 8자", () => {
 
 test("기록 이름은 앱이 쓰는 이름과 같아요", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = ["lib/marks.ts", "components/ChatSheet.tsx", "components/FollowButton.tsx", "lib/nickname.ts", "lib/avatars.ts"]
+  const src = ["lib/marks.ts", "components/ChatSheet.tsx", "components/FollowButton.tsx", "lib/nickname.ts", "lib/avatars.ts", "components/community/HostControls.tsx"]
     .map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))
     .join("\n");
   for (const k of [...MARK_KEYS, ...ACCOUNT_KEYS]) assert.ok(src.includes(`"${k}"`), k);

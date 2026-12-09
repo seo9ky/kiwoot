@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { draftNickname, savedNickname } from "@/lib/nickname";
@@ -120,17 +121,24 @@ function ClosedInputBar() {
   );
 }
 
-// 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 없는 둥지 화면(not-found.tsx)도 같이 써요.
+// 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 없는 둥지 화면(not-found.tsx)과 키무새 프로필도 같이 써요.
+// 로고를 누르면 키웃키웃 홈(04 커뮤니티 탭)으로 가요. 그림은 그대로 두고 누르는 범위만 넓혀요.
 export function NestHeader() {
   return (
     <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
       <BackButton />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/figma/04/kiwoot-logo.svg"
-        alt="키웃키웃"
-        className="pointer-events-none absolute top-[9px] left-1/2 h-[20px] w-[80px] -translate-x-1/2"
-      />
+      <Link
+        href="/community"
+        aria-label="키웃키웃 홈으로"
+        className="absolute top-[9px] left-1/2 h-[20px] w-[80px] -translate-x-1/2 after:absolute after:-inset-[12px] after:content-['']"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/figma/04/kiwoot-logo.svg"
+          alt=""
+          className="block h-[20px] w-[80px]"
+        />
+      </Link>
       <span
         aria-hidden
         className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"
