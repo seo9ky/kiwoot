@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { DbNotice, DemoBadge } from "@/components/Notice";
+import { DbNotice } from "@/components/Notice";
 import { NestHeader } from "@/components/NestRoom";
 import { getNestSource } from "@/lib/nests";
 import { parseNestId, postTime } from "@/lib/room";
@@ -54,7 +54,6 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     <article className="flex flex-col px-[24px] pt-[14px] tracking-[-0.02em] max-[400px]:px-[18px]">
       <p className="flex items-center gap-[6px] text-[13px] leading-[18px] text-[#999]">
         <span className="rounded-[4px] bg-[#f4f1ff] px-[6px] py-[1px] font-medium text-[#6a42de]">원문</span>
-        {s.isDemo && <DemoBadge />}
         <span className="min-w-0 truncate">{meta.join(" · ")}</span>
       </p>
       <h1 className="mt-[10px] text-[23px] leading-[31px] font-bold break-keep text-[#222]">{s.title}</h1>

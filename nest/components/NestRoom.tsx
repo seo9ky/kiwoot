@@ -27,7 +27,6 @@ export function NestRoom({
   stocks,
   minCases,
   initialTally,
-  isDemo,
   post,
 }: {
   nestId: number;
@@ -37,7 +36,6 @@ export function NestRoom({
   stocks: StockRow[];
   minCases: number;
   initialTally: TallyRow[] | null; // 닫힌 둥지의 투표 결과(서버가 미리 읽음, 못 읽었으면 null)
-  isDemo: boolean;
   post: ReactNode;
 }) {
   const [mode, setMode] = useState<SheetMode>("half");
@@ -69,7 +67,6 @@ export function NestRoom({
           minCases={minCases}
           initialTally={initialTally}
           expanded={!open || mode === "mini"}
-          isDemo={isDemo}
         />
       </div>
       {!open && <ClosedInputBar />}

@@ -221,9 +221,6 @@ function HostList({ kind, onClosed }: { kind: HostListKind; onClosed: () => void
         </button>
         <h2 className="flex min-w-0 items-center gap-[6px]">
           <span className="truncate text-[20px] font-bold leading-[1.2] tracking-[-0.4px] text-[#222]">{TITLES[kind]}</span>
-          <span className="shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]">
-            시연용
-          </span>
         </h2>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
@@ -342,9 +339,6 @@ function RankScreen({ onClosed }: { onClosed: () => void }) {
       </div>
       <p className="flex w-full shrink-0 items-center justify-end gap-[6px] px-[12px] py-[9px] text-[14px] leading-[1.2] tracking-[-0.28px] text-[#555]">
         기준 : 당일
-        <span className="shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]">
-          시연용
-        </span>
       </p>
       <div className={`${cols} h-[38px] w-full shrink-0 border-y border-solid border-[#d9d9df] bg-[#f3f3f6]`}>
         {["순위", "종목명", "기준시점주가", "기준시점등락률", "30초전대비율"].map((h) => (

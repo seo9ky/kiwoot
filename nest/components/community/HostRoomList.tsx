@@ -148,7 +148,7 @@ function RoomList({ market, onClosed }: { market: Market; onClosed: () => void }
     >
       <div className="flex h-[52px] shrink-0 items-center justify-end px-[16px]">
         <h2 id={titleId} className="sr-only">
-          실시간 인기 채팅방 전체 · {m.tab}(시연용)
+          실시간 인기 채팅방 전체 · {m.tab}
         </h2>
         <button
           ref={closeRef}
@@ -175,11 +175,6 @@ function RoomList({ market, onClosed }: { market: Market; onClosed: () => void }
             >
               <span className="flex items-center gap-[6px] text-[16px] font-bold text-[#222]">
                 {x.name}
-                {i === 0 && (
-                  <span className="rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] text-[#666]">
-                    시연용
-                  </span>
-                )}
               </span>
               <span className="flex items-baseline gap-[10px] whitespace-nowrap">
                 <span className="text-[18px] font-bold text-[#666]">{x.value}</span>

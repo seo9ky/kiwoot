@@ -55,7 +55,6 @@ export async function loadBox(): Promise<
     day: seoulDay(n.openedAt),
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
-      n.isDemo ? "시연용" : "",
       ...n.sectorNames,
       n.title,
       "열린",
@@ -81,7 +80,6 @@ export async function loadBox(): Promise<
     day: seoulDay(n.openedAt),
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
-      n.isDemo ? "시연용" : "",
       ...n.sectorNames,
       n.title,
       "닫힌",

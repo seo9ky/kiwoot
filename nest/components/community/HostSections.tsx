@@ -27,20 +27,12 @@ function Profile44({ kind }: { kind: "default" | "sample" }) {
   );
 }
 
-// 시연용 값이라는 표시. 다른 화면의 '시연용' 태그(회색 바탕)와 같은 모양을 제목 옆에 맞게 줄였어요.
-function DemoTag() {
-  return (
-    <span className="shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]">
-      시연용
-    </span>
-  );
-}
+// 화면의 '시연용' 표시는 12/9 석이 결정으로 뺐어요. 가상 값이라는 사실은 주석과 lib/demo-community.ts · docs/decisions.md에 남겨요.
 
 function Title({ children }: { children: string }) {
   return (
     <div className="flex shrink-0 items-center gap-[6px]">
       <h2 className={TITLE}>{children}</h2>
-      <DemoTag />
     </div>
   );
 }

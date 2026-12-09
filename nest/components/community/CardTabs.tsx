@@ -11,7 +11,6 @@ import { Img } from "./Img";
 // 알리미 카드의 글은 시연용이에요(lib/demo-community.ts의 DEMO_ALRIMI). 실제 공시 연동은 석이가 main에서 가져올 예정이라
 // 여기서는 화면만 만들어요. 탭은 화면을 보는 동안만 기억하고, 둥지 스토리 줄은 가려 두기만 해서 그대로 살아 있어요.
 
-const DEMO_TAG = "shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]";
 
 export function CardTabs({ children }: { children: ReactNode }) {
   const [alrimi, setAlrimi] = useState(false);
@@ -111,7 +110,6 @@ function AlrimiBody() {
           <article key={i} aria-label={`알림 ${i + 1} / ${DEMO_ALRIMI.length}`} className="flex w-full shrink-0 snap-start flex-col gap-[8px] px-[24px]">
             <span className="flex items-center gap-[6px]">
               <h3 className="min-w-0 truncate text-[18px] font-bold leading-[1.3] tracking-[-0.36px] text-[#222]">{a.title}</h3>
-              <span className={DEMO_TAG}>시연용</span>
             </span>
             <p className="line-clamp-2 text-[15.5px] leading-[1.45] tracking-[-0.31px] text-[#444]">{a.body}</p>
           </article>
