@@ -4,7 +4,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BURST, ENGINE, clampScale, feedsFor, nestPace, planBurst, planTick } from "./engine.ts";
+import {
+  BURST,
+  ENGINE,
+  changeFor,
+  chatAt,
+  chatPoolOf,
+  clampScale,
+  feedsFor,
+  nestPace,
+  planBurst,
+  planTick,
+  presenceOf,
+  rosterOf,
+} from "./engine.ts";
 import {
   BURST_REPEAT_LINES,
   FLAGGED_LINES,
@@ -13,6 +26,12 @@ import {
   NEST_STOCK_LINES,
   ROOM_LINES,
   ROOM_STOCK_LINES,
+  EDIT_ADDONS,
+  NEST_CHAT_DID,
+  NEST_CHAT_FELT,
+  NEST_CHAT_OPENERS,
+  NEST_CHAT_TAILS,
+  NEST_CHAT_WHEN,
   fillCrowdLine,
 } from "./lines.ts";
 import { applyRules } from "../keeper/rules.ts";
@@ -37,6 +56,16 @@ const BOOK = {
   roomStock: ROOM_STOCK_LINES,
   fill: fillCrowdLine,
   isShown,
+};
+// 12/10: 엮는 조각 · 고치기까지 쓰는 묶음(run.ts와 같아요)
+const FULL = {
+  ...BOOK,
+  when: NEST_CHAT_WHEN,
+  did: NEST_CHAT_DID,
+  felt: NEST_CHAT_FELT,
+  openers: NEST_CHAT_OPENERS,
+  tails: NEST_CHAT_TAILS,
+  editAddons: EDIT_ADDONS,
 };
 const USERS = Array.from({ length: 300 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
 const MIN = 60_000;
@@ -156,7 +185,7 @@ test("모이는 남의 가상 글에, 정한 몫과 위 끝 안에서, 글이 �
       assert.ok(f.at >= NOW + ENGINE.feedDelayMs[0] && f.at <= NOW + ENGINE.feedDelayMs[1]);
     }
   }
-  assert.ok(got / 2000 > 0.15 && got / 2000 < 0.25, `모이 받은 글 ${got / 2000}`);
+  assert.ok(Math.abs(got / 2000 - ENGINE.feedShare) < 0.05, `모이 받은 글 ${got / 2000}`);
 });
 
 test("지난 가상 글의 모이는 그 글이 받을 때가 이 바퀴에 들 때만 나와요(닫힌 둥지 글은 빼요)", () => {
@@ -166,7 +195,7 @@ test("지난 가상 글의 모이는 그 글이 받을 때가 이 바퀴에 들 
   assert.ok(feeds.length > 0);
   for (const f of feeds) {
     const c = chats.find((x) => x.id === f.messageId);
-    assert.ok(feedsFor(c, USERS).some((p) => p.userId === f.userId && p.at === f.at));
+    assert.ok(feedsFor(c, rosterOf(11, USERS)).some((p) => p.userId === f.userId && p.at === f.at), "그 둥지 무리에서");
   }
   assert.equal(tick([nestOf(12)], { recent: chats }).filter((a) => a.kind === "feed").length, 0);
 });
@@ -193,4 +222,104 @@ test("폭주 장면은 닫히기 전에 끝나요", () => {
   const nest = nestOf(11, { closesIn: 10_000 });
   for (const c of planBurst({ now: NOW, nest, users: USERS, book: BOOK, repeatLines: BURST_REPEAT_LINES, flaggedLines: [] }))
     assert.ok(c.at < NOW + 9_000);
+});
+
+// ── 12/10 석이 요청: 둥지마다 다른 글 · 참여자 50~200명 · 고친 글 · 지운 글 · 하트 오르내림 ──
+
+test("둥지마다 가상 참여자 무리는 50~200명이고, 그 둥지의 활동은 무리만 해요", () => {
+  const sizes = new Set();
+  for (let id = 1; id <= 60; id++) {
+    const roster = rosterOf(id, USERS);
+    assert.ok(roster.length >= ENGINE.roster[0] && roster.length <= ENGINE.roster[1], `무리 ${roster.length}`);
+    assert.equal(new Set(roster).size, roster.length);
+    sizes.add(roster.length);
+  }
+  assert.ok(sizes.size > 20, "둥지마다 크기가 달라요");
+  const nest = nestOf(11);
+  const roster = new Set(rosterOf(11, USERS));
+  for (let m = 0; m < 20; m++)
+    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 2, book: FULL })) {
+      if ("userId" in a) assert.ok(roster.has(a.userId), a.kind);
+      if (a.kind === "seen") for (const u of a.userIds) assert.ok(roster.has(u));
+    }
+});
+
+test("들어와 있는 사람은 무리 안에서 분마다 조금씩 바뀌고, 바퀴마다 한 번 남겨요", () => {
+  const roster = rosterOf(12, USERS);
+  const a = presenceOf(12, roster, 29_000_000);
+  const b = presenceOf(12, roster, 29_000_001);
+  assert.ok(a.length > roster.length * 0.2 && a.length <= roster.length);
+  const same = a.filter((u) => b.includes(u)).length;
+  assert.ok(same > a.length * 0.7, "한 분 사이에 대부분 그대로");
+  const seen = tick([nestOf(12)], { book: FULL }).filter((x) => x.kind === "seen");
+  assert.equal(seen.length, 1);
+});
+
+test("한 둥지의 하루치 글은 서로 다 달라요(둥지마다 순서도 달라요)", () => {
+  const nest = nestOf(15);
+  const pool = chatPoolOf(nest, FULL);
+  const seen = new Set();
+  for (let n = 0; n < 1440 * ENGINE.chatSlots; n += 1) {
+    const text = chatAt(nest.id, pool, FULL, n);
+    assert.ok(!seen.has(text), `같은 글 ${n}`);
+    seen.add(text);
+  }
+  const other = chatPoolOf(nestOf(16), FULL);
+  const first = (id, p) => Array.from({ length: 20 }, (_, n) => chatAt(id, p, FULL, n)).join("|");
+  assert.notEqual(first(15, pool), first(16, other));
+});
+
+test("엮은 글감은 모두 둥지 지킴이 규칙을 그대로 통과해요(섹터 62개 · 여러 종목 이름)", () => {
+  for (let i = 0; i < SECTORS.length; i += 2) {
+    const nest = { ...nestOf(20), sectors: SECTORS.slice(i, i + 2), stocks: STOCKS.slice(i * 20, i * 20 + 6).map((s, k) => ({ id: s.id, name: s.name, marketCap: (6 - k) * 1e9 })) };
+    for (const text of chatPoolOf(nest, FULL))
+      if (!isShown(text)) {
+        // 이름 자체가 규칙에 걸리는 종목은 엔진이 보내기 전에 건너뛰어요. 이름 없는 조각은 걸리면 안 돼요.
+        assert.ok(nest.stocks.some((s) => text.includes(s.name)), `걸린 글: ${text}`);
+      }
+  }
+  for (const o of NEST_CHAT_OPENERS) for (const t of NEST_CHAT_TAILS) assert.ok(isShown(`${o}원문부터 읽어 봤는데 볼 게 꽤 많네요${t}`));
+  for (const add of EDIT_ADDONS) assert.ok(isShown(`이번 발언은 어디서 처음 나온 거예요?${add}`), add);
+});
+
+test("엔진 글의 일부는 나중에 고치거나 지워요(지울 글에는 모이가 없어요)", () => {
+  let edits = 0;
+  let deletes = 0;
+  for (let id = 1; id <= 4000; id++) {
+    const chat = { id, nestId: 11, userId: USERS[id % 300], at: new Date(NOW).toISOString(), body: "원문 먼저 읽고 왔어요" };
+    const c = changeFor(chat, FULL);
+    if (!c) continue;
+    if (c.kind === "edit") {
+      edits += 1;
+      assert.ok(c.body.startsWith(chat.body) && c.body !== chat.body);
+      assert.ok(c.at >= NOW + ENGINE.editDelayMs[0] && c.at <= NOW + ENGINE.editDelayMs[1]);
+    } else {
+      deletes += 1;
+      assert.ok(c.at >= NOW + ENGINE.deleteDelayMs[0] && c.at <= NOW + ENGINE.deleteDelayMs[1]);
+    }
+  }
+  assert.ok(Math.abs(edits / 4000 - ENGINE.editShare) < 0.015, `고친 몫 ${edits / 4000}`);
+  assert.ok(Math.abs(deletes / 4000 - ENGINE.deleteShare) < 0.012, `지운 몫 ${deletes / 4000}`);
+  const chats = Array.from({ length: 400 }, (_, i) => ({ id: 9000 + i, nestId: 11, userId: rosterOf(11, USERS)[i % 50], at: new Date(NOW - 90_000).toISOString(), body: "원문 먼저 읽고 왔어요" }));
+  const acts = tick([nestOf(11)], { recent: chats, book: FULL });
+  const deleted = new Set(acts.filter((a) => a.kind === "delete").map((a) => a.messageId));
+  assert.ok(acts.some((a) => a.kind === "edit") || deleted.size > 0);
+  for (const a of acts) if (a.kind === "feed") assert.ok(!deleted.has(a.messageId) && changeFor(chats.find((c) => c.id === a.messageId), FULL)?.kind !== "delete");
+});
+
+test("하트는 오르내려요: 열린 둥지는 거두기를 섞고, 닫힌 둥지도 바퀴마다 몇 개를 움직여요", () => {
+  let up = 0;
+  let down = 0;
+  const closedNestIds = Array.from({ length: 300 }, (_, i) => 100 + i);
+  for (let m = 0; m < 60; m++) {
+    const acts = planTick({ now: NOW + m * MIN, nests: [nestOf(11)], users: USERS, recent: [], scale: 1, book: FULL, closedNestIds });
+    for (const a of acts) {
+      if (a.nestId < 100) continue;
+      if (a.kind === "like") up += 1;
+      else if (a.kind === "unlike") down += 1;
+      else assert.fail(`닫힌 둥지에는 하트만 ${a.kind}`);
+      assert.ok(a.at >= NOW + m * MIN && a.at < NOW + m * MIN + ENGINE.windowMs);
+    }
+  }
+  assert.ok(up > down * 0.9 && down > 0, `더함 ${up} · 거둠 ${down}`);
 });
