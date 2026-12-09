@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { draftNickname, savedNickname } from "@/lib/nickname";
@@ -39,7 +38,7 @@ export function NestRoom({
   post: ReactNode;
 }) {
   const [mode, setMode] = useState<SheetMode>("half");
-  // 반쯤 올린 시트의 높이(px, 홈 막대 자리 포함). 관련 종목 2종목 바로 아래 + 여백에서 시작해요(12/10 석이 요청).
+  // 반쯤 올린 시트의 높이(px, 홈 막대 자리 포함). 관련 종목 카드(2종목) 아래 끝 + 16px에서 시작해요(12/10 석이 요청).
   // 종목 상자를 재지 못하면 null이라 예전 높이(SHEET_HEIGHT.half)예요.
   const [halfHeight, setHalfHeight] = useState<number | null>(null);
   const onHalfEdge = useCallback((y: number | null) => {
@@ -96,8 +95,8 @@ export function NestRoom({
   );
 }
 
-// 반쯤 올린 시트: 종목 상자 아래 여백, 가장 낮은 높이(손잡이 · 머리 · 채팅 두어 줄 · 입력창이 들어가게).
-const HALF_GAP = 14;
+// 반쯤 올린 시트: 관련 종목 카드 아래 여백(종목 시트의 카드 사이 여백과 같은 16px), 가장 낮은 높이(손잡이 · 머리 · 채팅 두어 줄 · 입력창이 들어가게).
+const HALF_GAP = 16;
 const HALF_MIN = 220;
 
 // 07 닫힌 둥지의 잠긴 입력창: 열린 둥지의 입력 줄(InputBar)을 그대로 쓰고, 막힌 모양(자물쇠 + 안내)으로 둬요(12/8 석이 요청).
@@ -135,23 +134,20 @@ function ClosedInputBar() {
 }
 
 // 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 없는 둥지 화면(not-found.tsx)과 키무새 프로필도 같이 써요.
-// 로고를 누르면 키웃키웃 홈(04 커뮤니티 탭)으로 가요. 그림은 그대로 두고 누르는 범위만 넓혀요.
+// 가운데 로고는 제목이라 누르지 않아요(12/10 석이 요청. 12/8에는 04로 가는 링크였어요).
 export function NestHeader() {
   return (
     <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
       <BackButton />
-      <Link
-        href="/community"
-        aria-label="키웃키웃 홈으로"
-        className="absolute top-[9px] left-1/2 h-[20px] w-[80px] -translate-x-1/2 after:absolute after:-inset-[12px] after:content-['']"
-      >
+      {/* 가운데 키웃키웃 로고는 제목이에요. 누르지 않아요(12/10 석이 요청, 12/8에 04로 가던 링크를 뺌). */}
+      <div className="absolute top-[9px] left-1/2 h-[20px] w-[80px] -translate-x-1/2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/figma/04/kiwoot-logo.svg"
-          alt=""
+          alt="키웃키웃"
           className="block h-[20px] w-[80px]"
         />
-      </Link>
+      </div>
       <span
         aria-hidden
         className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"

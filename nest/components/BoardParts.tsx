@@ -83,7 +83,7 @@ export function useBoard(entries: BoardEntry[]) {
     filter,
     setFilter,
     sheet,
-    openSheet: () => setSheet("main"),
+    openSheet: (page: SheetPage = "main") => setSheet(page),
     closeSheet,
     filterButton,
     scraps,
@@ -236,6 +236,7 @@ export function FilterSheet({
       today={today}
       start={sheet}
       returnFocus={filterButton}
+      popup
       onApply={(f) => {
         setFilter(f);
         closeSheet();

@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -23,6 +25,9 @@ import {
 // 시트가 뜨면 초점이 시트로 가고, Tab은 시트 안에서만 돌고, Esc로 닫히고, 닫히면 연 버튼으로 돌아가요.
 
 const GRADIENT = "bg-linear-to-r from-[#6e5cff] to-[#c643fe]";
+// 미니 팝업 모양(12/10 석이 요청): 08 둥지 보관함은 필터 아이콘 아래 작은 목록에서 섹터 · 날짜를 고르면
+// 아래 시트 대신 화면 가운데 작은 창으로 떠요. 안의 내용(10 섹터 · 11 날짜)은 시트와 같아요.
+const PopupContext = createContext(false);
 export type SheetPage = "main" | "sector" | "date";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -35,6 +40,7 @@ export function BoardFilterSheet({
   returnFocus,
   onApply,
   onClose,
+  popup = false,
 }: {
   value: BoardFilter;
   sectors: string[]; // 섹터 이름 62개(정렬된 것)
@@ -44,6 +50,7 @@ export function BoardFilterSheet({
   returnFocus?: RefObject<HTMLElement | null>; // 연 버튼이 안 보이면 닫힌 뒤 초점이 갈 곳(조회 버튼)
   onApply: (f: BoardFilter) => void;
   onClose: () => void;
+  popup?: boolean; // 화면 가운데 작은 창으로(아래 시트 대신)
 }) {
   const [draft, setDraft] = useState<BoardFilter>(value);
   const [page, setPage] = useState<SheetPage>(start);
@@ -111,56 +118,58 @@ export function BoardFilterSheet({
   }, [page, direct, onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-center">
-      {/* 어두운 바탕을 누르면 닫혀요(손가락용). 화면 읽기 · 키보드는 시트의 닫기 버튼과 Esc를 써요. */}
-      <button
-        type="button"
-        aria-hidden
-        tabIndex={-1}
-        onClick={onClose}
-        className="absolute inset-0 bg-black/40"
-      />
-      <div
-        ref={box}
-        className="pointer-events-none relative flex w-full max-w-[440px] flex-col justify-end"
-      >
-        {page === "main" && (
-          <MainSheet
-            draft={draft}
-            setDraft={setDraft}
-            onSector={() => setPage("sector")}
-            onDate={() => setPage("date")}
-            onApply={() => onApply(draft)}
-            onClose={onClose}
-          />
-        )}
-        {page === "sector" && (
-          <SectorSheet
-            all={sectors}
-            initial={draft.sectors}
-            onApply={(s) => {
-              if (direct) return onApply({ ...draft, sectors: s });
-              setDraft({ ...draft, sectors: s });
-              setPage("main");
-            }}
-            onClose={back}
-          />
-        )}
-        {page === "date" && (
-          <DateSheet
-            initial={draft.day}
-            nestDays={nestDays}
-            today={today}
-            onApply={(d) => {
-              if (direct) return onApply({ ...draft, day: d });
-              setDraft({ ...draft, day: d });
-              setPage("main");
-            }}
-            onClose={back}
-          />
-        )}
+    <PopupContext.Provider value={popup}>
+      <div className="fixed inset-0 z-40 flex justify-center">
+        {/* 어두운 바탕을 누르면 닫혀요(손가락용). 화면 읽기 · 키보드는 시트의 닫기 버튼과 Esc를 써요. */}
+        <button
+          type="button"
+          aria-hidden
+          tabIndex={-1}
+          onClick={onClose}
+          className="absolute inset-0 bg-black/40"
+        />
+        <div
+          ref={box}
+          className={`pointer-events-none relative flex w-full max-w-[440px] flex-col ${popup ? "justify-center px-[20px]" : "justify-end"}`}
+        >
+          {page === "main" && (
+            <MainSheet
+              draft={draft}
+              setDraft={setDraft}
+              onSector={() => setPage("sector")}
+              onDate={() => setPage("date")}
+              onApply={() => onApply(draft)}
+              onClose={onClose}
+            />
+          )}
+          {page === "sector" && (
+            <SectorSheet
+              all={sectors}
+              initial={draft.sectors}
+              onApply={(s) => {
+                if (direct) return onApply({ ...draft, sectors: s });
+                setDraft({ ...draft, sectors: s });
+                setPage("main");
+              }}
+              onClose={back}
+            />
+          )}
+          {page === "date" && (
+            <DateSheet
+              initial={draft.day}
+              nestDays={nestDays}
+              today={today}
+              onApply={(d) => {
+                if (direct) return onApply({ ...draft, day: d });
+                setDraft({ ...draft, day: d });
+                setPage("main");
+              }}
+              onClose={back}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </PopupContext.Provider>
   );
 }
 
@@ -186,17 +195,24 @@ function Sheet({
   onApply: () => void;
   children: ReactNode;
 }) {
+  const popup = useContext(PopupContext);
   return (
     <section
       role="dialog"
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
-      className="pointer-events-auto flex max-h-[92dvh] w-full flex-col overflow-clip rounded-t-[28px] bg-white pb-[max(env(safe-area-inset-bottom),12px)] tracking-[-0.02em] outline-none"
+      className={`pointer-events-auto flex w-full flex-col overflow-clip bg-white tracking-[-0.02em] outline-none ${
+        popup
+          ? "max-h-[min(78dvh,620px)] rounded-[24px] pt-[8px] pb-[12px] shadow-[0_12px_40px_rgba(34,20,90,0.22)]"
+          : "max-h-[92dvh] rounded-t-[28px] pb-[max(env(safe-area-inset-bottom),12px)]"
+      }`}
     >
-      <div className="flex h-[16px] shrink-0 items-center justify-center">
-        <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
-      </div>
+      {!popup && (
+        <div className="flex h-[16px] shrink-0 items-center justify-center">
+          <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
+        </div>
+      )}
       <div className="flex h-[48px] shrink-0 items-center justify-between px-[20px]">
         <div className="flex items-center gap-[8px] whitespace-nowrap">
           <h2 className="text-[18px] leading-[26px] font-bold text-[#222]">
