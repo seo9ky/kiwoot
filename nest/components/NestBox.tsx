@@ -11,12 +11,13 @@ import {
 } from "@/components/BoardParts";
 import { Img } from "@/components/community/Img";
 import { pageCount, pageList, PAGE_SIZE } from "@/lib/board-filter";
-import { dragOffset, swipeTarget, WHEEL_MIN } from "@/lib/swipe-page";
+import { dragOffset, releaseTarget, WHEEL_MIN } from "@/lib/swipe-page";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안 '둥지 보관함'). 04 키웃키웃 카드 머리의 '둥지 전체' 아이콘에서 와요.
 // - 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 그 아래 왼쪽에 큰 제목, 오른쪽에 검색 · 필터 아이콘(05 리포트와 같은 모양).
 // - 닫힌 둥지만 두 칸 × 두 줄(한 페이지 4개), 아래 이전 · 페이지 번호 · 다음. 최근에 닫힌 순서예요.
 //   카드 묶음을 좌우로 끌거나(손가락 · 마우스) 트랙패드로 옆으로 밀어도 넘어가요(12/8 석이 요청, SwipePages).
+//   앞뒤 쪽이 옆에 붙어 있어 끄는 동안 이어 보이고, 놓으면 미끄러져 넘어가요(12/9 석이 요청).
 // - 검색 아이콘을 누르면 제목 옆에 검색창이 펼쳐져요. 필터 아이콘은 09 조회 시트(스크랩 · 참여 · 섹터 · 날짜).
 // - 카드 오른쪽 아래 책갈피는 스크랩이에요(이 브라우저에만, lib/marks.ts). 수는 세지 않아요.
 export function NestBox({
@@ -60,13 +61,14 @@ export function NestBox({
             current={current}
             pages={pages}
             onPage={(p) => setPage(p)}
-          >
-            <div className="grid grid-cols-2 gap-[10px]">
-              {slice.map((e) => (
-                <BoxCard key={e.id} entry={e} board={board} />
-              ))}
-            </div>
-          </SwipePages>
+            renderPage={(p) => (
+              <div className="grid grid-cols-2 gap-[10px]">
+                {shown.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE).map((e) => (
+                  <BoxCard key={e.id} entry={e} board={board} />
+                ))}
+              </div>
+            )}
+          />
         )}
         {pages > 1 && (
           <Pager
@@ -283,46 +285,96 @@ function useNarrow(): boolean {
   );
 }
 
-// 카드 묶음을 좌우로 넘겨요. 세로 스크롤은 브라우저에 맡기고(touch-action: pan-y), 옆으로 8px 넘게
-// 움직인 뒤에야 끌기로 봐요. 그래서 카드 · 책갈피를 그냥 누르는 것은 그대로 돼요. 끈 뒤에 오는 누름은 막아요.
+// 카드 묶음을 좌우로 넘겨요(12/9 석이 요청: 뚝뚝 끊기지 않고 앞뒤 쪽이 이어지게).
+// 앞 쪽 · 지금 쪽 · 다음 쪽을 한 줄에 나란히 그려 두고, 끄는 동안 줄 전체가 손가락을 따라와 옆 쪽이 보여요.
+// 놓으면 갈 쪽까지(또는 제자리로) 미끄러진 뒤에 쪽 번호를 바꿔요. 트랙패드 옆 밀기도 같은 모양으로 넘어가요.
+// 세로 스크롤은 브라우저에 맡기고(touch-action: pan-y), 옆으로 8px 넘게 움직인 뒤에야 끌기로 봐요.
+// 그래서 카드 · 책갈피를 그냥 누르는 것은 그대로 돼요. 끈 뒤에 오는 누름은 막아요.
+const SLIDE_MS = 280;
+const PAGE_GAP = 16;
+
 function SwipePages({
   current,
   pages,
   onPage,
-  children,
+  renderPage,
 }: {
   current: number;
   pages: number;
   onPage: (p: number) => void;
-  children: ReactNode;
+  renderPage: (p: number) => ReactNode;
 }) {
-  const start = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const start = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    dragging: boolean;
+    lastX: number;
+    lastT: number;
+    vx: number;
+  } | null>(null);
   const swallowClick = useRef(false);
   const wheel = useRef({ sum: 0, lockUntil: 0 });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
+  // 미끄러지는 중이면 갈 쪽(제자리로 돌아가면 current)
+  const [sliding, setSliding] = useState<number | null>(null);
+
+  const shown = [current - 1, current, current + 1].filter((p) => p >= 1 && p <= pages);
+  const at = shown.indexOf(current);
+  const goal = sliding === null ? at : shown.indexOf(sliding);
+
+  const slideTo = (to: number) => {
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setDragging(false);
+    setDx(0);
+    if (reduce) {
+      if (to !== current) onPage(to);
+      return;
+    }
+    setSliding(to);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      // 쪽 번호 바꾸기와 위치 되돌리기를 한 번에 그려서, 보이는 자리는 그대로예요.
+      setSliding(null);
+      if (to !== current) onPage(to);
+    }, SLIDE_MS);
+  };
 
   const end = (e: React.PointerEvent<HTMLDivElement>, cancel: boolean) => {
     const s = start.current;
     if (!s || s.id !== e.pointerId) return;
     start.current = null;
-    if (s.dragging) {
-      setDragging(false);
-      setDx(0);
-      if (!cancel) {
-        const to = swipeTarget(e.clientX - s.x, e.clientY - s.y, current, pages);
-        if (to !== null) onPage(to);
-      }
-    }
+    if (!s.dragging) return;
+    const width = box.current?.clientWidth ?? 0;
+    const to = cancel
+      ? null
+      : releaseTarget(e.clientX - s.x, e.clientY - s.y, s.vx, width, current, pages);
+    slideTo(to ?? current);
   };
 
   return (
     <div
-      className="touch-pan-y select-none"
+      ref={box}
+      className="touch-pan-y overflow-hidden select-none"
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (sliding !== null) return;
         swallowClick.current = false;
-        start.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+        start.current = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          dragging: false,
+          lastX: e.clientX,
+          lastT: e.timeStamp,
+          vx: 0,
+        };
       }}
       onPointerMove={(e) => {
         const s = start.current;
@@ -339,7 +391,11 @@ function SwipePages({
           setDragging(true);
           e.currentTarget.setPointerCapture(e.pointerId);
         }
-        setDx(dragOffset(mx, current, pages));
+        const dt = e.timeStamp - s.lastT;
+        if (dt > 0) s.vx = 0.8 * ((e.clientX - s.lastX) / dt) + 0.2 * s.vx;
+        s.lastX = e.clientX;
+        s.lastT = e.timeStamp;
+        setDx(dragOffset(mx, current, pages, box.current?.clientWidth ?? 0));
       }}
       onPointerUp={(e) => end(e, false)}
       onPointerCancel={(e) => end(e, true)}
@@ -355,20 +411,35 @@ function SwipePages({
         if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
         const w = wheel.current;
         const now = Date.now();
-        if (now < w.lockUntil) return;
+        if (now < w.lockUntil || sliding !== null) return;
         w.sum += e.deltaX;
         if (Math.abs(w.sum) < WHEEL_MIN) return;
         const to = w.sum > 0 ? current + 1 : current - 1;
         w.sum = 0;
         w.lockUntil = now + 600; // 한 번 밀기에 한 쪽만
-        if (to >= 1 && to <= pages) onPage(to);
-      }}
-      style={{
-        transform: dx ? `translateX(${dx}px)` : undefined,
-        transition: dragging ? "none" : "transform 200ms ease-out",
+        if (to >= 1 && to <= pages) slideTo(to);
       }}
     >
-      {children}
+      <div
+        className="flex items-start"
+        style={{
+          gap: PAGE_GAP,
+          transform: `translateX(calc(${-goal} * (100% + ${PAGE_GAP}px) + ${dx}px))`,
+          transition:
+            dragging || sliding === null ? "none" : `transform ${SLIDE_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`,
+        }}
+      >
+        {shown.map((p) => (
+          <div
+            key={p}
+            className="w-full shrink-0"
+            aria-hidden={p !== current || undefined}
+            inert={p !== current || undefined}
+          >
+            {renderPage(p)}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
