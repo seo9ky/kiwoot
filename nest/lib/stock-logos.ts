@@ -3,6 +3,7 @@
 // 없는 종목은 지금처럼 첫 글자 원이에요.
 export const STOCK_LOGOS: Record<string, string> = {
   K0001: "/logos/stocks/K0001.png", // SK하이닉스(피그마 04의 logo-skhynix.png로 만듦)
+  K0003: "/logos/stocks/K0001.png", // SK스퀘어(12/9 동동 요청: SK하이닉스와 같은 그림을 써요. 석이 확인 필요)
   K0002: "/logos/stocks/K0002.png", // 삼성전자(피그마 04의 logo-samsung.png)
   K0188: "/logos/stocks/K0188.png", // 하이브
   K0191: "/logos/stocks/K0191.png", // 에스엠
