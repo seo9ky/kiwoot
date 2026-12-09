@@ -46,6 +46,23 @@ uv run python -m report.watch --once
 uv run python -m report.watch
 ```
 
+## 지난 발언의 닫힌 둥지 (`report/past_nests.py`, 12/9 석이 요청)
+
+08 둥지 보관함에 2026년 1~9월 둥지를 채워요. 정부 계정 게시물(기본 출처 X · 트루스소셜) 가운데 분류됐고 섹터가 있는 발언마다 '그때 열렸다 24시간 뒤 닫힌' 둥지를 만들고(DB 함수 `open_past_nest`, DB 변경 33번), 리포트는 지금 둥지와 같은 규칙(`run_nest`)으로 채워요. 그 발언보다 앞선 기준일의 근거용 발언만 써서 답을 미리 보지 않아요.
+
+- watch와 같은 거르기: 같은 사건(`same_event.py`, 그 발언이 올라온 때 앞 둥지가 24시간 안이면 막고, 지났으면 단계가 올라갈 때만), 종목 0개.
+- 지금 열리지 않아서 04 실시간 줄에 '뿅' 생기지 않아요. 스토리 줄은 최근에 연 10개라 지난 둥지는 08에서만 보여요.
+- 12/9 DB: 1~9월 X는 한국 정부 계정 746건(섹터 있음 235건) · 미국 정부 계정 27건(섹터 있음 2건). 미국 쪽은 트루스소셜이 주 계정이라 1~9월 트루스소셜을 받아야 해요(`truth_social --from 2026-01-01`, 부를 때마다 1크레딧 · 20개씩) → 분류(`report.classify`) 뒤에 이 명령을 다시 돌려요.
+- 원 안 그림은 따로(`report.thumbnail`, 둥지마다 Claude API 한 번).
+- 시험: `report/tests/test_past_nests.py`.
+
+```bash
+uv run python -m report.past_nests --dry-run
+uv run python -m report.past_nests --limit 5
+uv run python -m report.past_nests
+uv run python -m report.thumbnail
+```
+
 ## 발언 · 공시 수집 넓히기 (12/8, 석이 요청)
 
 X 말고도 아래 다섯 곳에서 받아요. 모두 `report/collect/`에 있고, 같은 명령 틀(`feeds.py`의 `run_cli`)을 써요. 실행은 석이(키가 필요해요).
