@@ -124,7 +124,7 @@ export function HostStockChat({
           <button type="button" onClick={back} aria-label="닫고 커뮤니티 탭으로 돌아가기" className="h-[22%] shrink-0" />
           <div className="shrink-0 rounded-t-[28px] bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.12)]">
             <h2 id={titleId} className="sr-only">
-              {name} 채팅방(시연용)
+              {name} 채팅방
             </h2>
             <button
               ref={backRef}
@@ -143,9 +143,6 @@ export function HostStockChat({
                 </svg>
               </span>
               <span className="min-w-0 flex-1 truncate text-[17px] font-medium text-[#2f7df6]">{name}</span>
-              <span className="shrink-0 rounded-[5px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] text-[#666]">
-                시연용
-              </span>
               <span className="flex shrink-0 rounded-[15px] bg-[#ececef] p-[3px] text-[12px]">
                 <span className="px-[9px] py-[4px] text-[#888]">해외</span>
                 <span className="rounded-[12px] bg-white px-[9px] py-[4px] font-bold text-[#222]">종목</span>
@@ -171,7 +168,7 @@ export function HostStockChat({
               </button>
               <h2 id={titleId} className="min-w-0 flex-1 truncate text-[19px] font-bold text-white">
                 커뮤니티
-                <span className="sr-only"> · {name} 채팅방(시연용)</span>
+                <span className="sr-only"> · {name} 채팅방</span>
               </h2>
               <svg width="6" height="24" viewBox="0 0 6 24" fill="#fff" aria-hidden className="shrink-0">
                 <circle cx="3" cy="3" r="2.2" />
@@ -212,11 +209,7 @@ export function HostStockChat({
             </div>
             <div className="flex shrink-0 flex-col items-end gap-[3px] whitespace-nowrap" style={{ color }}>
               <span className="text-[26px] font-bold leading-[1.1] max-[400px]:text-[22px]">{price.replace("원", "")}</span>
-              {/* 값이 시연용이라는 표시는 값 바로 옆에 둬요 */}
               <span className="flex items-center gap-[6px] text-[13px]">
-                <span className="rounded-[5px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] text-[#666]">
-                  시연용
-                </span>
                 {rate}
               </span>
             </div>

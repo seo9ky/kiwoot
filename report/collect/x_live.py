@@ -73,7 +73,7 @@ def need(name: str, *others: str) -> str:
         value = os.environ.get(key)
         if value:
             return value
-    sys.exit(f"{name} 값이 없어요. 석이가 저장소 맨 위의 .env 에 넣어요(값은 대화·커밋에 적지 않아요).")
+    sys.exit(f"{name} 값이 없어요. 관리자가 저장소 맨 위의 .env 에 넣어요(값은 대화·커밋에 적지 않아요, docs/admin-guide.md 3절).")
 
 
 # ── HTTP (표준 라이브러리만) ──────────────────────────────────────

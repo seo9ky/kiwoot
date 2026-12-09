@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { DemoBadge } from "@/components/Notice";
 import { FollowButton } from "@/components/FollowButton";
 import { PostActions } from "@/components/PostActions";
 import { PostSourceProvider, SourceToggle } from "@/components/PostSource";
@@ -20,7 +19,6 @@ export function NestPost({
   sourceUrl,
   sectors,
   open,
-  isDemo,
   country,
 }: {
   nestId: number;
@@ -31,7 +29,6 @@ export function NestPost({
   sourceUrl: string | null;
   sectors: string[];
   open: boolean;
-  isDemo: boolean;
   country: "KR" | "US" | null;
 }) {
   const bullets = [
@@ -75,7 +72,6 @@ export function NestPost({
                 키무새
               </Link>
               <OfficialBadge />
-              {isDemo && <DemoBadge />}
             </div>
             <span className="text-[14px] leading-[18px] text-[#999]">
               {postTime(openedAt)}

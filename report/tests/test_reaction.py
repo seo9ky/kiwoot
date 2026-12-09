@@ -6,7 +6,7 @@
     e(잔차): +1%, +1%, −1%, −1%를 되풀이
 그러면 120일 추정 구간에서 e의 평균은 0이고 지수 수익률과 곱한 합도 0이라,
 최소제곱이 α·β를 그대로 돌려주고, σ = √(120 × 0.01² / 118) 이에요(자유도 L−2).
-판정 기준선 = 1.96 × √2 × σ ≈ 0.0279525 예요.
+판정 기준선 = √2 × σ ≈ 0.0142615 예요(12/9부터. 그 전은 1.96 × √2 × σ).
 """
 import math
 import unittest
@@ -60,12 +60,12 @@ def build(event_extra=(0.0, 0.0), first=0):
 
 
 SIGMA = math.sqrt(120 * S**2 / 118)
-LIMIT = 1.96 * math.sqrt(2) * SIGMA
+LIMIT = math.sqrt(2) * SIGMA
 
 
 class JudgeTest(unittest.TestCase):
     def test_hand_values(self):
-        self.assertAlmostEqual(LIMIT, 0.0279525, places=6)
+        self.assertAlmostEqual(LIMIT, 0.0142615, places=6)
         stock, idx = build((0.015, 0.015))
         r = judge(stock, idx, CAL, CAL[EVENT])
         self.assertEqual(r.est_days, 120)
@@ -73,14 +73,16 @@ class JudgeTest(unittest.TestCase):
         self.assertAlmostEqual(r.beta, BETA, places=10)
         self.assertAlmostEqual(r.sigma, SIGMA, places=10)
         self.assertAlmostEqual(r.car2, 0.03, places=10)
-        self.assertEqual(r.verdict, "up")  # 0.03 > 0.02795
+        self.assertEqual(r.verdict, "up")  # 0.03 > 0.01426
 
     def test_none_and_down(self):
-        stock, idx = build((0.013, 0.013))  # 0.026 < 0.02795
+        stock, idx = build((0.007, 0.007))  # 0.014 < 0.01426
         self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "none")
+        stock, idx = build((0.0075, 0.0075))  # 0.015 > 0.01426
+        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "up")
         stock, idx = build((-0.015, -0.015))
         self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "down")
-        stock, idx = build((-0.013, -0.013))
+        stock, idx = build((-0.007, -0.007))
         self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "none")
 
     def test_window_excludes_gap_and_event(self):
@@ -187,7 +189,7 @@ class CountTest(unittest.TestCase):
             count_signal([Reaction(CAL[1], "up"), Reaction(CAL[1], "down")])
 
     def test_threshold_multiple(self):
-        self.assertAlmostEqual(reaction.Params().threshold_multiple, 2.77186, places=5)
+        self.assertAlmostEqual(reaction.Params().threshold_multiple, 1.41421, places=5)
 
 
 if __name__ == "__main__":

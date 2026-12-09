@@ -397,7 +397,7 @@ export function JoinFlow() {
             <div className="min-w-0 flex-1">
               <p className="text-[13px] text-[#777]">키움증권</p>
               <p className="mt-[2px] text-[17px] font-bold text-[#222]">
-                시연용 계좌 [위탁종합]
+                위탁종합 계좌
               </p>
             </div>
             <span aria-hidden className="text-[22px] font-bold text-[#2d82fb]">

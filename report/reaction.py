@@ -8,8 +8,10 @@
     2. 시장모형: 추정 구간의 종목 일별 수익률과 지수 일별 수익률로 α·β 추정(최소제곱)
     3. 초과수익률: 실제 수익률 − (α + β × 지수 수익률)
     4. 평소 변동성 σ: 추정 구간 일별 초과수익률의 표준편차. 남은 날이 80거래일 미만이면 '근거 부족'
-    5. 판정: 기준일 + 다음 거래일의 2일 누적 초과수익률이 +1.96 × √2 × σ보다 크면 상승,
-       −1.96 × √2 × σ보다 작으면 하락, 그 사이는 무반응
+    5. 판정: 기준일 + 다음 거래일의 2일 누적 초과수익률이 +√2 × σ(≈ 1.41σ)보다 크면 상승,
+       −√2 × σ보다 작으면 하락, 그 사이는 무반응
+       (12/9 석이가 바꿈. 처음 기준은 ±1.96 × √2 × σ(≈ 2.77σ, 95%)였어요. 상승·하락은 '그 종목이
+       평소 이틀 동안 움직이는 폭(이틀 초과수익률의 1표준편차)을 넘은 날'이라는 뜻이에요)
     빼는 것(excluded): 거래정지(기준일·다음 거래일에 가격이 없거나 거래량 0), 상장 140거래일 미만
 
 코드로 정한 해석 (팀원2가 기획서와 맞는지 확인해요. 바꾸면 이 글·코드·시험을 같이 고쳐요)
@@ -31,7 +33,7 @@ from datetime import date, datetime, time
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set
 from zoneinfo import ZoneInfo
 
-Z_95 = 1.96
+THRESHOLD_Z = 1.0  # 12/9 석이: 1.96(95%)에서 1(1표준편차)로. 되돌리려면 1.96
 
 
 @dataclass(frozen=True)
@@ -43,7 +45,7 @@ class Params:
 
     @property
     def threshold_multiple(self) -> float:
-        return Z_95 * math.sqrt(2)  # ≈ 2.77
+        return THRESHOLD_Z * math.sqrt(2)  # ≈ 1.41
 
 
 @dataclass(frozen=True)

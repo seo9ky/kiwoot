@@ -1,7 +1,7 @@
 // 영웅문S# '상품' · '혜택' 탭(12/9 동동 요청, 석이 확인 필요). 피그마에 없는 화면이에요.
 // 실제 앱 화면의 첫 화면 짜임만 코드로 그렸어요. 모양만 있고, 누를 수 있는 곳은 탭 · 머리 줄 · 상품의 '연금 | 중개형ISA'(굵은 글씨만 옮겨 가요)뿐이에요.
 // 아이콘은 단순한 도형으로 그렸어요. 상품의 폴더 아이콘만 동동이 준 캡처에서 자른 그림이에요(12/9, 석이가 써도 된다고 함).
-// 포인트 숫자는 시연용 값이에요('시연용' 표시).
+// 포인트 숫자는 지어낸 값이에요.
 
 import { AssetTabs } from "./HostControls";
 import { Img } from "./Img";
@@ -9,13 +9,7 @@ import { Img } from "./Img";
 const CARD = "w-full shrink-0 rounded-[26px] bg-white";
 const TITLE = "whitespace-nowrap text-[20px] font-bold leading-[1.2] tracking-[-0.4px] text-[#222]";
 
-function DemoTag() {
-  return (
-    <span className="shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]">
-      시연용
-    </span>
-  );
-}
+// 화면의 '시연용' 표시는 12/9 석이 결정으로 뺐어요. 가상 값이라는 사실은 주석과 lib/demo-community.ts · docs/decisions.md에 남겨요.
 
 function Chevron({ color = "#666" }: { color?: string }) {
   return (
@@ -95,7 +89,6 @@ export function BenefitsBody() {
           <div className="flex items-center justify-between gap-[8px] border-t border-solid border-[#ececf0] pt-[18px]">
             <span className="flex min-w-0 items-center gap-[6px]">
               <span className="truncate text-[17px] leading-[1.2] tracking-[-0.34px] text-[#999]">획득 가능 포인트</span>
-              <DemoTag />
             </span>
             <span className="shrink-0 text-[20px] font-bold leading-[1.2] tracking-[-0.4px] text-[#222]">13,080P</span>
           </div>
