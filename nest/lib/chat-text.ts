@@ -55,6 +55,17 @@ export function sanctionLineText(
     : "규칙을 어긴 1명의 채팅을 금지시켰어요";
 }
 
+// 다시 그린 남의 조치 줄(nest_sanction_notes, DB 변경 36번): 문장 틀 뒤에 걸린 구분을 붙여요(가안).
+// 예: '규칙을 어긴 1명의 채팅을 10분 동안 금지시켰어요 · 리딩·외부 유도'. 구분은 '이유 보기'와 같은 이름이에요.
+export function sanctionNoteText(
+  kind: "mute" | "stop",
+  minutes: number | null | undefined,
+  reasons: readonly string[],
+): string {
+  const base = sanctionLineText(kind, minutes);
+  return reasons.length ? `${base} · ${reasons.join(", ")}` : base;
+}
+
 // 남은 시간. 카드 머리는 "3:41", 입력창은 "3분 41초"
 export function clockLeft(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));

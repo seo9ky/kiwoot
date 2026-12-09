@@ -7,6 +7,7 @@ import {
   freezeReasonText,
   isBlankChat,
   sanctionLineText,
+  sanctionNoteText,
   wordsLeft,
 } from "./chat-text.ts";
 
@@ -63,6 +64,22 @@ test("키무새 줄 문장(분은 알림이 준 값)", () => {
     sanctionLineText("stop", null),
     "경고가 쌓인 1명의 채팅을 정지시켰어요",
   );
+});
+
+test("다시 그린 남의 조치 줄에 걸린 구분을 붙여요", () => {
+  assert.equal(
+    sanctionNoteText("mute", 10, ["리딩·외부 유도"]),
+    "규칙을 어긴 1명의 채팅을 10분 동안 금지시켰어요 · 리딩·외부 유도",
+  );
+  assert.equal(
+    sanctionNoteText("stop", null, ["신고 누적"]),
+    "경고가 쌓인 1명의 채팅을 정지시켰어요 · 신고 누적",
+  );
+  assert.equal(
+    sanctionNoteText("mute", 5, ["개인정보", "도배"]),
+    "규칙을 어긴 1명의 채팅을 5분 동안 금지시켰어요 · 개인정보, 도배",
+  );
+  assert.equal(sanctionNoteText("mute", 5, []), sanctionLineText("mute", 5));
 });
 
 test("남은 시간 글", () => {

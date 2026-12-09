@@ -9,6 +9,7 @@ import {
   listNestBoard,
   listSectorNames,
   nestLikes,
+  nestScraps,
   type NestBoardItem,
   type Result,
 } from "@/lib/nests";
@@ -19,7 +20,7 @@ import { storyRing } from "@/lib/stories";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안): 닫힌 둥지만, 최근에 닫힌 순서. 열린 둥지는 04 스토리 줄에서 들어가요.
 // 다만 스크랩해 둔 열린 둥지는 '스크랩한 둥지만'을 켰을 때 맨 앞에 같이 보여요(12/9 동동 요청, 석이 확인 필요).
-// 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_info)를 서버에서 미리 읽어요.
+// 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_info), 스크랩 수(nest_scrap_many)를 서버에서 미리 읽어요.
 export async function loadBox(): Promise<
   Result<{ entries: BoardEntry[]; sectors: string[]; today: string }>
 > {
@@ -42,9 +43,11 @@ export async function loadBox(): Promise<
     .filter((n) => isOpen(n.closesAt, n.closedAt, now))
     .sort(byOpened);
   const ids = closed.map((n) => n.id);
-  const [tallies, likes] = await Promise.all([
+  const allIds = [...open.map((n) => n.id), ...ids];
+  const [tallies, likes, scraps] = await Promise.all([
     readTallies(ids),
-    nestLikes([...open.map((n) => n.id), ...ids]),
+    nestLikes(allIds),
+    nestScraps(allIds),
   ]);
 
   const openEntries: BoardEntry[] = open.map((n) => ({
@@ -53,6 +56,7 @@ export async function loadBox(): Promise<
     recent: true,
     sectorNames: n.sectorNames,
     day: seoulDay(n.openedAt),
+    scraps: scraps.get(n.id) ?? null,
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
       ...n.sectorNames,
@@ -78,6 +82,7 @@ export async function loadBox(): Promise<
     recent: true,
     sectorNames: n.sectorNames,
     day: seoulDay(n.openedAt),
+    scraps: scraps.get(n.id) ?? null,
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
       ...n.sectorNames,

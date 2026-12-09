@@ -21,8 +21,9 @@ import {
   type BoardFilter,
 } from "@/lib/board-filter";
 import { readJoined, readScraps, setScrap } from "@/lib/marks";
+import { saveScrap } from "@/lib/scrap-db";
 
-// 08 둥지 보관함이 쓰는 것: 검색 · 조회 조건 · 스크랩(이 브라우저에만).
+// 08 둥지 보관함이 쓰는 것: 검색 · 조회 조건 · 스크랩(표시는 이 브라우저에, 12/10부터 DB에도 남기고 수는 DB가 세요).
 export type BoardEntry = {
   id: number;
   open: boolean;
@@ -30,6 +31,7 @@ export type BoardEntry = {
   keys: string; // 검색할 글: 나라 이름, 섹터, 제목, '열린' · '닫힌'(날짜는 day로 따로 맞춰요)
   sectorNames: string[];
   day: string; // 둥지가 열린 날(서울 날짜 "2026-12-06")
+  scraps?: number | null; // DB가 센 스크랩 수(nest_scrap_many). 못 읽으면 null이라 빼요
   card: ReactNode;
 };
 
@@ -39,6 +41,9 @@ export function useBoard(entries: BoardEntry[]) {
   const [sheet, setSheet] = useState<SheetPage | null>(null);
   const [scraps, setScraps] = useState<Set<number>>(new Set());
   const [joined, setJoined] = useState<Set<number>>(new Set());
+  // 책갈피를 누른 뒤 DB(set_nest_scrap)가 돌려준 스크랩 수. 없으면 서버가 미리 읽은 수(entry.scraps)를 써요.
+  const [scrapCounts, setScrapCounts] = useState<Record<number, number>>({});
+  const scrapSeq = useRef<Record<number, number>>({});
   const filterButton = useRef<HTMLButtonElement>(null);
 
   // 스크랩 · 참여 표시는 이 브라우저에만 있어요(lib/marks.ts).
@@ -76,8 +81,19 @@ export function useBoard(entries: BoardEntry[]) {
     closeSheet,
     filterButton,
     scraps,
-    toggleScrap: (id: number) =>
-      setScraps(new Set(setScrap(scraps, id, !scraps.has(id)))),
+    toggleScrap: (id: number) => {
+      const on = !scraps.has(id);
+      setScraps(new Set(setScrap(scraps, id, on)));
+      // DB에도 남겨요. 마지막으로 누른 것의 답만 수에 써요. 못 남기면 수는 그대로예요.
+      const seq = (scrapSeq.current[id] ?? 0) + 1;
+      scrapSeq.current[id] = seq;
+      void saveScrap(id, on).then((res) => {
+        if (res.ok && scrapSeq.current[id] === seq)
+          setScrapCounts((prev) => ({ ...prev, [id]: res.scraps }));
+      });
+    },
+    scrapCount: (entry: BoardEntry): number | null =>
+      scrapCounts[entry.id] ?? entry.scraps ?? null,
     shown,
     active,
     searching: terms.length > 0 || active > 0,

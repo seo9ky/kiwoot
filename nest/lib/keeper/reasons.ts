@@ -52,6 +52,20 @@ export function categoriesFromHits(hits: readonly string[]): HitCategory[] {
   return out;
 }
 
+// 남이 받은 조치 안내 줄에 붙일 구분 이름(nest_sanction_notes, DB 변경 36번. 가안).
+// 신고가 쌓여 받은 조치는 '신고 누적', 아니면 조치를 부른 채팅의 걸린 규칙을 '이유 보기'와 같은 구분 이름으로 바꿔요.
+// 구분의 화면 이름(rules.ts의 CATEGORY_TEXT)은 부르는 쪽이 넘겨요(이 파일은 rules.ts의 타입만 가져와서).
+export const BY_REPORTS_TEXT = "신고 누적";
+
+export function sanctionReasonTexts(
+  hits: readonly string[],
+  byReports: boolean,
+  categoryText: Record<RuleCategory, string>,
+): string[] {
+  if (byReports) return [BY_REPORTS_TEXT];
+  return categoriesFromHits(hits).map((c) => categoryText[c.category]);
+}
+
 // 운영자가 신고를 보고 가린 글: DB review_reported_chat()이 'operator:report'를 남겨요.
 // 'operator:'로 시작하는 표시는 모두 '운영자 확인'으로 읽어요(모델 판정으로 보이지 않게).
 export const OPERATOR_TEXT = "운영자 확인";
