@@ -513,6 +513,22 @@ export async function listSectorNames(): Promise<string[]> {
   return data.map((r) => r.name);
 }
 
+// 둥지마다 게시물 스크랩 수(nest_scrap_many, DB 변경 36번). 서버는 로그인 없이 읽어 수만 써요.
+// 스크랩이 있는 둥지만 와요(나머지는 0). 36번 전이면(함수 없음) 빈 Map이라 카드는 스크랩 수를 빼요.
+// 한 줄이 둥지 하나라 둥지 수(수백 개)만큼만 와요(한 번 응답 한도 1,000줄 안).
+export async function nestScraps(ids: number[]): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  const db = getSupabase();
+  if (!db || ids.length === 0) return map;
+  const { data, error } = await db.rpc("nest_scrap_many", { p_nest_ids: ids });
+  if (error) return map;
+  for (const id of ids) map.set(id, 0);
+  for (const r of (data ?? []) as { nest_id: number; scraps: number }[]) {
+    map.set(Number(r.nest_id), Number(r.scraps));
+  }
+  return map;
+}
+
 // 둥지마다 게시물 하트 수(nest_like_info, DB 변경 22번). 서버는 로그인 없이 읽어 수만 써요.
 // 못 읽은 둥지는 Map에 없어요(카드는 하트 수를 빼요).
 export async function nestLikes(ids: number[]): Promise<Map<number, number>> {

@@ -19,7 +19,8 @@ import { dragOffset, releaseTarget, WHEEL_MIN } from "@/lib/swipe-page";
 //   카드 묶음을 좌우로 끌거나(손가락 · 마우스) 트랙패드로 옆으로 밀어도 넘어가요(12/8 석이 요청, SwipePages).
 //   앞뒤 쪽이 옆에 붙어 있어 끄는 동안 이어 보이고, 놓으면 미끄러져 넘어가요(12/9 석이 요청).
 // - 검색 아이콘을 누르면 제목 옆에 검색창이 펼쳐져요. 필터 아이콘은 09 조회 시트(스크랩 · 참여 · 섹터 · 날짜).
-// - 카드 오른쪽 아래 책갈피는 스크랩이에요(이 브라우저에만, lib/marks.ts). 수는 세지 않아요.
+// - 카드 오른쪽 아래 책갈피는 스크랩이에요(표시는 이 브라우저에 lib/marks.ts, 12/10부터 DB에도 남겨요).
+//   책갈피 옆 수는 DB가 센 값이에요(nest_scrap_many · set_nest_scrap). 못 읽으면 빼요.
 export function NestBox({
   entries,
   sectors,
@@ -230,6 +231,7 @@ function TitleRow({ board, title }: { board: Board; title: string }) {
 // 카드 + 오른쪽 아래 책갈피(스크랩). 책갈피는 카드 링크 밖의 버튼이에요.
 function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
   const on = board.scraps.has(entry.id);
+  const count = board.scrapCount(entry);
   return (
     <div className="relative min-w-0">
       {entry.card}
@@ -237,8 +239,8 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
         type="button"
         onClick={() => board.toggleScrap(entry.id)}
         aria-pressed={on}
-        aria-label={on ? "스크랩 취소" : "스크랩"}
-        className="absolute right-[9px] bottom-[8px] flex size-[26px] items-center justify-center"
+        aria-label={`${on ? "스크랩 취소" : "스크랩"}${count !== null ? `, 스크랩 ${count}` : ""}`}
+        className="absolute right-[9px] bottom-[8px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
           <path
@@ -249,6 +251,9 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
             strokeLinejoin="round"
           />
         </svg>
+        {count !== null && (
+          <span aria-hidden>{count.toLocaleString("ko-KR")}</span>
+        )}
       </button>
     </div>
   );

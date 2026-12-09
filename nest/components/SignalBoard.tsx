@@ -29,6 +29,8 @@ import {
 } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
 import { StockDisclosures } from "@/components/StockDisclosures";
+import { useLiveStats } from "@/components/live-stats";
+import { mergeLiveTally } from "@/lib/live-stats";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 import { toTallyRows, type TallyRow } from "@/lib/tally";
 
@@ -38,6 +40,7 @@ import { toTallyRows, type TallyRow } from "@/lib/tally";
 // - 막대는 왼쪽부터 하락 · 무반응 · 상승. 하락과 상승 건수를 양 끝에 늘 함께 보여 줘요.
 // - 오른다·내린다를 같은 크기로 나란히 둬요. 한쪽만 강조하지 않아요.
 // - 열린 둥지에서는 내가 투표한 종목의 결과만 보여요(DB 함수 vote_tally가 정해요).
+//   그 결과(비율 · 'N명 참여')는 10초마다 다시 읽어요(nest_live_stats, components/live-stats.ts). 투표 안 한 종목은 그대로 빈 막대예요.
 // - 피그마의 평균 수익률, 관련 공시, 종목방 참여 인원, 투표 전 인원은 넣지 않아요.
 
 export type StockRow = {
@@ -114,6 +117,13 @@ export function SignalBoard({
   const [searching, setSearching] = useState(false);
   const [sort, setSort] = useState<SortKey>("cap");
   const rowRef = useRef<HTMLButtonElement | null>(null);
+  const voteAt = useRef(0);
+
+  // 열린 둥지: 내가 투표한 종목의 결과를 10초마다 다시 읽어 바꿔요. 투표를 누른 뒤에 시작한 읽기만 믿어요.
+  useLiveStats(nestId, open, (s, at) => {
+    if (s.closed || at < voteAt.current) return;
+    setTally((prev) => mergeLiveTally(prev, s.tally, true));
+  }, open);
 
   // 표 읽기. 화면을 열기만 해서는 익명 계정을 만들지 않아요(투표할 때 만들어요).
   useEffect(() => {
@@ -152,6 +162,7 @@ export function SignalBoard({
     const db = getSupabaseBrowser();
     if (!db || !selected || pending) return;
     const stockId = selected.stockId;
+    voteAt.current = Date.now();
     startTransition(async () => {
       try {
         const token = await ensureSignedIn(db);

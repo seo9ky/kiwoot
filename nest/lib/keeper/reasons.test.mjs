@@ -8,9 +8,10 @@ import {
   OPERATOR_TEXT,
   reviewedByOperator,
   RULE_CATEGORY,
+  sanctionReasonTexts,
   summarizeJudgements,
 } from "./reasons.ts";
-import { applyRules } from "./rules.ts";
+import { applyRules, CATEGORY_TEXT } from "./rules.ts";
 
 test("rules.ts의 규칙 이름이 모두 구분 표에 있어요", () => {
   const source = readFileSync(new URL("./rules.ts", import.meta.url), "utf8");
@@ -89,4 +90,14 @@ test("운영자가 신고를 보고 가린 글은 '운영자 확인'이에요(�
     { state: "hidden", rule_hits: ["model:rumor"], judge_ms: 30 },
   ]);
   assert.equal(s.operator, 1);
+});
+
+test("남의 조치 줄의 구분 이름('이유 보기'와 같아요)", () => {
+  assert.deepEqual(
+    sanctionReasonTexts(["outside_room", "model:solicit", "profanity"], false, CATEGORY_TEXT),
+    ["리딩·외부 유도", "욕설·혐오"],
+  );
+  assert.deepEqual(sanctionReasonTexts(["profanity"], true, CATEGORY_TEXT), ["신고 누적"]);
+  assert.deepEqual(sanctionReasonTexts([], false, CATEGORY_TEXT), []);
+  assert.deepEqual(sanctionReasonTexts(["operator:report"], false, CATEGORY_TEXT), []);
 });

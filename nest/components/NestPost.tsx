@@ -126,7 +126,7 @@ export function NestPost({
           <AiBadge />
         </div>
 
-        <PostActions nestId={nestId} />
+        <PostActions nestId={nestId} open={open} />
       </article>
     </PostSourceProvider>
   );
