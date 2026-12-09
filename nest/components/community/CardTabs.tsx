@@ -19,16 +19,27 @@ export function CardTabs({ children }: { children: ReactNode }) {
       {/* 두 탭은 어느 쪽이 앞이든 왼쪽 자리 · 폭이 같아요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리지 않게). 앞에 온 탭만 흰색에 키가 8px 커요(50px, 뒤 탭은 42px). 글자 · 로고 높이는 그대로예요.
           알리미 탭은 뒤에 있을 때 키웃키웃 탭 밑으로 24px 들어가 있어요. 앞으로 올 때는 그 24px을 빼서, 눈에 보이는 왼쪽 끝(148px)과 글자 자리가 그대로예요. */}
       <div className="relative h-[50px] w-full shrink-0">
-        <button
-          type="button"
-          onClick={() => setAlrimi(true)}
-          aria-label="키움증권 알리미 보기"
-          aria-pressed={alrimi}
-          className={`absolute flex items-center gap-[6px] overflow-clip pr-[14px] active:opacity-80 max-[405px]:pr-[10px] ${alrimi ? "left-[148px] top-0 z-[2] h-[50px] max-w-[calc(100%-234px)] rounded-t-[20px] bg-white pl-[20px] pt-[8px] max-[405px]:max-w-[calc(100%-228px)] max-[405px]:pl-[16px]" : "left-[124px] top-[8px] h-[42px] max-w-[calc(100%-210px)] rounded-t-[18px] bg-[#e6e1f6] pl-[44px] max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px]"}`}
+        <div
+          className={`absolute flex ${alrimi ? "left-[148px] top-0 z-[2] h-[50px] max-w-[calc(100%-234px)] max-[405px]:max-w-[calc(100%-228px)]" : "left-[124px] top-[8px] h-[42px] max-w-[calc(100%-210px)] max-[405px]:max-w-[calc(100%-204px)]"}`}
         >
-          <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
-          <span className={`min-w-0 truncate text-[15px] leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "font-bold text-[#222]" : "font-medium text-[#8a86a3]"}`}>키움증권 알리미</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setAlrimi(true)}
+            aria-label="키움증권 알리미 보기"
+            aria-pressed={alrimi}
+            className={`flex h-full min-w-0 items-center gap-[6px] overflow-clip pr-[14px] active:opacity-80 max-[405px]:pr-[10px] ${alrimi ? "rounded-t-[20px] bg-white pl-[20px] pt-[8px] max-[405px]:pl-[16px]" : "rounded-t-[18px] bg-[#e6e1f6] pl-[44px] max-[405px]:pl-[40px]"}`}
+          >
+            <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
+            <span className={`min-w-0 truncate text-[15px] leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "font-bold text-[#222]" : "font-medium text-[#8a86a3]"}`}>키움증권 알리미</span>
+          </button>
+          {/* 알리미 탭이 앞일 때: 탭 양옆 아래를 몸통과 둥글게 이어요(키웃키웃 탭의 오목한 모서리와 같은 그림, 왼쪽은 뒤집어 씀. 12/9 동동 요청) */}
+          {alrimi && (
+            <>
+              <Img src="/figma/04/tab-curve.svg" width={16} height={16} className="pointer-events-none absolute bottom-0 right-full block size-[16px] -scale-x-100" />
+              <Img src="/figma/04/tab-curve.svg" width={16} height={16} className="pointer-events-none absolute bottom-0 left-full block size-[16px]" />
+            </>
+          )}
+        </div>
         {/* 앞 탭과 몸통을 잇는 오목한 모서리(키웃키웃 탭이 앞일 때만) */}
         {!alrimi && <Img src="/figma/04/tab-curve.svg" width={16} height={16} className="absolute left-[148px] top-[34px] block size-[16px]" />}
         <button
