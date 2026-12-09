@@ -50,6 +50,11 @@ export const BACKFILL = {
   roomHours: 48,
   /** 한 번에 넣는 줄 수(DB crowd_* 함수의 한도) */
   batch: 1000,
+  /** 표 채우기(12/10 석이 요청, 가안): 닫힌 둥지에서 보이는 표(오른다 + 내린다)가 이보다 적은 종목에 표를 더해요 */
+  topUpBelow: 3,
+  /** 표 채우기로 맞추는 종목의 표 수(시가총액 k번째 종목의 위 끝은 lo + (hi - lo) · topUpDecay / (topUpDecay + k)) */
+  topUpVotes: [5, 25] as const,
+  topUpDecay: 10,
 } as const;
 
 // ── 씨앗과 무작위 ─────────────────────────────────────────────
@@ -302,6 +307,49 @@ export function planNest(nest: BackfillNest, users: readonly string[], book: Nes
   plan.scraps = marks(Math.round(BACKFILL.scrapMax * heat * share * between(rand, 0.3, 1)));
 
   return plan;
+}
+
+// ── 표 채우기(12/10) ─────────────────────────────────────────
+// 처음 계획은 종목마다 0~60표라 시가총액 아래쪽 종목은 0표가 되어 닫힌 둥지에 '표 없음'이 남았어요(12/10 석이).
+// 닫힌 둥지의 모든 종목에 가상 이용자가 만든 투표 결과가 있게, 보이는 표가 topUpBelow보다 적은 종목에만 표를 더해요.
+// - 처음 계획(planNest)과 다른 씨앗(둥지 번호 + 종목 id + 'topup')이라 늘 같지만 처음 계획과 겹치지 않아요.
+// - 신호 건수를 읽지 않아요(위 '지키는 것'). 오른다 비율은 종목마다 무작위예요.
+// - 시각은 둥지가 열려 있던 동안 고르게. 1분도 안 열린 둥지(8 · 9 · 10번)도 종목이 있으면 채워요(처음 계획은 비워 뒀어요).
+// - 한 사람이 종목마다 1표. 이미 표를 낸 가상 이용자와 겹치면 DB crowd_vote가 'already'로 건너뛰어요(그만큼 조금 덜 들어가요).
+
+/** 표 채우기 계획. existing은 종목 id → 지금 보이는 표 수(오른다 + 내린다, 없으면 0). users는 가상 이용자 id */
+export function planVoteTopUp(
+  nest: BackfillNest,
+  users: readonly string[],
+  existing: ReadonlyMap<string, number>,
+): VoteRow[] {
+  const start = Date.parse(nest.openedAt);
+  const end = Date.parse(nest.endsAt);
+  const span = end - start;
+  if (!(span > 2) || users.length === 0) return [];
+  // DB 시각은 마이크로초까지라 양 끝에서 조금 안쪽으로(1초, 아주 짧게 열린 둥지는 열린 시간의 1/10)
+  const pad = Math.min(1000, span / 10);
+  const [lo, hi] = BACKFILL.topUpVotes;
+  const rows: VoteRow[] = [];
+  byMarketCap(nest.stocks).forEach((stock, k) => {
+    const have = existing.get(stock.id) ?? 0;
+    if (have >= BACKFILL.topUpBelow) return;
+    const rand = seeded(seedOf(`topup:${nest.id}:${stock.id}`));
+    const top = lo + (hi - lo) * (BACKFILL.topUpDecay / (BACKFILL.topUpDecay + k));
+    const target = Math.min(BACKFILL.voteMax, users.length, Math.round(between(rand, lo, top)));
+    const n = Math.max(0, target - have);
+    const upShare = between(rand, 0.25, 0.75);
+    for (const user of shuffled(users, rand).slice(0, n)) {
+      rows.push({
+        nest_id: nest.id,
+        stock_id: stock.id,
+        user_id: user,
+        direction: rand() < upShare ? "up" : "down",
+        at: new Date(Math.floor(start + pad + (span - 2 * pad) * rand())).toISOString(),
+      });
+    }
+  });
+  return rows;
 }
 
 /** 참여자: 투표 · 채팅 · 모이를 남긴 가상 이용자 수(DB nest_people()과 같은 뜻) */

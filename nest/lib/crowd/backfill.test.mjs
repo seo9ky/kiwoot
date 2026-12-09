@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BACKFILL, byMarketCap, planNest, planPeople, planRoom } from "./backfill.ts";
+import { BACKFILL, byMarketCap, planNest, planPeople, planRoom, planVoteTopUp } from "./backfill.ts";
 import {
   BURST_REPEAT_LINES,
   FLAGGED_LINES,
@@ -229,4 +229,87 @@ test("종목방: 종목마다 20~40줄, 방 안에서 같은 글 없음, 지난 
   const first = STOCKS[0];
   const room = { id: first.id, name: first.name, sector: first.sector };
   assert.deepEqual(planRoom(room, USERS, ROOM_BOOK, now), planRoom(room, USERS, ROOM_BOOK, now));
+});
+
+// ── 표 채우기(12/10) ─────────────────────────────────────────
+
+// 종목 절반은 0표, 몇 개는 1~2표, 나머지는 넉넉한 둥지
+function existingOf(nest) {
+  return new Map(nest.stocks.map((s, i) => [s.id, i % 2 === 0 ? 0 : i % 5 === 1 ? 1 + (i % 2) : 10 + i]));
+}
+
+test("표 채우기: 보이는 표가 적은 종목에만, 시각은 열려 있던 동안, 한 사람이 종목마다 1표", () => {
+  for (const [id, hours] of [[133, 24], [9, 49 / 3600], [10, 27 / 3600], [2, 5.29], [57, 24]]) {
+    const nest = nestOf(id, { hours });
+    const existing = existingOf(nest);
+    const rows = planVoteTopUp(nest, USERS, existing);
+    const start = Date.parse(nest.openedAt);
+    const end = Date.parse(nest.endsAt);
+    const low = nest.stocks.filter((s) => existing.get(s.id) < BACKFILL.topUpBelow).map((s) => s.id);
+    assert.deepEqual([...new Set(rows.map((r) => r.stock_id))].sort(), low.slice().sort(), `둥지 ${id}`);
+    const key = (r) => `${r.stock_id}|${r.user_id}`;
+    assert.equal(new Set(rows.map(key)).size, rows.length, `둥지 ${id}: 한 사람 1표`);
+    for (const r of rows) {
+      const t = Date.parse(r.at);
+      assert.ok(t >= start && t < end, `둥지 ${id}: ${r.at}`);
+      assert.equal(r.nest_id, id);
+      assert.ok(USERS.includes(r.user_id));
+      assert.ok(r.direction === "up" || r.direction === "down");
+    }
+  }
+});
+
+test("표 채우기: 종목마다 맞추는 표 수는 가안 범위 안이고, 시가총액 위쪽이 더 많아요", () => {
+  const [lo, hi] = BACKFILL.topUpVotes;
+  let top = 0;
+  let bottom = 0;
+  for (let id = 1; id <= 40; id++) {
+    const nest = nestOf(id, { stockCount: 40 });
+    const existing = existingOf(nest);
+    const per = new Map();
+    for (const r of planVoteTopUp(nest, USERS, existing)) per.set(r.stock_id, (per.get(r.stock_id) ?? 0) + 1);
+    for (const [stock, n] of per) {
+      const total = n + existing.get(stock);
+      assert.ok(total >= lo && total <= hi && total <= BACKFILL.voteMax, `${stock} ${total}`);
+    }
+    const order = byMarketCap(nest.stocks).filter((s) => existing.get(s.id) === 0);
+    top += order.slice(0, 3).reduce((acc, s) => acc + (per.get(s.id) ?? 0), 0);
+    bottom += order.slice(-3).reduce((acc, s) => acc + (per.get(s.id) ?? 0), 0);
+  }
+  assert.ok(top > bottom * 1.5, `위 3종목 ${top}표 · 아래 3종목 ${bottom}표`);
+});
+
+test("표 채우기: 늘 같은 계획이고, 처음 계획과 씨앗이 달라요. 표가 넉넉하거나 종목이 없으면 비어요", () => {
+  const nest = nestOf(133);
+  const existing = new Map();
+  const a = planVoteTopUp(nest, USERS, existing);
+  assert.ok(a.length > 0);
+  assert.deepEqual(planVoteTopUp(nest, USERS, existing), a);
+  assert.notDeepEqual(planVoteTopUp(nestOf(134), USERS, existing), a);
+  const first = planNest(nest, USERS, NEST_BOOK).votes;
+  assert.notDeepEqual(
+    a.filter((r) => r.stock_id === nest.stocks[0].id).map((r) => r.user_id),
+    first.filter((r) => r.stock_id === nest.stocks[0].id).map((r) => r.user_id),
+  );
+  const plenty = new Map(nest.stocks.map((s) => [s.id, BACKFILL.topUpBelow]));
+  assert.equal(planVoteTopUp(nest, USERS, plenty).length, 0);
+  assert.equal(planVoteTopUp({ ...nest, stocks: [] }, USERS, existing).length, 0);
+  assert.equal(planVoteTopUp(nest, [], existing).length, 0);
+});
+
+test("표 채우기: 신호 건수를 읽지 않아요(건수를 바꿔도 계획이 같아요)", () => {
+  const nest = nestOf(57);
+  const withSignals = (flip) => ({
+    ...nest,
+    stocks: nest.stocks.map((s, i) => ({
+      ...s,
+      cases: 9,
+      up_count: flip ? 9 - (i % 9) : i % 9,
+      down_count: flip ? i % 9 : 9 - (i % 9),
+      none_count: 0,
+    })),
+  });
+  const existing = existingOf(nest);
+  assert.deepEqual(planVoteTopUp(withSignals(false), USERS, existing), planVoteTopUp(withSignals(true), USERS, existing));
+  assert.deepEqual(planVoteTopUp(withSignals(false), USERS, existing), planVoteTopUp(nest, USERS, existing));
 });
