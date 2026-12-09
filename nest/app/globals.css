@@ -114,3 +114,11 @@ body {
     transform: none !important;
   }
 }
+/* 로딩 화면은 0.35초 뒤에야 보여요(12/10 석이: 금방 바뀌는 전환에는 로딩 화면을 띄우지 않음). */
+@keyframes kimu-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.kimu-appear {
+  animation: kimu-appear 0.2s ease-out 0.35s both;
+}

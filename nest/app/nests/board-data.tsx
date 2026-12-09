@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { BoardEntry } from "@/components/BoardParts";
-import { NestBoxCard } from "@/components/NestBoxCard";
+import { BOX_STOCKS, NestBoxCard } from "@/components/NestBoxCard";
 import { isOpen, serviceNow } from "@/lib/clock";
 import { seoulDay, sortSectors } from "@/lib/board-filter";
 import {
@@ -16,6 +16,7 @@ import {
 import { postTime } from "@/lib/room";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
 import { readTallies } from "@/lib/votes";
+import type { TallyRow } from "@/lib/tally";
 import { storyRing } from "@/lib/stories";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안): 닫힌 둥지만, 최근에 닫힌 순서. 열린 둥지는 04 스토리 줄에서 들어가요.
@@ -69,7 +70,7 @@ export async function loadBox(): Promise<
       .toLowerCase(),
     card: (
       <NestBoxCard
-        nest={n}
+        nest={slim(n)}
         open
         when={postTime(n.openedAt)}
         ring={storyRing(true, seen.has(n.id))}
@@ -96,10 +97,10 @@ export async function loadBox(): Promise<
       .toLowerCase(),
     card: (
       <NestBoxCard
-        nest={n}
+        nest={slim(n)}
         when={postTime(n.openedAt)}
         ring={storyRing(false, seen.has(n.id))}
-        tally={tallies[i]}
+        tally={shownTally(n, tallies[i])}
         likes={likes.get(n.id) ?? null}
       />
     ),
@@ -116,6 +117,26 @@ export async function loadBox(): Promise<
     ok: true,
     data: { entries, sectors, today: seoulDay(now.toISOString()) },
   };
+}
+
+// 카드는 브라우저 부품이라 넘기는 값이 그대로 페이지에 실려요(12/10). 카드가 쓰는 것만 남겨요:
+// 보이는 2종목, 그 종목의 투표 결과. 원 안 그림 · 한 줄 요약은 넘기지 않아요(그림은 /nest-thumb/<id>).
+function slim(n: NestBoardItem): NestBoardItem {
+  return {
+    ...n,
+    oneLine: null,
+    thumbnailSvg: null,
+    topStocks: n.topStocks.slice(0, BOX_STOCKS),
+  };
+}
+
+function shownTally(
+  n: NestBoardItem,
+  rows: TallyRow[] | null,
+): TallyRow[] | null {
+  if (!rows) return null;
+  const ids = new Set(n.topStocks.slice(0, BOX_STOCKS).map((s) => s.stockId));
+  return rows.filter((r) => ids.has(r.stockId));
 }
 
 // 최근에 연 순서(08) · 최근에 닫힌 순서(14)

@@ -259,7 +259,9 @@ export function SignalBoard({
             rows[rows.length - 1].offsetHeight -
             rows[0].offsetTop;
       ul.style.maxHeight = `${boxH}px`;
-      onHalfEdge(ul.getBoundingClientRect().top + window.scrollY + boxH);
+      // 시트는 관련 종목 카드 아래 끝에서 여백을 두고 시작해요(12/10 석이 요청: 종목 시트의 공시 칸과 투표 칸 사이처럼).
+      const card = ul.closest("section") ?? ul;
+      onHalfEdge(card.getBoundingClientRect().bottom + window.scrollY);
     };
     measure();
     const ro = new ResizeObserver(measure);

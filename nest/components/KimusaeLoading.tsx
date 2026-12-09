@@ -6,6 +6,7 @@ import { Img } from "@/components/community/Img";
 // 새 캐릭터 그림을 만들지 않고, 상황마다 곁에 두는 소품(종목 칩 · 카드 · 원문 종이 · 말풍선 · 프로필 카드)만 도형으로 그려요.
 // 문구는 정해 둔 문장이에요(키무새의 말은 정해 둔 틀로만, 루트 CLAUDE.md 4절). 숫자는 넣지 않아요.
 // 움직임을 줄인 기기에서는 멈춘 그림이에요(globals.css의 .kimu-anim).
+// 0.35초 안에 끝나는 전환에는 보이지 않아요(.kimu-appear, 12/10 석이: 금방 바뀌는 곳에 로딩 화면이 번쩍이지 않게).
 export type LoadingScene = "nest" | "box" | "source" | "chat" | "profile" | "plain";
 
 const TEXT: Record<LoadingScene, string> = {
@@ -177,7 +178,7 @@ export function KimusaeLoading({
     <div
       role="status"
       aria-live="polite"
-      className={`flex flex-col items-center justify-center gap-[14px] tracking-[-0.02em] ${
+      className={`kimu-appear flex flex-col items-center justify-center gap-[14px] tracking-[-0.02em] ${
         full ? "min-h-[60dvh] flex-1 px-[24px] py-[32px]" : "px-[16px] py-[16px]"
       }`}
     >

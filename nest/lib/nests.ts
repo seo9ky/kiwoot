@@ -5,8 +5,9 @@ import { serviceNow } from "./clock";
 import { splitStories } from "./stories";
 import { getSupabase } from "./supabase";
 
-// 근거가 충분하다고 보는 사례 수(12/6 확정: 5건 미만이면 '근거 부족')
-export const MIN_CASES = 5;
+import { MIN_CASES } from "./cases";
+
+export { MIN_CASES };
 
 export type NestSummary = {
   id: number;
@@ -100,9 +101,11 @@ type NestCardRow = NestRow & {
 
 // 둥지 목록. 원 안 그림(thumbnail_svg)은 한 장에 수천 자라 필요한 둥지만 읽어요.
 // - "shown"(04 스토리 줄): 보일 둥지(합쳐서 최근에 열린 10개)만. 요청은 둥지 수와 상관없이 2번이에요.
-// - "all"(08 · 14 카드): 모든 둥지(검색하면 오래된 닫힌 둥지 카드도 그려요). 요청 1번.
+// - "all": 모든 둥지의 그림을 함께. 요청 1번.
+// - "none"(08 둥지 보관함): 그림을 읽지 않아요. 카드는 그림을 /nest-thumb/<id>에서 따로 받아요(12/10: 그림 332장을
+//   페이지에 실어 보내면 보관함이 4MB가 넘어 느렸어요).
 export async function listNests(
-  thumbs: "shown" | "all" = "shown",
+  thumbs: "shown" | "all" | "none" = "shown",
 ): Promise<Result<NestCard[]>> {
   // 요청마다 새로 읽어요(빌드 때 한 번 읽어 굳히지 않게).
   await connection();
@@ -133,7 +136,7 @@ export async function listNests(
       .filter((n): n is string => !!n),
     thumbnailSvg: row.thumbnail_svg ?? null,
   }));
-  if (thumbs === "all") return { ok: true, data: cards };
+  if (thumbs !== "shown") return { ok: true, data: cards };
 
   // 04: 스토리 줄에 보일 둥지(lib/stories.ts의 규칙 그대로)만 그림을 읽어요. 못 읽으면 회색 원이에요.
   const { open, closed } = splitStories(cards, serviceNow());
@@ -383,7 +386,7 @@ async function readBoardSignals(
 }
 
 export async function listNestBoard(): Promise<Result<NestBoardItem[]>> {
-  const base = await listNests("all");
+  const base = await listNests("none");
   if (!base.ok) return base;
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };

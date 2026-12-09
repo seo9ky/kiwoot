@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { CardTabs } from "@/components/community/CardTabs";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
-import { StoryRingSvg } from "@/components/MarkSeen";
+import { StoryIconView } from "@/components/StoryIconView";
 import { StoryRefresh, StoryRowMotion } from "@/components/StoryLive";
 import { remainingText, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
@@ -267,25 +267,12 @@ export function StoryIcon({
   ring: StoryRing;
   nestId?: number;
 }) {
-  const thumb = thumbnailSrc(thumbnailSvg);
   return (
-    <div className="relative size-[68px] shrink-0">
-      <StoryRingSvg
-        gradId={`kw-ring-${id}`}
-        ring={ring}
-        nestId={nestId}
-      />
-      {/* 피그마 '썸네일': 56px 원. 그림이 없으면 회색 원이에요. */}
-      <div className="absolute left-[6px] top-[6px] size-[56px] overflow-clip rounded-[28px] bg-[#ebedf4]">
-        {thumb && (
-          <Img
-            src={thumb}
-            width={56}
-            height={56}
-            className="pointer-events-none absolute inset-0 size-full max-w-none rounded-[28px] object-cover"
-          />
-        )}
-      </div>
-    </div>
+    <StoryIconView
+      id={id}
+      src={thumbnailSrc(thumbnailSvg)}
+      ring={ring}
+      nestId={nestId}
+    />
   );
 }
