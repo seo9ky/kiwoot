@@ -38,6 +38,7 @@ export function NestBox({
   const current = Math.min(page, pages);
   const slice = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
+  // 카드 하트 · 책갈피는 BoxCard가 카드 링크 밖에 얹어요.
   return (
     <>
       <BoxHeader />
@@ -228,13 +229,37 @@ function TitleRow({ board, title }: { board: Board; title: string }) {
   );
 }
 
-// 카드 + 오른쪽 아래 책갈피(스크랩). 책갈피는 카드 링크 밖의 버튼이에요.
+// 카드 + 왼쪽 아래 하트 · 오른쪽 아래 책갈피(스크랩). 둘 다 카드 링크 밖의 버튼이라 눌러도 둥지로 들어가지 않아요
+// (12/10 석이: 하트가 카드 링크 안에 있어 누르면 둥지로 들어갔어요).
+// 하트는 이 브라우저 이용자가 누른 둥지만 빨갛게 채워요(둥지 게시물의 하트와 같은 규칙). 수는 DB가 센 값, 못 읽으면 빼요.
 function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
   const on = board.scraps.has(entry.id);
   const count = board.scrapCount(entry);
+  const liked = board.liked(entry.id);
+  const likes = board.likeCount(entry);
   return (
     <div className="relative min-w-0">
       {entry.card}
+      <button
+        type="button"
+        onClick={() => board.toggleLike(entry.id)}
+        aria-pressed={liked}
+        aria-label={`${liked ? "공감 취소" : "공감"}${likes !== null ? `, 하트 ${likes}` : ""}`}
+        className="absolute bottom-[8px] left-[11px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
+          <path
+            d="M12 20.3s-7.6-4.6-8.9-9.6C2.3 7.5 4.3 4.6 7.4 4.6c1.9 0 3.5 1 4.6 2.6 1.1-1.6 2.7-2.6 4.6-2.6 3.1 0 5.1 2.9 4.3 6.1-1.3 5-8.9 9.6-8.9 9.6Z"
+            fill={liked ? "#ff4d6d" : "none"}
+            stroke={liked ? "#ff4d6d" : "#999"}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {likes !== null && (
+          <span aria-hidden>{likes.toLocaleString("ko-KR")}</span>
+        )}
+      </button>
       <button
         type="button"
         onClick={() => board.toggleScrap(entry.id)}

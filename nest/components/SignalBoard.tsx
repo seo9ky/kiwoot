@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useTransition,
@@ -97,6 +98,7 @@ export function SignalBoard({
   minCases,
   initialTally,
   expanded,
+  onHalfEdge,
 }: {
   nestId: number;
   open: boolean;
@@ -104,6 +106,8 @@ export function SignalBoard({
   minCases: number;
   initialTally: TallyRow[] | null; // 닫힌 둥지는 서버가 미리 읽어 와요
   expanded: boolean; // 채팅을 내린 상태(05-5): 종목 박스가 커져요
+  // 채팅 시트를 반쯤 올린 05에서 종목 상자(2종목)가 끝나는 곳(문서 위에서 px). 시트 높이를 이 아래로 맞춰요(12/10).
+  onHalfEdge?: (y: number | null) => void;
 }) {
   const [tally, setTally] = useState<Record<string, Tally>>(() =>
     toMap(initialTally ?? []),
@@ -118,6 +122,7 @@ export function SignalBoard({
   const [sort, setSort] = useState<SortKey>("cap");
   const rowRef = useRef<HTMLButtonElement | null>(null);
   const voteAt = useRef(0);
+  const listRef = useRef<HTMLUListElement | null>(null);
 
   // 열린 둥지: 내가 투표한 종목의 결과를 10초마다 다시 읽어 바꿔요. 투표를 누른 뒤에 시작한 읽기만 믿어요.
   useLiveStats(nestId, open, (s, at) => {
@@ -231,6 +236,42 @@ export function SignalBoard({
     : sorted;
   const showHeld = sort !== "cap";
   const anyHeld = showHeld && stocks.some((r) => isDemoHeld(r.name));
+
+  // 채팅 시트를 반쯤 올린 05(12/10 석이 요청): 종목 상자는 딱 2종목 높이로 두고, 시트는 그 바로 아래에서 시작해요.
+  // 게시물 길이에 따라 상자 자리가 달라서 그려진 뒤에 재요. 상자 높이 = 셋째 줄 위 - 첫째 줄 위(상자 스크롤과 상관없음).
+  // 종목이 둘 이하면 목록 끝이에요. 재지 못하면(검색 중 · 내림 · 닫힌 둥지) null이라 시트는 예전 높이예요.
+  const boxed = open && !expanded && !q;
+  const shownKey = shown.map((r) => r.stockId).join(",");
+  useLayoutEffect(() => {
+    if (!onHalfEdge) return;
+    const ul = listRef.current;
+    if (!boxed || !ul) {
+      onHalfEdge(null);
+      return;
+    }
+    const measure = () => {
+      const rows = ul.children as HTMLCollectionOf<HTMLElement>;
+      if (rows.length === 0) return onHalfEdge(null);
+      const boxH =
+        rows.length > 2
+          ? rows[2].offsetTop - rows[0].offsetTop
+          : rows[rows.length - 1].offsetTop +
+            rows[rows.length - 1].offsetHeight -
+            rows[0].offsetTop;
+      ul.style.maxHeight = `${boxH}px`;
+      onHalfEdge(ul.getBoundingClientRect().top + window.scrollY + boxH);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(ul);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      ul.style.maxHeight = "";
+    };
+  }, [boxed, onHalfEdge, shownKey, showHeld, anyHeld]);
+
   function closeSheet() {
     setSelected(null);
     rowRef.current?.focus();
@@ -282,11 +323,9 @@ export function SignalBoard({
                     />
                   </button>
                 ))}
-              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요.
-                  닫힌 둥지에도 둬요(12/8 석이 요청). */}
-              {!(searching || q) && (
-                <SortMenu value={sort} onChange={setSort} />
-              )}
+              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 닫힌 둥지에도 둬요(12/8 석이 요청).
+                  검색창을 펼친 동안에도 그대로 두고, 검색창은 필터 아이콘 왼쪽까지만 펼쳐요(12/10 석이 요청, 08 보관함과 같음). */}
+              <SortMenu value={sort} onChange={setSort} />
             </div>
           </div>
           {showHeld && !anyHeld && (
@@ -312,9 +351,10 @@ export function SignalBoard({
         ) : (
           // 목록 스크롤(12/8 석이 요청):
           // - 07 닫힌 둥지: 화면은 고정되고, 이 목록만 카드에 남은 높이 안에서 스크롤해요.
-          // - 채팅 시트를 반쯤 올린 05: 212px 상자 안에서 스크롤해요.
+          // - 채팅 시트를 반쯤 올린 05: 2종목 높이 상자 안에서 스크롤해요(12/10, 위 useLayoutEffect가 재요. 재기 전에는 212px).
           // - 채팅을 내린 05-5 · 검색 중: 상자 없이 화면 전체가 스크롤돼요.
           <ul
+            ref={listRef}
             className={`flex flex-col ${
               !open
                 ? "min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain"
@@ -1314,7 +1354,7 @@ function VoteMiniBar({ downPct }: { downPct: number }) {
   );
 }
 
-// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에서 정렬 메뉴 왼쪽까지 펼쳐지고(12/7), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
+// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에서 필터(정렬) 아이콘 왼쪽까지 펼쳐지고(12/7 · 12/10), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
 function SearchBox({
   value,
   active,

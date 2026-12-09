@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { draftNickname, savedNickname } from "@/lib/nickname";
 import {
   ChatSheet,
@@ -39,11 +39,21 @@ export function NestRoom({
   post: ReactNode;
 }) {
   const [mode, setMode] = useState<SheetMode>("half");
+  // 반쯤 올린 시트의 높이(px, 홈 막대 자리 포함). 관련 종목 2종목 바로 아래 + 여백에서 시작해요(12/10 석이 요청).
+  // 종목 상자를 재지 못하면 null이라 예전 높이(SHEET_HEIGHT.half)예요.
+  const [halfHeight, setHalfHeight] = useState<number | null>(null);
+  const onHalfEdge = useCallback((y: number | null) => {
+    if (y === null) return; // 검색 · 내림 중에는 마지막으로 잰 높이를 그대로 둬요
+    const h = Math.round(window.innerHeight - y - HALF_GAP);
+    setHalfHeight(
+      Math.min(Math.max(h, HALF_MIN), Math.round(window.innerHeight * 0.8)),
+    );
+  }, []);
   const bottom = !open
     ? CLOSED_BAR_HEIGHT
     : mode === "mini"
       ? SHEET_HEIGHT.mini
-      : SHEET_HEIGHT.half;
+      : (halfHeight ?? SHEET_HEIGHT.half);
 
   return (
     <>
@@ -67,6 +77,7 @@ export function NestRoom({
           minCases={minCases}
           initialTally={initialTally}
           expanded={!open || mode === "mini"}
+          onHalfEdge={open ? onHalfEdge : undefined}
         />
       </div>
       {!open && <ClosedInputBar />}
@@ -78,11 +89,16 @@ export function NestRoom({
           closedNote={closedNote}
           mode={mode}
           onMode={setMode}
+          halfHeight={halfHeight}
         />
       )}
     </>
   );
 }
+
+// 반쯤 올린 시트: 종목 상자 아래 여백, 가장 낮은 높이(손잡이 · 머리 · 채팅 두어 줄 · 입력창이 들어가게).
+const HALF_GAP = 14;
+const HALF_MIN = 220;
 
 // 07 닫힌 둥지의 잠긴 입력창: 열린 둥지의 입력 줄(InputBar)을 그대로 쓰고, 막힌 모양(자물쇠 + 안내)으로 둬요(12/8 석이 요청).
 // 입력 줄 높이는 54px(위 선 1 + 위아래 8 + 38)예요.
