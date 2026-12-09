@@ -478,6 +478,11 @@ function SectorSheet({
 }
 
 // 11 날짜 선택: 하루를 골라요. 점은 둥지가 열린 날, 테두리는 오늘이에요.
+// 12/10 석이 요청: 달력은 늘 6주 자리라(5주인 달은 빈 줄) 창 높이와 아래 버튼 자리가 달마다 같아요.
+// 2026년 1월 앞으로는 넘어가지 않고(둥지가 2026년 1월 발언부터 있어요), 오늘 뒤 날짜와 2026년 1월 1일 앞 날짜는
+// 고를 수 없어요. 고를 수 없는 날은 흐린 글씨에 취소선, 누르지 못해요(이번 달이 아닌 날의 흐린 글씨보다 더 옅게).
+const FIRST_DAY = "2026-01-01";
+const GRID_WEEKS = 6;
 function DateSheet({
   initial,
   nestDays,
@@ -496,6 +501,9 @@ function DateSheet({
   const [ym, setYm] = useState({ y: start[0], m: start[1] });
   const [ty, tm] = today.split("-").map(Number);
   const canNext = ym.y < ty || (ym.y === ty && ym.m < tm);
+  const [fy, fm] = FIRST_DAY.split("-").map(Number);
+  const canPrev = ym.y > fy || (ym.y === fy && ym.m > fm);
+  const weeks = monthGrid(ym.y, ym.m);
   const move = (delta: number) =>
     setYm(({ y, m }) => {
       const n = y * 12 + (m - 1) + delta;
@@ -515,15 +523,20 @@ function DateSheet({
       <div className="flex h-[40px] shrink-0 items-center justify-center gap-[20px]">
         <button
           type="button"
-          onClick={() => move(-1)}
+          onClick={() => canPrev && move(-1)}
+          disabled={!canPrev}
           aria-label="이전 달"
-          className="size-[20px]"
+          className={`size-[20px] ${canPrev ? "" : "cursor-default"}`}
         >
           <Img
-            src="/figma/09/icon-prev-month.svg"
+            src={
+              canPrev
+                ? "/figma/09/icon-prev-month.svg"
+                : "/figma/09/icon-next-month.svg"
+            }
             width={20}
             height={20}
-            className="size-[20px]"
+            className={`size-[20px] ${canPrev ? "" : "rotate-180"}`}
           />
         </button>
         <span
@@ -563,23 +576,30 @@ function DateSheet({
             </span>
           ))}
         </div>
-        {monthGrid(ym.y, ym.m).map((week) => (
+        {weeks.map((week) => (
           <div key={week[0].day} className="flex h-[48px]" role="row">
             {week.map((d) => {
               const sel = d.day === picked;
               const isToday = d.day === today;
-              const has = nestDays.has(d.day);
-              // 이번 달이 아닌 날은 흐리게(12/6 석이. 피그마 11은 같은 색)
-              const dayColor = d.inMonth ? "text-[#222]" : "text-[#bbb]";
+              const off = d.day > today || d.day < FIRST_DAY;
+              const has = !off && nestDays.has(d.day);
+              // 이번 달이 아닌 날은 흐리게(12/6 석이. 피그마 11은 같은 색). 고를 수 없는 날은 더 옅게 + 취소선(12/10).
+              const dayColor = off
+                ? "text-[#d4d2dc] line-through decoration-[#d4d2dc]"
+                : d.inMonth
+                  ? "text-[#222]"
+                  : "text-[#bbb]";
               return (
                 <button
                   key={d.day}
                   type="button"
                   role="gridcell"
                   aria-selected={sel}
-                  aria-label={`${dayLabel(d.day)}${has ? ", 둥지 있음" : ""}${isToday ? ", 오늘" : ""}`}
-                  onClick={() => setPicked(sel ? null : d.day)}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px]"
+                  disabled={off}
+                  aria-disabled={off}
+                  aria-label={`${dayLabel(d.day)}${off ? ", 고를 수 없음" : ""}${has ? ", 둥지 있음" : ""}${isToday ? ", 오늘" : ""}`}
+                  onClick={() => !off && setPicked(sel ? null : d.day)}
+                  className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px] ${off ? "cursor-not-allowed" : ""}`}
                 >
                   <span
                     className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${sel ? `${GRADIENT} font-bold text-white` : isToday ? `border-[1.5px] border-[#6a42de] ${dayColor}` : dayColor}`}
@@ -601,6 +621,13 @@ function DateSheet({
             })}
           </div>
         ))}
+        {/* 5주(또는 4주)인 달도 6주 자리를 채워 창 높이가 같게 */}
+        {Array.from(
+          { length: Math.max(0, GRID_WEEKS - weeks.length) },
+          (_, i) => (
+            <div key={`pad-${i}`} aria-hidden className="h-[48px]" />
+          ),
+        )}
       </div>
       <p className="flex h-[34px] shrink-0 items-center justify-center gap-[6px] px-[20px] pt-[8px] pb-[4px] text-[12px] leading-[17px] whitespace-nowrap text-[#999]">
         <Img
@@ -609,7 +636,7 @@ function DateSheet({
           height={4}
           className="size-[4px]"
         />
-        점은 둥지가 있던 날이에요. 날짜는 모두 고를 수 있어요.
+        점은 둥지가 있던 날이에요. 오늘 뒤의 날은 고를 수 없어요.
       </p>
     </Sheet>
   );

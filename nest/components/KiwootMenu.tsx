@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 // 키웃키웃 화면(05 · 07 · 08 · 키무새 프로필) 머리 줄 오른쪽 끝의 더보기(점 세 개)(12/10 석이 요청, 피그마에 없음 · 가안).
@@ -16,7 +15,8 @@ const ITEMS = [
 ] as const;
 
 export function KiwootMenu() {
-  const pathname = usePathname();
+  // 지금 주소는 메뉴를 열 때 읽어요(usePathname은 둥지 화면의 미리 그리기를 막아요, 12/10 빌드 실패).
+  const [pathname, setPathname] = useState<string | null>(null);
   const [show, setShow] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -68,7 +68,10 @@ export function KiwootMenu() {
         aria-label="키웃키웃 메뉴"
         aria-haspopup="menu"
         aria-expanded={show}
-        onClick={() => setShow((v) => !v)}
+        onClick={() => {
+          setPathname(window.location.pathname);
+          setShow((v) => !v);
+        }}
         className="relative flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px] after:absolute after:-inset-[8px] after:content-[''] active:opacity-70"
       >
         <i className="size-[4px] rounded-full bg-[#333]" />
