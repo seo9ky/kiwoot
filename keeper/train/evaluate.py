@@ -217,7 +217,7 @@ def run_claude(rows: List[dict], model: str, effort: str, concurrency: int) -> t
         return asyncio.run(_claude_all(rows, model, effort, concurrency))
     except Exception as e:  # 인증 실패 등. 키 값은 찍지 않아요
         if type(e).__name__ == "AuthenticationError":
-            sys.exit("Claude API 로그인이 안 돼 있어요. 석이가 ant auth login(또는 ANTHROPIC_API_KEY)을 먼저 해요.")
+            sys.exit("Claude API 로그인이 안 돼 있어요. 관리자가 ant auth login(또는 ANTHROPIC_API_KEY)을 먼저 해요.")
         raise
 
 
