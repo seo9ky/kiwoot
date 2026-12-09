@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { BoxHeader, NestBox } from "@/components/NestBox";
 import { DbNotice } from "@/components/Notice";
 import { loadBox } from "./board-data";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안 '둥지 보관함'). 04 키웃키웃 카드 머리의 '둥지 전체' 아이콘에서 와요.
 // 닫힌 둥지만 두 칸 × 두 줄(한 페이지 4개)로 보고, 카드를 누르면 그 둥지(07)로 가요.
@@ -13,9 +14,7 @@ export default function NestsPage() {
         fallback={
           <>
             <BoxHeader />
-            <p className="px-[20px] py-6 text-sm text-zinc-400">
-              둥지를 불러오는 중…
-            </p>
+            <KimusaeLoading scene="box" />
           </>
         }
       >

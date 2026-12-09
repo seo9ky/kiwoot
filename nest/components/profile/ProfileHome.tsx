@@ -19,6 +19,7 @@ import { SCRAP_AT_KEY, SCRAP_KEY } from "@/lib/marks";
 import { avatarFor, faceSrc, PICKABLE_FACES, postTime } from "@/lib/room";
 import { storageGet } from "@/lib/safe-storage";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 가입 7 프로필 홈(12/7 석이 요청, 피그마 '가입 7 · 프로필 홈' 기준). 04 머리 줄의 사람 아이콘에서 와요.
 // 가입 전이면 가입 화면으로 보내요. 숫자는 DB my_profile_home()(DB 변경 28번)이 센 값이에요.
@@ -167,7 +168,7 @@ export function ProfileHome() {
         </Link>
       </header>
 
-      {load.kind === "loading" && <p className="px-[24px] pt-[24px] text-[14px] text-[#999]">불러오는 중이에요.</p>}
+      {load.kind === "loading" && <KimusaeLoading scene="profile" />}
       {load.kind === "no_config" && (
         <p className="px-[24px] pt-[24px] text-[14px] text-[#999]">지금은 프로필을 볼 수 없어요.</p>
       )}

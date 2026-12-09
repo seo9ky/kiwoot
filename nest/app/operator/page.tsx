@@ -25,6 +25,7 @@ import {
   HeldVoteButton,
 } from "./controls";
 import { readCrowdSettings, type CrowdSettings } from "@/lib/crowd/run";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록, 이의제기, 신고된 채팅, 이상 투표.
 // 이용자 화면에서 가는 길은 01 설정 창의 '관리자' 한 곳뿐이에요(12/8 석이 요청, 암호는 여기서). 원문은 이 화면에만 보여요.
@@ -53,7 +54,7 @@ export default function OperatorPage({ searchParams }: PageProps<"/operator">) {
         </Link>
       </header>
       <Suspense
-        fallback={<p className="text-sm text-zinc-400">불러오는 중…</p>}
+        fallback={<KimusaeLoading scene="plain" size={110} full={false} />}
       >
         <OperatorBody searchParams={searchParams} />
       </Suspense>
