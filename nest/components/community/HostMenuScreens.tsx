@@ -508,7 +508,7 @@ export function ShareSheet({ onClosed }: { onClosed: () => void }) {
               </svg>
             </button>
           </div>
-          <div className="flex items-start gap-[28px] px-[56px] pt-[48px] pb-[46px] max-[400px]:px-[36px]">
+          <div className="flex items-start justify-center gap-[44px] px-[24px] pt-[48px] pb-[46px]">
             {(
               [
                 ["kakao", "카카오톡"],
@@ -674,8 +674,8 @@ function ModeSheet({ close, onSwitch }: { close: () => void; onSwitch: () => voi
       <button type="button" aria-label="닫기" onClick={close} className="absolute inset-0 block size-full bg-black/35" />
       <div className="relative flex w-full flex-col overflow-clip rounded-t-[14px] bg-black pb-[calc(env(safe-area-inset-bottom)+24px)]">
         <div className="relative h-[366px] w-full overflow-clip">
-          {/* 보라색 빗면은 실제 앱 캡처에서 뽑은 색이에요. 안내 글씨는 실제 앱의 파란색 대신 영웅문S# 아래 '메뉴' 버튼의 마젠타(#b43a6b, HostChrome.tsx와 같은 색)예요(12/9 동동 요청). */}
-          <span aria-hidden className="absolute inset-0 bg-[#8a51de] [clip-path:polygon(100%_2%,100%_100%,17%_100%)]" />
+          {/* 빗면 · 버튼 · 그림 속 알약은 12/9 동동 요청으로 실제 앱의 보라색 대신 안내 글씨와 같은 마젠타(#b43a6b)예요. 안내 글씨는 실제 앱의 파란색 대신 영웅문S# 아래 '메뉴' 버튼의 마젠타(#b43a6b, HostChrome.tsx와 같은 색)예요(12/9 동동 요청). */}
+          <span aria-hidden className="absolute inset-0 bg-[#b43a6b] [clip-path:polygon(100%_2%,100%_100%,17%_100%)]" />
           <div className="relative flex flex-col px-[36px] pt-[50px] max-[400px]:px-[24px]">
             <p className="text-[17px] leading-[1.35] tracking-[-0.34px] text-white">
               간단하고 EASY한
@@ -697,7 +697,7 @@ function ModeSheet({ close, onSwitch }: { close: () => void; onSwitch: () => voi
               <span className="h-[12px] w-[44px] rounded-[6px] bg-[#e3e3e8]" />
             </span>
             <span className="flex gap-[6px]">
-              <span className="h-[18px] w-[36px] rounded-[9px] bg-[#8a51de]" />
+              <span className="h-[18px] w-[36px] rounded-[9px] bg-[#b43a6b]" />
               <span className="h-[18px] w-[36px] rounded-[9px] bg-white" />
             </span>
             <span className="flex gap-[6px]">
@@ -726,7 +726,7 @@ function ModeSheet({ close, onSwitch }: { close: () => void; onSwitch: () => voi
           <button type="button" onClick={close} className="h-[56px] w-[36%] shrink-0 rounded-[14px] border border-solid border-[#444] bg-black text-[18px] font-medium tracking-[-0.36px] text-[#686868] active:opacity-80">
             취소
           </button>
-          <button type="button" onClick={onSwitch} className="h-[56px] min-w-0 flex-1 rounded-[14px] bg-[#8a51de] text-[18px] font-bold tracking-[-0.36px] whitespace-nowrap text-white active:opacity-80 max-[400px]:text-[16px]">
+          <button type="button" onClick={onSwitch} className="h-[56px] min-w-0 flex-1 rounded-[14px] bg-[#b43a6b] text-[18px] font-bold tracking-[-0.36px] whitespace-nowrap text-white active:opacity-80 max-[400px]:text-[16px]">
             간편모드 전환하기
           </button>
         </div>
