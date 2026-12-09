@@ -110,7 +110,7 @@
    - 닫힌 둥지를 다시 열어요. 운영자 화면의 '다시 열기'(DB 함수 `reopen_nest`)를 쓰면 연 시각이 지금으로 바뀌고 24시간 열려요.
    - 새로 열려면 `report.build --candidates`로 고르고, `--open <발언 번호>` 뒤에 `report.thumbnail`을 돌려요.
 4. 시연할 브라우저에서 https://kiwoot.vercel.app/reset-seen 을 한 번 열어 '들어가 봄' 표시를 지워요.
-5. 시험 채팅을 치우려면 `supabase/seed/clear_demo_chat.sql`을 써요('시연용' 둥지만 지우는 SQL). 돌리기 전에 다시 묻고 팀 메신저에 알려요.
+5. 시험 채팅을 치우던 `supabase/seed/clear_demo_chat.sql`은 이제 없어요. '시연용' 둥지(1번)만 비우던 파일이라 12/9 석이가 그 둥지를 지우면서 같이 지웠어요.
 6. 시연에 쓰지 않을 둥지를 지울 때는 함께 사라지는 줄을 세어 보여 준 뒤 매번 다시 물어요(루트 `CLAUDE.md` 3절 4번).
 
 ## 8. Vercel

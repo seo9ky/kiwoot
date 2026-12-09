@@ -16,7 +16,6 @@ export type NestSummary = {
   openedAt: string;
   closesAt: string;
   closedAt: string | null;
-  isDemo: boolean;
 };
 
 export type NestSector = {
@@ -69,7 +68,6 @@ type NestRow = {
 const NEST_STATEMENT =
   "statements!nests_statement_id_fkey(source_ref, url, actor)";
 
-// '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
 function toSummary(row: NestRow): NestSummary {
   return {
     id: row.id,
@@ -78,7 +76,6 @@ function toSummary(row: NestRow): NestSummary {
     openedAt: row.opened_at,
     closesAt: row.closes_at,
     closedAt: row.closed_at,
-    isDemo: row.statements?.source_ref.startsWith("demo-") ?? false,
   };
 }
 
@@ -260,7 +257,6 @@ export type NestSource = {
   source: string;
   url: string | null;
   country: "KR" | "US" | null;
-  isDemo: boolean;
 };
 
 type SourceRow = {
@@ -309,7 +305,6 @@ export async function getNestSource(
       source: st.source,
       url: safeUrl(st.url),
       country: ACTOR_COUNTRY[st.actor ?? ""] ?? null,
-      isDemo: st.source_ref.startsWith("demo-"),
     },
   };
 }
