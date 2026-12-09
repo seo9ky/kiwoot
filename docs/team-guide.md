@@ -104,7 +104,7 @@ docs/team-guide.md, CLAUDE.md, report/CLAUDE.md, supabase/CLAUDE.md를 끝까지
 
 1. **키는 석이만 다뤄요.** 키 · 토큰 · 비밀번호를 코드, 문서, 커밋, PR, 이슈, 대화에 적지 않아요. Claude는 `.env`, `.env.*`, `nest/.env.local`을 읽거나 만들지 않아요. 팀원에게는 키를 주지 않아요. 키가 필요한 실행(Claude API, DB에 쓰기, 키움, X · DART · SEC 수집)은 석이가 해요. 팀원 쪽 일은 코드와 가짜 응답(fixture) 시험까지예요.
 2. **키움 API를 부르지 않아요.** 석이가 IP를 등록한 컴퓨터에서만 불러요.
-3. **main에 직접 push하지 않아요.** 강제 push(`--force`, `-f`)도 하지 않아요. main은 12/9부터 GitHub에서 보호해요: 검사 네 개가 통과해야 합칠 수 있고, 강제 push와 가지 지우기는 막혀요. 내 PR은 검사가 통과하면 저절로 합쳐져요(9절 5번). DB 변경 · 약속과 검사 · 둥지 지킴이 데이터 · `.env.example`을 고친 PR은 석이가 합쳐요.
+3. **main에 직접 push하지 않아요.** 강제 push(`--force`, `-f`)도 하지 않아요. main은 12/9부터 GitHub에서 보호해요: 검사 네 개가 통과해야 합칠 수 있고, 강제 push와 가지 지우기는 막혀요. 내 PR은 검사가 통과하면 저절로 합쳐져요(9절 5번). DB 변경 · 약속과 검사(루트 `CLAUDE.md` 등) · 둥지 지킴이 데이터 · `.env.example`을 고친 PR은 석이가 합쳐요.
 4. **DB는 손으로 바꾸지 않아요.** 팀원은 실제 DB(Supabase)에 연결하지 않아요. 구조를 바꿀 것이 있으면 `supabase/migrations/`에 새 파일을 더해 PR에 올리고, 적용은 석이가 해요.
    - 새 파일 이름의 시각은 main의 마지막 파일(`20261208140000`)보다 뒤여야 해요.
    - 이미 있는 테이블을 `create table`로 다시 만들지 않아요. `alter table`로 고쳐요. 이미 적용된 파일은 고치지 않아요.
@@ -516,7 +516,7 @@ kiwoot/
    - PR 글: 무엇을 했나 · 어떻게 확인했나 · 확인하지 못한 것 · 석이가 해야 할 일(키가 필요한 실행, DB 적용, 정할 것). 지우는 SQL이 있으면 맨 위에 적어요. 화면을 바꿨으면 피그마 화면 번호를 적어요.
 5. **검사가 통과하면 저절로 합쳐져요(12/9부터, 석이가 정함).** `/finish-task`가 PR을 만든 뒤 자동 합치기(`gh pr merge <번호> --auto --squash`)를 걸어요. GitHub 검사 네 개가 모두 통과하면 `main`에 합쳐지고, Vercel이 대표 주소(https://kiwoot.vercel.app)에 바로 배포해요. 그래서 올리기 전에 내 컴퓨터에서 화면과 시험을 꼭 확인해요.
    - 검사가 실패하면 합쳐지지 않아요. 고쳐서 같은 가지에 커밋을 더해 push하면 다시 검사하고, 통과하면 합쳐져요. 강제 push는 하지 않아요.
-   - DB 변경(`supabase/`), 약속과 검사(`CLAUDE.md` 파일들 · `.claude/` · `.github/` · `scripts/`), 둥지 지킴이 데이터(`keeper/data/`), `.env.example`을 고친 PR은 자동 합치기를 걸지 않아요. 석이에게 메시지를 보내고 석이가 보고 합쳐요.
+   - DB 변경(`supabase/`), 약속과 검사(루트 `CLAUDE.md` · `.claude/` · `.github/` · `scripts/`), 둥지 지킴이 데이터(`keeper/data/`), `.env.example`을 고친 PR은 자동 합치기를 걸지 않아요. 석이에게 메시지를 보내고 석이가 보고 합쳐요. 폴더의 `CLAUDE.md`(`nest/CLAUDE.md` 등)에 화면 · 기능 설명을 더한 것은 괜찮아요.
    - 합쳐진 뒤 대표 주소의 화면이 이상하면 바로 석이에게 알려요.
 6. **main이 앞서가면** merge로 받아요. rebase한 뒤 강제 push하지 않아요.
 

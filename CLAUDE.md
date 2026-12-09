@@ -33,7 +33,7 @@
 2. **키움 API를 부르지 않아요.** 키움 호출은 석이가 IP를 등록한 컴퓨터에서만 직접 해요. Claude는 수집 코드를 쓰기만 하고 실행하지 않아요.
 3. **`main`에 직접 올리지 않아요.** 작업마다 새 가지 → PR → GitHub 검사 통과 → 합쳐요. 강제 push(`--force`)는 하지 않아요.
    - 팀원(도연 · 현수)의 PR(12/9 석이가 정함): PR을 만든 Claude Code가 바로 자동 합치기를 걸어요(`gh pr merge <번호> --auto --squash`). GitHub 검사 네 개가 모두 통과하면 GitHub가 `main`에 합치고, Vercel이 대표 주소에 바로 배포해요. 검사가 하나라도 실패하면 합쳐지지 않아요.
-   - 아래를 고친 PR은 자동 합치기를 걸지 않고 석이가 보고 합쳐요: DB 변경(`supabase/`), 약속과 검사(`CLAUDE.md` 파일들, `.claude/`, `.github/`, `scripts/`), 둥지 지킴이 데이터(`keeper/data/`), `.env.example`.
+   - 아래를 고친 PR은 자동 합치기를 걸지 않고 석이가 보고 합쳐요: DB 변경(`supabase/`), 약속과 검사(루트 `CLAUDE.md`, `.claude/`, `.github/`, `scripts/`), 둥지 지킴이 데이터(`keeper/data/`), `.env.example`. 폴더의 `CLAUDE.md`(`nest/` · `report/` · `keeper/`)에 화면 · 기능 설명을 더한 것은 자동 합치기에 들어가요.
    - 석이의 Claude Code가 만든 PR은 전처럼 석이가 합쳐요.
    - `main`은 GitHub에서 보호해요(12/9): 검사 네 개가 통과해야 합칠 수 있고, 강제 push와 가지 지우기는 막혀요. 관리자인 석이만 예외예요. 검사 이름(`.github/workflows/check.yml`의 `name`)을 바꾸면 보호 설정도 같이 바꿔요.
 4. **DB를 손으로 바꾸지 않아요.** 구조를 바꾸려면 `supabase/migrations/`에 SQL 파일을 더해요. 적용은 석이가 하거나, 석이가 시키면 Claude가 Supabase MCP로 해요(12/6 석이가 정함). Claude가 적용할 때는:
