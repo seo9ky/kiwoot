@@ -144,26 +144,17 @@ function keepRecent(list: RecentChat[], now: number): RecentChat[] {
 
 // ── 읽기 ────────────────────────────────────────────────────
 
-// 가상 이용자와 닉네임은 함수가 살아 있는 동안 기억해요(300명, 바뀌지 않아요).
-let crowdCache: { users: string[]; nickname: Map<string, string>; at: number } | null = null;
+// 가상 이용자는 함수가 살아 있는 동안 기억해요(300명, 바뀌지 않아요).
+// 닉네임은 읽지 않아요. 비밀 키에는 profiles 읽기 권한이 없고, post_chat()이 프로필의 닉네임을 스스로 붙여요.
+// 가상 이용자는 crowd_join()으로 모두 프로필이 있어요.
+let crowdCache: { users: string[]; at: number } | null = null;
 
 async function readCrowd(admin: Admin) {
   if (crowdCache && Date.now() - crowdCache.at < 30 * 60_000) return crowdCache;
   const { data, error } = await admin.from("crowd_users").select("user_id").order("user_id").limit(1000);
   if (error || !data) return null;
   const users = (data as { user_id: string }[]).map((r) => r.user_id);
-  const nickname = new Map<string, string>();
-  for (let i = 0; i < users.length; i += 100) {
-    const { data: rows } = await admin
-      .from("profiles")
-      .select("id, nickname")
-      .in("id", users.slice(i, i + 100));
-    for (const r of (rows ?? []) as { id: string; nickname: string | null }[])
-      if (r.nickname) nickname.set(r.id, r.nickname);
-  }
-  // 닉네임이 없는 계정은 쓰지 않아요.
-  const ready = users.filter((u) => nickname.has(u));
-  crowdCache = { users: ready, nickname, at: Date.now() };
+  crowdCache = { users, at: Date.now() };
   return crowdCache;
 }
 
@@ -249,7 +240,6 @@ async function postCrowdChat(
   admin: Admin,
   nestId: number,
   userId: string,
-  nickname: string,
   body: string,
 ): Promise<ChatOutcome> {
   const rules = applyRules(body);
@@ -261,7 +251,8 @@ async function postCrowdChat(
   const { data, error } = await admin.rpc("post_chat", {
     p_nest_id: nestId,
     p_user_id: userId,
-    p_nickname: nickname,
+    // 프로필이 있으면 post_chat()은 이 값을 쓰지 않아요(가상 이용자는 모두 프로필이 있어요).
+    p_nickname: "",
     p_body: body,
     p_shown_body: shownBody,
     p_state: state,
@@ -363,7 +354,7 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     actions.map(async (a) => {
       await sleepUntil(a.at);
       try {
-        await runAction(admin, a, crowd.nickname, summary, paused, posted);
+        await runAction(admin, a, summary, paused, posted);
       } catch {
         summary.errors += 1;
       }
@@ -381,7 +372,6 @@ export async function runTick(admin: Admin): Promise<TickResult> {
 async function runAction(
   admin: Admin,
   a: EngineAction,
-  nickname: Map<string, string>,
   summary: TickSummary,
   paused: Set<number>,
   posted: RecentChat[],
@@ -389,9 +379,7 @@ async function runAction(
   switch (a.kind) {
     case "chat": {
       if (paused.has(a.nestId)) return;
-      const name = nickname.get(a.userId);
-      if (!name) return;
-      const out = await postCrowdChat(admin, a.nestId, a.userId, name, a.body);
+      const out = await postCrowdChat(admin, a.nestId, a.userId, a.body);
       if (!out.ok) {
         summary.stopped[out.code] = (summary.stopped[out.code] ?? 0) + 1;
         if (out.code === "frozen" || out.code === "closed" || out.code === "no_nest") paused.add(a.nestId);
@@ -465,9 +453,7 @@ export async function runBurst(admin: Admin, nestId: number): Promise<BurstResul
     chats.map(async (c) => {
       await sleepUntil(c.at);
       if (summary.frozen) return;
-      const name = crowd.nickname.get(c.userId);
-      if (!name) return;
-      const out = await postCrowdChat(admin, c.nestId, c.userId, name, c.body).catch(
+      const out = await postCrowdChat(admin, c.nestId, c.userId, c.body).catch(
         () => ({ ok: false, code: "error" }) as const,
       );
       if (!out.ok) {
