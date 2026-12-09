@@ -5,12 +5,13 @@ import {
   DEMO_TRADERS,
 } from "@/lib/demo-community";
 import { DiscussionActions, FollowToggle, RefreshButton } from "./HostControls";
+import { ListLink, type HostListKind } from "./HostLists";
 import { ChatRoomsBody } from "./HostRoomList";
 import { Img } from "./Img";
 
 // 영웅문S# 커뮤니티 탭의 기존 영역(피그마 04의 키웃키웃 카드 아래). 바꾸지 않고 피그마 그대로 옮겼어요.
 // 값은 모두 시연용(lib/demo-community.ts)이에요. 누르면 반응하는 곳은 아래뿐이에요(12/8 동동 요청, 석이 확인, HostControls.tsx):
-// 인기 채팅방의 새로고침(아이콘이 한 바퀴 돎) · 국내주식 · 해외주식 탭 · 방(그 종목의 채팅방이 열림) · 더보기(채팅방 목록이 열림)(12/9, HostRoomList.tsx) · 토론 카드의 하트와 스크랩(눌렀다는 표시) · 팔로우 버튼(팔로잉으로 바뀜, 12/9).
+// 인기 채팅방의 새로고침(아이콘이 한 바퀴 돎) · 국내주식 · 해외주식 탭 · 방(그 종목의 채팅방이 열림) · 더보기(채팅방 목록이 열림)(12/9, HostRoomList.tsx) · 토론 카드의 하트와 스크랩(눌렀다는 표시) · 팔로우 버튼(팔로잉으로 바뀜, 12/9) · 팔로워 급상승 · 트레이더 · 주간 인기 프로필 제목 줄의 화살표(목록 화면이 열림, 12/9, HostLists.tsx).
 // 피그마에서 바꾼 것: 영역 제목 옆 '시연용' 표시, 좁은 폰(440px보다 좁음)에서 넘치지 않게 줄어드는 칸.
 
 const TITLE = "whitespace-nowrap text-[22px] font-bold leading-[1.2] tracking-[-0.44px] text-[#222]";
@@ -44,14 +45,14 @@ function Title({ children }: { children: string }) {
   );
 }
 
-function SectionHead({ title, icon }: { title: string; icon: "refresh" | "chevron" }) {
+function SectionHead({ title, icon }: { title: string; icon: "refresh" | HostListKind }) {
   return (
     <div className="flex w-full shrink-0 items-center justify-between">
       <Title>{title}</Title>
       {icon === "refresh" ? (
         <RefreshButton />
       ) : (
-        <Img src="/figma/04/icon-chevron.svg" width={16} height={16} className="block size-[16px] shrink-0" />
+        <ListLink kind={icon} />
       )}
     </div>
   );
@@ -115,7 +116,7 @@ function Discussions() {
 function Rising() {
   return (
     <section className={`${CARD} gap-[12px]`}>
-      <SectionHead title="팔로워 급상승 TOP3" icon="chevron" />
+      <SectionHead title="팔로워 급상승 TOP3" icon="rising" />
       {DEMO_RISING.map((p) => (
         <div key={p.name} className="flex w-full shrink-0 items-center gap-[12px] py-[6px]">
           <span className="w-[14px] shrink-0 text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#444]">
@@ -138,7 +139,7 @@ function Traders() {
   const row = "flex w-full shrink-0 items-center justify-between whitespace-nowrap leading-[1.2]";
   return (
     <section className={`${CARD} gap-[16px]`}>
-      <SectionHead title="손익금 상위 트레이더" icon="chevron" />
+      <SectionHead title="손익금 상위 트레이더" icon="traders" />
       <div className="flex w-full shrink-0 items-start gap-[22px] overflow-x-auto overflow-y-clip [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {DEMO_TRADERS.map((t, i) => (
           <div key={t.name} className="contents">
@@ -174,7 +175,7 @@ function Traders() {
 function WeeklyProfiles() {
   return (
     <section className={`${CARD} gap-[18px]`}>
-      <SectionHead title="주간 인기 프로필" icon="chevron" />
+      <SectionHead title="주간 인기 프로필" icon="profiles" />
       <div className="flex w-full shrink-0 items-start gap-[12px] overflow-x-auto overflow-y-clip [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {DEMO_PROFILES.map((p) => (
           <div key={p.name} className="flex w-[150px] shrink-0 flex-col items-center gap-[12px]">

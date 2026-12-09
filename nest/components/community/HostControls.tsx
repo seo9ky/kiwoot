@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { Img } from "./Img";
 
@@ -205,33 +205,56 @@ export function DiscussionActions({ likes, comments }: { likes: string; comments
 // 누르면 금액을 가려 '0원'을 '-원'으로 보여 주고, 다시 누르면 돌아와요. 금액은 시연용 값(0원)이에요.
 // 카드 모양은 피그마 03 그대로예요(components/intro/HeroesHome.tsx에서 옮김).
 const A3 = "/figma/03";
+// 시연용 가짜 계좌번호(피그마 03 그대로)
+const ACCOUNT_NO = "1234-5678";
 
-export function AccountCard() {
+export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
   const [hidden, setHidden] = useState(false);
+  const [copied, setCopied] = useState(0);
   const amount = hidden ? "-원" : "0원";
+
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(0), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  // 복사 아이콘: 시연용 가짜 계좌번호를 복사하고 아래에 안내를 2초 띄워요(12/9 동동 요청). 복사가 막힌 환경에서도 안내는 떠요.
+  function copy() {
+    navigator.clipboard?.writeText(ACCOUNT_NO).catch(() => {});
+    setCopied((n) => n + 1);
+  }
+
   return (
     <div className="flex w-full shrink-0 flex-col items-start gap-[9px] rounded-[26px] bg-white px-[25px] pt-[27px] pb-[21px]">
       <div className="flex w-full items-center gap-[10px]">
-        <span className="flex items-center justify-center rounded-[12px] bg-[#f0ebfc] px-[13.5px] py-px text-[15px] font-medium leading-[22px] tracking-[-0.3px] text-[#6a42de]">
+        <span className="flex shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] bg-[#f0ebfc] px-[13.5px] max-[400px]:px-[9px] py-px text-[15px] font-medium leading-[22px] tracking-[-0.3px] text-[#6a42de]">
           내계좌
         </span>
-        <span className="truncate text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#222]">1234-5678 [위탁종합]</span>
+        <span className="truncate text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#222]">{ACCOUNT_NO} [위탁종합]</span>
         <Img src={`${A3}/icon-account-chevron.svg`} width={24} height={19} className="block h-[19.2px] w-[24.2px] shrink-0" />
         <span className="h-px min-w-px flex-1" />
-        <Img src={`${A3}/icon-copy.svg`} width={24} height={20} className="block h-[20px] w-[24px] shrink-0" />
+        <button
+          type="button"
+          onClick={copy}
+          aria-label="계좌번호 복사"
+          className="relative block h-[20px] w-[24px] shrink-0 after:absolute after:-inset-y-[10px] after:-inset-x-[4px] after:content-[''] active:opacity-70"
+        >
+          <Img src={`${A3}/icon-copy.svg`} width={24} height={20} className="block h-[20px] w-[24px]" />
+        </button>
         <button
           type="button"
           onClick={() => setHidden((v) => !v)}
           aria-pressed={hidden}
           aria-label={hidden ? "금액 가림 · 누르면 보여요" : "금액 보임 · 누르면 가려요"}
-          className="relative block size-[22px] shrink-0 after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
+          className="relative block size-[22px] shrink-0 after:absolute after:-inset-y-[10px] after:-right-[10px] after:-left-[4px] after:content-[''] active:opacity-70"
         >
           <Img src={`${A3}/icon-eye.svg`} width={22} height={22} className="block size-[22px]" />
         </button>
       </div>
       <span className="h-px w-full bg-[#e2e2e2]" />
       <div className="flex h-[37px] w-full items-center justify-between pt-[11px] whitespace-nowrap">
-        <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">국내주식 평가금액</span>
+        <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">{market === "us" ? "해외주식" : "국내주식"} 평가금액</span>
         <span className="text-[19px] font-bold leading-[23px] tracking-[-0.38px] text-[#222]">{amount}</span>
       </div>
       <div className="flex w-full items-center justify-between whitespace-nowrap">
@@ -242,6 +265,206 @@ export function AccountCard() {
         <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">펼치기</span>
         <Img src={`${A3}/icon-expand.svg`} width={21} height={21} className="block size-[20.8px]" />
       </div>
+      {/* 실제 앱처럼 화면 아래(한 줄 띠 바로 위)에 뜨는 어두운 안내 */}
+      {copied > 0 && (
+        <p
+          role="status"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+96px)] left-1/2 z-[70] w-max max-w-[calc(100%-48px)] -translate-x-1/2 rounded-[10px] bg-[#333]/95 px-[14px] py-[9px] text-center text-[15px] leading-[20px] tracking-[-0.3px] whitespace-nowrap text-white"
+        >
+          계좌번호가 복사되었습니다.
+        </p>
+      )}
     </div>
+  );
+}
+
+// ── 03 국기 줄(국내 · 해외 바꾸기, 12/9 동동 요청 · 석이 확인 필요) ─────────────
+// 태극기 · 성조기를 누르면 내계좌의 첫 줄과 그 아래 카드가 국내 · 해외로 바뀌어요. 화면을 보는 동안만 기억해요.
+// 태극기는 동동이 준 그림(flag-kr-full.png, 가운데를 정사각형으로 자름), 성조기 · 시계는 코드로 그린 도형이에요.
+// 해외 쪽은 실제 앱 화면의 짜임만 옮겼고 값은 넣지 않았어요.
+export function MarketSwitch({ banner, kr, us }: { banner: ReactNode; kr: ReactNode; us: ReactNode }) {
+  const [market, setMarket] = useState<"kr" | "us">("kr");
+  const isUs = market === "us";
+  const cell = "flex size-[34px] items-center justify-center rounded-[17px] transition-colors duration-200";
+  return (
+    <>
+      <div className="flex h-[55px] w-full shrink-0 items-center justify-between gap-[8px] pt-[11px] pl-[5px]">
+        <div className="flex min-w-0 shrink-0 items-center gap-[8px]">
+          <div role="tablist" aria-label="시장" className="flex h-[44px] w-[84px] shrink-0 items-center justify-between rounded-[22px] bg-[#e3ddf2] px-[5px]">
+            <button type="button" role="tab" aria-selected={!isUs} aria-label="국내" onClick={() => setMarket("kr")} className={`${cell} ${isUs ? "" : "bg-white"}`}>
+              <Img
+                src={`${A3}/flag-kr-full.png`}
+                width={24}
+                height={24}
+                className={`block size-[24px] rounded-[12px] border border-solid border-[#e3e5ea] object-cover ${isUs ? "opacity-50 grayscale" : ""}`}
+              />
+            </button>
+            <button type="button" role="tab" aria-selected={isUs} aria-label="해외" onClick={() => setMarket("us")} className={`${cell} ${isUs ? "bg-white" : ""}`}>
+              <span
+                className={`relative block size-[24px] overflow-clip rounded-[12px] border-[1.5px] border-solid border-[#d6d9e0] bg-white ${
+                  isUs ? "" : "opacity-50 mix-blend-luminosity"
+                }`}
+              >
+                {[-1.5, 5.37, 12.25, 19.12].map((top) => (
+                  <span key={top} className="absolute left-[-1.5px] h-[3.491px] w-[24px] bg-[#d33b4a]" style={{ top }} />
+                ))}
+                <span className="absolute top-[-1.5px] left-[-1.5px] h-[10.364px] w-[11.455px] bg-[#33488f]" />
+              </span>
+            </button>
+          </div>
+          {/* 국기 옆 장 표시(실제 앱 모양, 12/9 동동 요청). 글자만 있고 시각에 따라 바뀌지 않아요. */}
+          <span className="flex shrink-0 items-center gap-[6px] text-[15px] leading-[1.2] tracking-[-0.3px] whitespace-nowrap text-[#333]">
+            <span className={`size-[7px] rounded-full ${isUs ? "bg-[#f5802a]" : "bg-[#2fc6b4]"}`} />
+            {isUs ? "주간거래" : "정규장"}
+          </span>
+        </div>
+        {isUs ? (
+          <span className="flex min-w-0 items-center gap-[4px]">
+            <span className="truncate rounded-[6px] bg-linear-to-t from-[#e3d9fb] from-45% to-transparent to-45% px-[3px] text-[16px] font-bold leading-[22px] tracking-[-0.32px] text-[#5a2fd0] max-[400px]:text-[14px]">
+              미국주식 거래시간 연장
+            </span>
+            <svg aria-hidden viewBox="0 0 34 34" className="block size-[34px] shrink-0">
+              <circle cx="17" cy="17" r="13" fill="#fff" stroke="#b56cf0" strokeWidth="4" />
+              <path d="M17 10v7.5l5 3" stroke="#6a42de" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </svg>
+          </span>
+        ) : (
+          banner
+        )}
+      </div>
+      <AccountCard market={market} />
+      {isUs ? us : kr}
+    </>
+  );
+}
+
+// ── 상품 탭 '연금 | 중개형ISA'(12/9 동동 요청) ─────────────────────
+// 누른 쪽 글씨만 굵어져요. 아래 칸은 바뀌지 않아요(값이 없는 흐린 자리).
+export function AssetTabs() {
+  const [on, setOn] = useState<"연금" | "중개형ISA">("연금");
+  return (
+    <div role="tablist" className="flex items-center gap-[12px] whitespace-nowrap text-[20px] leading-[1.2] tracking-[-0.4px]">
+      {(["연금", "중개형ISA"] as const).map((t, i) => (
+        <span key={t} className="flex items-center gap-[12px]">
+          {i > 0 && <i className="h-[16px] w-px bg-[#d0d0d8]" aria-hidden />}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={on === t}
+            onClick={() => setOn(t)}
+            className={`relative after:absolute after:-inset-y-[12px] after:-inset-x-[6px] after:content-[''] ${
+              on === t ? "font-bold text-[#222]" : "text-[#aaa]"
+            }`}
+          >
+            {t}
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ── 머리 줄의 점 세 개(03 · 04 · 상품 · 혜택, 12/9 동동 요청 · 석이 확인 필요) ─────────
+// 누르면 뒤가 어두워지고 오른쪽 위에 영웅문S# 설정 메뉴가 떠요. 실제 앱 메뉴의 짜임을 코드로 그린 것이에요.
+// 초기 홈 화면 고르기와 '하단 메뉴 변경' 켜고 끄기는 눌렀다는 표시만 하고(이 메뉴를 보는 화면에서만 기억), 나머지 줄은 모양만 있어요.
+// 어두운 곳을 누르면 닫혀요.
+const HOMES = ["AI 홈", "국내 홈", "해외 홈"] as const;
+
+function Help() {
+  return (
+    <span aria-hidden className="flex size-[16px] shrink-0 items-center justify-center rounded-full bg-[#b9b9c2] text-[11px] font-bold leading-none text-white">
+      ?
+    </span>
+  );
+}
+
+export function MoreMenu() {
+  const [open, setOpen] = useState(false);
+  const [home, setHome] = useState<(typeof HOMES)[number]>("AI 홈");
+  const [bottom, setBottom] = useState(false);
+  const row = "flex h-[52px] w-full items-center justify-between text-[18px] leading-[1.2] tracking-[-0.36px] text-[#222]";
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="더보기"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="relative block h-[30px] w-[15px] shrink-0 after:absolute after:-inset-[8px] after:content-[''] active:opacity-70"
+      >
+        <Img src="/figma/04/icon-more.svg" width={15} height={30} className="block h-[30px] w-[15px]" />
+      </button>
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label="초기 홈 화면 설정" className="fixed inset-0 z-[80] mx-auto w-full max-w-[440px]">
+          <button type="button" aria-label="닫기" onClick={() => setOpen(false)} className="absolute inset-0 block size-full bg-black/35" />
+          <div className="absolute top-[calc(env(safe-area-inset-top)+50px)] right-[16px] flex w-[270px] max-w-[calc(100%-32px)] flex-col rounded-[18px] bg-white px-[24px] pt-[24px] pb-[14px] shadow-[0px_6px_24px_0px_rgba(0,0,0,0.18)]">
+            <h2 className="pb-[10px] text-[20px] font-bold leading-[1.3] tracking-[-0.4px] text-[#222]">초기 홈 화면 설정</h2>
+            <div role="radiogroup" aria-label="초기 홈 화면" className="flex flex-col pb-[8px]">
+              {HOMES.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  role="radio"
+                  aria-checked={home === h}
+                  onClick={() => setHome(h)}
+                  className="flex h-[46px] items-center gap-[10px] text-[18px] leading-[1.2] tracking-[-0.36px] text-[#222]"
+                >
+                  <span
+                    className={`flex size-[24px] shrink-0 items-center justify-center rounded-full border-solid ${
+                      home === h ? "border-[7px] border-[#333] bg-white" : "border border-[#d5d5dc] bg-white"
+                    }`}
+                  />
+                  {h}
+                  {h === "AI 홈" && <Help />}
+                </button>
+              ))}
+            </div>
+            <div className={row}>
+              <span className="flex items-center gap-[6px]">
+                하단 메뉴 변경
+                <Help />
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={bottom}
+                aria-label="하단 메뉴 변경"
+                onClick={() => setBottom((v) => !v)}
+                className={`relative flex h-[28px] w-[58px] shrink-0 items-center rounded-[14px] text-[12px] font-bold leading-none text-white transition-colors duration-200 ${
+                  bottom ? "justify-start bg-[#6a42de] pl-[9px]" : "justify-end bg-[#e4e4ea] pr-[7px]"
+                }`}
+              >
+                {bottom ? "ON" : "OFF"}
+                <span className={`absolute top-[4px] size-[20px] rounded-full bg-white transition-[left] duration-200 ${bottom ? "left-[34px]" : "left-[4px]"}`} />
+              </button>
+            </div>
+            <div className={row}>
+              SOR 사용설정
+              <span className="font-medium text-[#6a42de]">[ON]</span>
+            </div>
+            <div className={row}>
+              시세 설정
+              <span className="font-medium text-[#6a42de]">[통합]</span>
+            </div>
+            <span className="my-[10px] h-px w-full bg-[#e2e2e2]" />
+            <div className={`${row} justify-start gap-[10px]`}>
+              <svg aria-hidden viewBox="0 0 28 28" className="block size-[28px] shrink-0">
+                <path d="M14 4a7 7 0 0 0-7 7v5l-2 4h18l-2-4v-5a7 7 0 0 0-7-7Z" fill="#ffc21a" />
+                <circle cx="14" cy="22.5" r="2.5" fill="#f2702c" />
+              </svg>
+              MY알림
+            </div>
+            <div className={`${row} justify-start gap-[10px]`}>
+              <svg aria-hidden viewBox="0 0 28 28" className="block size-[28px] shrink-0">
+                <circle cx="14" cy="14" r="13" fill="#3f8dfb" />
+                <path d="M15 8.5 21 14l-6 5.5V16c-3.5 0-6 1-8 3.5C7.5 15 10 12 15 11.5V8.5Z" fill="#fff" />
+              </svg>
+              화면 공유
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

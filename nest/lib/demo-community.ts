@@ -395,3 +395,50 @@ export const DEMO_PROFILES = [
   { name: "원칙지키기", profile: "default" as const },
   { name: "한걸음씩", profile: "default" as const },
 ];
+
+// 04의 화살표를 누르면 열리는 목록 화면(components/community/HostLists.tsx, 12/9 동동 요청)의 시연용 값이에요.
+// 닉네임과 숫자는 모두 지어낸 것이고, 앞쪽 줄은 위 04의 값과 같아요. 실제 앱 이용자의 닉네임 · 값은 옮기지 않았어요.
+export const DEMO_RISING_ALL = [
+  ...DEMO_RISING.map(({ name, profile, followers }) => ({ name, profile, followers })),
+  { name: "꾸준한수달", profile: "default" as const, followers: "팔로워 1,049" },
+  { name: "느린거북", profile: "default" as const, followers: "팔로워 742" },
+  { name: "원칙지키기", profile: "default" as const, followers: "팔로워 463" },
+  { name: "한걸음씩", profile: "default" as const, followers: "팔로워 388" },
+  { name: "새벽참새", profile: "default" as const, followers: "팔로워 301" },
+  { name: "공시읽는밤", profile: "default" as const, followers: "팔로워 274" },
+  { name: "점심산책", profile: "default" as const, followers: "팔로워 219" },
+  { name: "기록하는곰", profile: "default" as const, followers: "팔로워 186" },
+];
+
+export const DEMO_TRADERS_ALL = [
+  { rank: 1, ...DEMO_TRADERS[0], mdd: "2.10%", sharpe: "1.9" },
+  { rank: 2, ...DEMO_TRADERS[1], mdd: "4.60%", sharpe: "1.2" },
+  { rank: 3, name: "새벽참새", followers: "팔로워 301", pnl: "+54,300,000원", win: "55.00%", ratio: "1.40%", mdd: "6.30%", sharpe: "0.8" },
+];
+
+export const DEMO_PROFILES_ALL = [
+  ...DEMO_PROFILES,
+  { name: "배당일기", profile: "default" as const },
+  { name: "시황메모", profile: "default" as const },
+  { name: "꾸준한수달", profile: "default" as const },
+  { name: "느린거북", profile: "default" as const },
+  { name: "새벽참새", profile: "default" as const },
+  { name: "공시읽는밤", profile: "default" as const },
+  { name: "점심산책", profile: "default" as const },
+];
+
+// 03 '지금 이 순간'의 더보기를 누르면 열리는 실시간조회순위 화면(HostLists.tsx의 RankMore, 12/9 동동 요청)의 시연용 값이에요.
+// 새로 지은 숫자는 없어요: 1~5위는 03 '지금 이 순간', 키움증권은 03 '즐겨보는 종목', 나머지 넷은 위 채팅방 목록의 값 그대로예요.
+// 실제 앱의 순위 · 주가 · 등락률은 옮기지 않았어요. '30초전대비율'은 모두 0.00%로 뒀어요.
+export const DEMO_VIEW_RANK = [
+  { name: "삼성전자", price: "205,500", rate: "+2.24%", up: true },
+  { name: "SK하이닉스", price: "1,388,000", rate: "+3.81%", up: true },
+  { name: "엑스게이트", price: "25,850", rate: "0.00%", up: false },
+  { name: "LG씨엔에스", price: "90,800", rate: "0.00%", up: false },
+  { name: "아이씨티케이", price: "36,000", rate: "0.00%", up: false },
+  { name: "에이엘로봇", price: "22,450", rate: "0.00%", up: false },
+  { name: "빅웨이브로보틱스", price: "28,300", rate: "0.00%", up: false },
+  { name: "NAVER", price: "251,000", rate: "0.00%", up: false },
+  { name: "카카오", price: "61,200", rate: "0.00%", up: false },
+  { name: "키움증권", price: "242,500", rate: "+0.62%", up: true },
+];

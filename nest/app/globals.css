@@ -21,3 +21,22 @@ body {
     var(--font-noto-kr), -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
+
+/* 04 '손익금 상위 트레이더' 목록의 선: 왼쪽에서 오른쪽으로 그려져요(12/9 동동 요청, HostLists.tsx). 움직임을 줄인 기기에서는 바로 다 보여요. */
+@keyframes host-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.host-draw {
+  stroke-dasharray: 1;
+  animation: host-draw 1.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-draw {
+    animation: none;
+  }
+}

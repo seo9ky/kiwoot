@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BellButton } from "./HostControls";
+import { BellButton, MoreMenu } from "./HostControls";
 import { Img } from "./Img";
 
 // 영웅문S# 앱의 틀(피그마 04 '헤더' · '탭' · '기존 · 한 줄 띠' · '기존 · 하단 메뉴' · '기존 · 글쓰기 버튼').
@@ -27,26 +27,38 @@ export function AppHeader() {
           </span>
         </div>
         <BellButton />
-        <Img src="/figma/04/icon-more.svg" width={15} height={30} className="block h-[30px] w-[15px] shrink-0" />
+        <MoreMenu />
       </div>
     </div>
   );
 }
 
-export function AppTabs() {
+// 탭 넷은 서로 오가요: 주식(03 /heroes) · 커뮤니티(04 /community) · 상품(/products) · 혜택(/benefits).
+// 상품 · 혜택은 12/9 동동 요청으로 더한 화면이에요(HostTabs.tsx).
+const TABS = [
+  { key: "heroes", name: "주식", href: "/heroes" },
+  { key: "community", name: "커뮤니티", href: "/community" },
+  { key: "products", name: "상품", href: "/products" },
+  { key: "benefits", name: "혜택", href: "/benefits" },
+] as const;
+
+export function AppTabs({ active = "community" }: { active?: (typeof TABS)[number]["key"] }) {
   return (
     <nav
       aria-label="영웅문S# 탭"
       className="flex h-[64px] w-full shrink-0 items-center gap-[23px] overflow-clip whitespace-nowrap pl-[32px] pr-[24px] text-[26.5px] font-bold tracking-[-0.795px]"
     >
-      <Link href="/heroes" className="flex h-[64px] shrink-0 items-center leading-[38px] text-[#bbb]">
-        주식
-      </Link>
-      <span className="shrink-0 leading-[38px] text-[#222]" aria-current="page">
-        커뮤니티
-      </span>
-      <span className="shrink-0 leading-[38px] text-[#bbb]">상품</span>
-      <span className="shrink-0 leading-[38px] text-[#bbb]">혜택</span>
+      {TABS.map((t) =>
+        t.key === active ? (
+          <span key={t.key} className="shrink-0 leading-[38px] text-[#222]" aria-current="page">
+            {t.name}
+          </span>
+        ) : (
+          <Link key={t.key} href={t.href} className="flex h-[64px] shrink-0 items-center leading-[38px] text-[#bbb]">
+            {t.name}
+          </Link>
+        ),
+      )}
     </nav>
   );
 }

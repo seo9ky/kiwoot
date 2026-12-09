@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BottomMenu } from "@/components/community/HostChrome";
+import { RankMore } from "@/components/community/HostLists";
 import { KrBadge } from "@/components/community/Flags";
-import { AccountCard, BellButton, RefreshButton } from "@/components/community/HostControls";
+import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
 
 // 피그마 03 · 영웅문S# 앱 홈 · 주식 탭. 키웃키웃이 들어가기 전의 영웅문S# 화면이라 피그마 그대로 옮겼어요.
@@ -55,7 +56,8 @@ function More() {
 }
 
 // 종목 그림: 받은 로고(원으로 자른 그림) · 흰 바탕 원 안 그림 · 글자 원
-type Logo = { kind: "img"; src: string } | { kind: "inset"; src: string } | { kind: "text"; text: string };
+// round: 동동이 구해 온 네모 로고(public/logos/stocks, 12/9)를 통째로 원 안에 넣어요.
+type Logo = { kind: "img"; src: string } | { kind: "inset"; src: string } | { kind: "round"; src: string } | { kind: "text"; text: string };
 
 function StockLogo({ logo, flag }: { logo: Logo; flag: boolean }) {
   return (
@@ -70,6 +72,14 @@ function StockLogo({ logo, flag }: { logo: Logo; flag: boolean }) {
             className="absolute top-[9.25px] left-[6.5px] block h-[23.5px] w-[29px] object-contain"
           />
         </span>
+      )}
+      {logo.kind === "round" && (
+        <Img
+          src={logo.src}
+          width={44}
+          height={44}
+          className="absolute top-0 left-0 block size-[44px] rounded-[22px] border border-solid border-[#e6e6ec] bg-white object-cover"
+        />
       )}
       {logo.kind === "text" && (
         <span className="absolute top-0 left-0 flex size-[44px] items-center justify-center rounded-[22px] bg-[#eef0f6] text-[15px] font-bold leading-[1.2] tracking-[-0.3px] text-[#7a8194]">
@@ -118,8 +128,8 @@ const NOW: Stock[] = [
   { rank: 1, name: "삼성전자", logo: SAMSUNG, flag: true, rate: "+2.24%", up: true, price: "205,500원" },
   { rank: 2, name: "SK하이닉스", logo: HYNIX, flag: true, rate: "+3.81%", up: true, price: "1,388,000원" },
   { rank: 3, name: "엑스게이트", logo: { kind: "img", src: `${A}/logo-xgate.png` }, flag: true, rate: "0.00%", up: false, price: "25,850원" },
-  { rank: 4, name: "LG씨엔에스", logo: { kind: "text", text: "LG" }, flag: false, rate: "0.00%", up: false, price: "90,800원" },
-  { rank: 5, name: "아이씨티케이", logo: { kind: "text", text: "아" }, flag: false, rate: "0.00%", up: false, price: "36,000원" },
+  { rank: 4, name: "LG씨엔에스", logo: { kind: "round", src: "/logos/stocks/K0039.png" }, flag: false, rate: "0.00%", up: false, price: "90,800원" },
+  { rank: 5, name: "아이씨티케이", logo: { kind: "round", src: "/logos/stocks/K0162.png" }, flag: false, rate: "0.00%", up: false, price: "36,000원" },
 ];
 
 function Viewing({ count }: { count: string }) {
@@ -188,7 +198,7 @@ function Header() {
           </span>
         </div>
         <BellButton />
-        <Img aria-hidden src={`${A}/icon-more.svg`} width={15} height={30} className="block h-[30px] w-[15px] shrink-0" />
+        <MoreMenu />
       </div>
     </div>
   );
@@ -206,8 +216,12 @@ function Tabs() {
       <Link href="/community" className="flex h-[64px] shrink-0 items-center leading-[38px] text-[#bbb]">
         커뮤니티
       </Link>
-      <span className="shrink-0 leading-[38px] text-[#bbb]">상품</span>
-      <span className="shrink-0 leading-[38px] text-[#bbb]">혜택</span>
+      <Link href="/products" className="flex h-[64px] shrink-0 items-center leading-[38px] text-[#bbb]">
+        상품
+      </Link>
+      <Link href="/benefits" className="flex h-[64px] shrink-0 items-center leading-[38px] text-[#bbb]">
+        혜택
+      </Link>
     </nav>
   );
 }
@@ -221,20 +235,10 @@ function Body() {
         <Img src={`${A}/icon-search.svg`} width={29} height={29} className="block size-[28.8px] shrink-0" />
       </div>
 
-      <div className="flex h-[55px] w-full shrink-0 items-center justify-between gap-[8px] pt-[11px] pl-[5px]">
-        <div className="flex h-[44px] w-[84px] shrink-0 items-center justify-between rounded-[22px] bg-[#e3ddf2] px-[5px]">
-          <span className="flex size-[34px] items-center justify-center rounded-[17px] bg-white">
-            <Img src={`${A}/flag-kr.svg`} width={24} height={24} className="block size-[24px]" />
-          </span>
-          <span className="flex size-[34px] items-center justify-center rounded-[17px]">
-            <span className="relative block size-[24px] overflow-clip rounded-[12px] border-[1.5px] border-solid border-[#d6d9e0] bg-white opacity-50 mix-blend-luminosity">
-              {[-1.5, 5.37, 12.25, 19.12].map((top) => (
-                <span key={top} className="absolute left-[-1.5px] h-[3.491px] w-[24px] bg-[#d33b4a]" style={{ top }} />
-              ))}
-              <span className="absolute top-[-1.5px] left-[-1.5px] h-[10.364px] w-[11.455px] bg-[#33488f]" />
-            </span>
-          </span>
-        </div>
+      {/* 국기 줄 · 내계좌 · 그 아래 카드. 태극기 · 성조기를 누르면 국내 · 해외로 바뀌어요(12/9 동동 요청, HostControls.tsx의 MarketSwitch). */}
+      <MarketSwitch
+        banner={
+          <>
         {/* 이벤트 배너: 석이가 넣은 캡처에서 자른 그림(피그마와 같은 자리를 잘라 보여요) */}
         <span className="relative block h-[43px] w-[229px] min-w-0 shrink overflow-hidden mix-blend-darken">
           <Img
@@ -244,10 +248,32 @@ function Body() {
             style={{ left: "-83.84%", top: "-600%" }}
           />
         </span>
-      </div>
-
-      {/* 내계좌(가짜 번호 · 0원, 시연용). 눈 아이콘을 누르면 '0원'이 '-원'으로 바뀌어요(12/8). */}
-      <AccountCard />
+          </>
+        }
+        us={
+          <div className={`${CARD} pt-[28px] pb-[8px]`}>
+            <Title>서비스 둘러보기</Title>
+            <Service title="오늘의 주문" desc="매도·매수주문을 한화면에서 빠르게!" isNew>
+              <span className="absolute top-[6px] left-[3px] h-[24px] w-[28px] rounded-[6px] bg-[#1fb57a]" />
+              <span className="absolute top-[3px] left-[9px] h-[6px] w-[3px] rounded-[1.5px] bg-[#1fb57a]" />
+              <span className="absolute top-[3px] left-[22px] h-[6px] w-[3px] rounded-[1.5px] bg-[#1fb57a]" />
+              <span className="absolute top-[10px] left-[3px] flex h-[20px] w-[28px] items-center justify-center text-[13px] font-bold leading-[1.2] text-white">
+                ₩
+              </span>
+            </Service>
+            <span className="h-px w-full bg-[#eee]" />
+            <Service title="투자정보" desc="실시간 주요 뉴스와 투자정보를 한번에!" isNew>
+              <span className="absolute top-[3px] left-[5px] h-[28px] w-[24px] rounded-[4px] bg-[#dfe3ec]" />
+              <span className="absolute top-[8px] left-[9px] size-[7px] rounded-[2px] bg-[#4f8dff]" />
+              <span className="absolute top-[9px] left-[18px] h-[2px] w-[7px] rounded-[1px] bg-[#aab1c2]" />
+              <span className="absolute top-[13px] left-[18px] h-[2px] w-[7px] rounded-[1px] bg-[#aab1c2]" />
+              <span className="absolute top-[19px] left-[9px] h-[2px] w-[16px] rounded-[1px] bg-[#aab1c2]" />
+              <span className="absolute top-[24px] left-[9px] h-[2px] w-[16px] rounded-[1px] bg-[#aab1c2]" />
+            </Service>
+          </div>
+        }
+        kr={
+          <>
 
       <div className={`${CARD} gap-[11px] pt-[28px] pb-[22px]`}>
         <div className="flex w-full items-center justify-between pb-[10px]">
@@ -263,7 +289,7 @@ function Body() {
         {NOW.map((s) => (
           <StockRow key={s.name} s={s} />
         ))}
-        <More />
+        <RankMore />
       </div>
 
       <div className={`${CARD} gap-[14px] pt-[28px] pb-[22px]`}>
@@ -433,6 +459,10 @@ function Body() {
           </span>
         </Service>
       </div>
+
+          </>
+        }
+      />
 
       <div className="flex h-[56px] w-full items-center justify-center gap-[6px]">
         <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">홈 화면 편집</span>
