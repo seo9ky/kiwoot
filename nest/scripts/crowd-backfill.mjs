@@ -591,7 +591,24 @@ async function main() {
     if (opts.only !== "rooms") await fillNests(supabase, world, opts, now);
     if (opts.only !== "nests") await fillRooms(supabase, world, opts, now);
   }
+  if (!opts.dryRun && opts.only !== "rooms") await syncViews(supabase, world);
   console.log(opts.dryRun ? "보기만 했어요. DB에는 아무것도 넣지 않았어요." : "끝났어요.");
+}
+
+// 조회수(DB 변경 38번, 12/10): 둥지에 투표 · 채팅 · 모이 · 하트 · 스크랩을 남긴 사람을 '본 사람'으로 남겨요(한 사람 1번).
+// 38번 전이면(함수 없음) 건너뛰어요. 수는 지어 넣지 않고 nest_views 줄을 SQL이 세요.
+async function syncViews(supabase, world) {
+  const ids = world.nests.map((n) => n.id);
+  let added = 0;
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.rpc("nest_views_from_activity", { p_nest_ids: ids.slice(i, i + 100) });
+    if (error) {
+      console.log(`조회수 맞추기는 건너뛰었어요(${error.message}).`);
+      return;
+    }
+    added += Number(data ?? 0);
+  }
+  console.log(`조회수: 활동한 사람을 본 사람으로 ${added}줄 더했어요.`);
 }
 
 main().catch((err) => stop(err instanceof Error ? err.message : String(err)));

@@ -188,6 +188,17 @@ export function postTime(iso: string): string {
   return `${p.mm}/${p.dd} ${p.hh}:${p.mi}`;
 }
 
+// 열린 둥지 게시물의 시각(12/10 석이 요청, 영웅문S# 알리미 게시물의 '5시간 전' 모양):
+// 1분 안 '방금 전', 1시간 안 'N분 전', 하루 안 'N시간 전', 그 뒤 'N일 전'. 앞날(시계 차이)은 '방금 전'.
+export function agoLabel(iso: string, now: number): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "방금 전";
+  if (minutes < 60) return `${minutes}분 전`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}시간 전`;
+  return `${Math.floor(hours / 24)}일 전`;
+}
+
 // 닫힐 때까지 남은 시간 "23시간 31분". 지났으면 null.
 export function leftLabel(closesAt: string, now: number): string | null {
   const ms = new Date(closesAt).getTime() - now;

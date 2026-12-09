@@ -2,14 +2,14 @@ import Link from "next/link";
 import { FollowButton } from "@/components/FollowButton";
 import { PostActions } from "@/components/PostActions";
 import { PostSourceProvider, SourceToggle } from "@/components/PostSource";
-import { postTime } from "@/lib/room";
+import { PostMeta } from "@/components/PostMeta";
 import { sectorIcon } from "@/lib/sector-icons";
 
 // 제목 앞에는 발언한 정부의 나라를 붙여요: '한국, …' · '미국, …'(12/7 석이 요청). 나라를 모르면(시연용 둥지) 붙이지 않아요.
 const COUNTRY_NAME = { KR: "한국", US: "미국" } as const;
 
 // 05 '키무새 게시물'(피그마 05 발언 카드). 작성자 줄 → 제목 → 요약 → 출처 → 관련 섹터.
-// 조회수는 DB에 없어서 넣지 않았어요(지어낸 숫자를 쓰지 않아요). 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7).
+// 작성자 줄 아래 시각 · 조회수는 PostMeta(12/10: 열린 둥지는 '몇 전', 조회수는 DB 변경 38번 nest_views). 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7).
 export function NestPost({
   nestId,
   title,
@@ -73,10 +73,7 @@ export function NestPost({
               </Link>
               <OfficialBadge />
             </div>
-            <span className="text-[14px] leading-[18px] text-[#999]">
-              {postTime(openedAt)}
-              {!open && " · 닫힌 둥지"}
-            </span>
+            <PostMeta nestId={nestId} openedAt={openedAt} open={open} />
           </div>
           <FollowButton />
         </div>

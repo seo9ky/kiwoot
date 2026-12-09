@@ -13,6 +13,7 @@ import {
   leftClock,
   parseNestId,
   postTime,
+  agoLabel,
   signalBar,
   signalDots,
   similarLabel,
@@ -215,4 +216,16 @@ test("보유 정렬(시연용)은 보유 종목을 위로 올리고 나머지 �
   assert.deepEqual(names("qty"), ["삼성전자", "SK하이닉스", "엔비디아", "한미반도체"]);
   assert.deepEqual(names("amount"), ["삼성전자", "SK하이닉스", "엔비디아", "한미반도체"]);
   assert.ok(isDemoHeld("삼성전자") && !isDemoHeld("엔비디아"));
+});
+
+test("agoLabel: 열린 둥지 게시물의 '몇 전' 시각", () => {
+  const at = "2026-12-10T00:00:00Z";
+  const t = new Date(at).getTime();
+  assert.equal(agoLabel(at, t + 30_000), "방금 전");
+  assert.equal(agoLabel(at, t - 5_000), "방금 전");
+  assert.equal(agoLabel(at, t + 60_000), "1분 전");
+  assert.equal(agoLabel(at, t + 59 * 60_000), "59분 전");
+  assert.equal(agoLabel(at, t + 60 * 60_000), "1시간 전");
+  assert.equal(agoLabel(at, t + (5 * 60 + 59) * 60_000), "5시간 전");
+  assert.equal(agoLabel(at, t + 24 * 3600_000), "1일 전");
 });
