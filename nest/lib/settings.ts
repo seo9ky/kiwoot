@@ -4,12 +4,14 @@
 /** 스크랩 · 참여 · 키무새 팔로우 기록(localStorage). 계정에 묶인 닉네임 · 그림은 빼요. */
 export const MARK_KEYS = ["kiwoot-scrap", "kiwoot-joined", "kiwoot-follow-kimusae"] as const;
 
-/** '새 이용자로 시작'에서 더 지우는 것: 이 브라우저에 남은 닉네임 · 초안 · 내 그림 · 머리 줄 종의 알림 끔 표시. */
+/** '새 이용자로 시작'에서 더 지우는 것: 이 브라우저에 남은 닉네임 · 초안 · 내 그림 · 머리 줄 종의 알림 끔 표시 · 영웅문S# 간편모드 표시. */
 export const ACCOUNT_KEYS = [
   "kiwoot-nickname",
   "kiwoot-nickname-draft",
   "kiwoot-avatar",
   "kiwoot-host-bell-off",
+  "kiwoot-host-simple",
+  "kiwoot-host-follows",
 ] as const;
 
 /** 둥지마다 '내 채팅' 번호(components/ChatSheet.tsx). 새 이용자가 되면 남의 글이 되니 같이 지워요. */
