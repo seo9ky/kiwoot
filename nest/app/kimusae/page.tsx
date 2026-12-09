@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { FollowButton } from "@/components/FollowButton";
 import { OfficialBadge } from "@/components/NestPost";
-import { DbNotice, DemoBadge } from "@/components/Notice";
+import { DbNotice } from "@/components/Notice";
 import { NestHeader } from "@/components/NestRoom";
 import { isOpen, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
@@ -152,7 +152,6 @@ function PostRow({ nest, open }: { nest: NestCard; open: boolean }) {
               {open ? "열린 둥지" : "닫힌 둥지"}
             </span>
             <span className="text-[#999]">{postTime(nest.openedAt)}</span>
-            {nest.isDemo && <DemoBadge />}
           </span>
           <span className="line-clamp-2 text-[16px] leading-[23px] font-bold break-keep text-[#222]">
             {title}

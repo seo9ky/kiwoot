@@ -11,7 +11,6 @@ import { Img } from "./Img";
 // 실제 앱 화면의 짜임만 코드로 그렸어요. 실제 알림 · 공유 기능은 없고, 서버 · DB · 다른 앱으로 아무것도 보내지 않아요.
 // 카카오톡 · 문자 아이콘은 회사 로고를 옮기지 않고 색 원과 말풍선 · 봉투 도형으로 그렸어요.
 
-const DEMO_TAG = "shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]";
 
 // 휴대폰 뒤로가기로도 닫히게 기록을 한 칸 쌓아요(채팅방 목록과 같은 방식). 돌려주는 함수로 닫아요.
 function useBackClose(onClosed: () => void) {
@@ -148,7 +147,6 @@ export function AlertCenter({ onClosed }: { onClosed: () => void }) {
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-[6px]">
               <h3 className="text-[17px] leading-[1.2] tracking-[-0.34px] text-[#222]">최근 알림 내역</h3>
-              <span className={DEMO_TAG}>시연용</span>
             </span>
             <button type="button" onClick={() => setTab("history")} className="flex items-center gap-[2px] text-[14px] leading-[1.2] tracking-[-0.28px] text-[#666] active:opacity-70">
               더보기
@@ -273,7 +271,6 @@ function AlertHistory() {
               2026-12-09
               <i aria-hidden className="h-[11px] w-px bg-[#d5d5dc]" />
               {a.kind}
-              {i === 0 && <span className={DEMO_TAG}>시연용</span>}
             </span>
           </li>
         ))}
@@ -458,7 +455,6 @@ function KakaoLaunch({ close }: { close: () => void }) {
             </button>
             <span className="flex items-center gap-[6px]">
               <h2 className="text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-[#111]">보낼 곳 고르기</h2>
-              <span className={DEMO_TAG}>시연용</span>
             </span>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-[18px] pt-[18px]">
@@ -761,7 +757,6 @@ function SimpleHome({ onPill }: { onPill: () => void }) {
     <div role="dialog" aria-modal="true" aria-label="간편모드 화면" className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[440px] flex-col bg-[#f5f5f7] pt-[calc(env(safe-area-inset-top)+8px)]">
       <div className="flex h-[64px] w-full shrink-0 items-center gap-[14px] px-[24px] max-[400px]:px-[16px]">
         <h2 className="text-[28px] font-bold leading-[1.2] tracking-[-0.56px] text-[#222]">탐색</h2>
-        <span className="shrink-0 rounded-[6px] bg-[#e6e6ec] px-[5px] py-px text-[11px] font-medium leading-[15px] text-[#666]">시연용</span>
         <span className="h-px min-w-px flex-1" />
         <button
           type="button"
@@ -1025,7 +1020,6 @@ export function CommentSheet({
         </button>
         <span className="flex items-center gap-[6px]">
           <h2 className="text-[19px] font-bold leading-[1.2] tracking-[-0.38px] text-[#222]">{post.tag.replace(/^#/, "")}</h2>
-          <span className={DEMO_TAG}>시연용</span>
         </span>
         <span className="absolute top-1/2 right-[22px] -translate-y-1/2">
           <Dots />

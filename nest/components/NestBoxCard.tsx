@@ -88,11 +88,7 @@ export function NestBoxCard({
             </span>
           )}
           <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#aaa]">
-            {nest.isDemo ? (
-              <span className="font-bold text-[#8a8a8e]">시연용</span>
-            ) : (
-              <CountryLabel country={nest.country} />
-            )}
+            <CountryLabel country={nest.country} />
             <span>· {when}</span>
           </span>
         </div>
@@ -347,7 +343,7 @@ function cardLabel(
   });
   return [
     `${open ? "열린" : "닫힌"} 둥지 ${nest.title}`,
-    nest.isDemo ? "시연용" : country,
+    country,
     `${when} 열림`,
     people !== null ? `참여 ${people}명` : null,
     nest.activity

@@ -94,7 +94,6 @@ export function SignalBoard({
   minCases,
   initialTally,
   expanded,
-  isDemo,
 }: {
   nestId: number;
   open: boolean;
@@ -102,7 +101,6 @@ export function SignalBoard({
   minCases: number;
   initialTally: TallyRow[] | null; // 닫힌 둥지는 서버가 미리 읽어 와요
   expanded: boolean; // 채팅을 내린 상태(05-5): 종목 박스가 커져요
-  isDemo: boolean;
 }) {
   const [tally, setTally] = useState<Record<string, Tally>>(() =>
     toMap(initialTally ?? []),
@@ -243,7 +241,6 @@ export function SignalBoard({
               >
                 관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
               </h2>
-              {isDemo && <DemoTag />}
               {!(searching || q) && <span aria-hidden className="flex-1" />}
               {stocks.length > 3 &&
                 (searching || q ? (
@@ -281,11 +278,9 @@ export function SignalBoard({
               )}
             </div>
           </div>
-          {showHeld && (
+          {showHeld && !anyHeld && (
             <span className="text-[12px] leading-[16px] text-[#999]">
-              {anyHeld
-                ? "보유 표시는 시연용이에요 · 실제 계좌가 아니에요"
-                : "시연용 보유 종목이 이 둥지에 없어요"}
+              보유 종목이 이 둥지에 없어요
             </span>
           )}
           {q && (
@@ -327,7 +322,7 @@ export function SignalBoard({
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    aria-label={`${r.name}${held ? " · 보유(시연용)" : ""} · ${signalText(r)}`}
+                    aria-label={`${r.name}${held ? " · 보유" : ""} · ${signalText(r)}`}
                     onClick={(e) => {
                       rowRef.current = e.currentTarget;
                       setNotice(null);
@@ -386,7 +381,6 @@ export function SignalBoard({
           nestId={nestId}
           row={selected}
           open={open}
-          isDemo={isDemo}
           minCases={minCases}
           tally={tally[selected.stockId]}
           load={load}
@@ -553,7 +547,6 @@ function StockSheet({
   nestId,
   row,
   open,
-  isDemo,
   minCases,
   tally,
   load,
@@ -566,7 +559,6 @@ function StockSheet({
   nestId: number;
   row: StockRow;
   open: boolean;
-  isDemo: boolean;
   minCases: number;
   tally: Tally | undefined;
   load: Load;
@@ -646,7 +638,7 @@ function StockSheet({
             </button>
           </div>
 
-          <PastSignal row={row} minCases={minCases} isDemo={isDemo} />
+          <PastSignal row={row} minCases={minCases} />
 
           {/* 관련 공시(12/8 석이 요청): 과거 신호와 투표 사이. DB 변경 30번 전이면 빠져요. */}
           <StockDisclosures nestId={nestId} stockId={row.stockId} />
@@ -854,11 +846,9 @@ function StockRoomCard({
 function PastSignal({
   row,
   minCases,
-  isDemo,
 }: {
   row: StockRow;
   minCases: number;
-  isDemo: boolean;
 }) {
   const cols = [
     { kind: "down", label: "하락", n: row.down, color: BLUE, dot: BLUE },
@@ -880,7 +870,6 @@ function PastSignal({
         <div className="flex flex-wrap items-center justify-between gap-x-[8px] gap-y-[4px]">
           <span className="flex items-center gap-[6px] text-[18px] leading-[1.2] font-medium text-[#222]">
             과거 신호
-            {isDemo && <DemoTag />}
           </span>
           <span className="text-[14px] leading-[1.2] text-[#666]">
             {similarLabel(row.level)}{" "}
@@ -1366,14 +1355,6 @@ function SearchBox({
         </button>
       )}
     </label>
-  );
-}
-
-function DemoTag() {
-  return (
-    <span className="shrink-0 rounded-[8px] bg-[#eeeef2] px-[6px] py-px text-[14px] leading-[17px] text-[#666]">
-      시연용
-    </span>
   );
 }
 

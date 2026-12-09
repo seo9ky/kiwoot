@@ -157,9 +157,8 @@ function storyLabel(nest: NestCard, open: boolean, now: Date): string {
     nest.sectorNames.length > 0 ? `${nest.sectorNames.join(", ")} 둥지` : "둥지";
   const left = open ? remainingText(nest.closesAt, now) : null;
   const state = open ? (left ? `열림, ${left} 남음` : "열림") : "닫힘";
-  const place = nest.isDemo
-    ? "시연용"
-    : nest.country === "KR"
+  const place =
+    nest.country === "KR"
       ? "한국"
       : nest.country === "US"
         ? "미국"
@@ -229,9 +228,7 @@ function Story({
         <div className="relative flex shrink-0 flex-col items-center">
           {/* 나라 줄은 피그마처럼 국기 높이(14px)로 고정 */}
           <div className="flex h-[14px] shrink-0 items-center">
-            {nest.isDemo ? (
-              <span className={`${LABEL_TEXT} text-[#8a8a8e]`}>시연용</span>
-            ) : nest.country ? (
+            {nest.country ? (
               <CountryLabel country={nest.country} />
             ) : (
               <span className={LABEL_TEXT} aria-hidden>

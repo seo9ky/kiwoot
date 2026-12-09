@@ -18,19 +18,11 @@ const A = "/figma/03";
 const TITLE = "whitespace-nowrap text-[22px] font-bold leading-[26px] tracking-[-0.44px] text-[#222]";
 const CARD = "flex w-full shrink-0 flex-col items-start rounded-[26px] bg-white px-[25px]";
 
-function DemoTag() {
-  return (
-    <span className="shrink-0 rounded-[6px] bg-[#eeeef2] px-[5px] py-px text-[11px] font-medium leading-[15px] tracking-[-0.22px] text-[#666]">
-      시연용
-    </span>
-  );
-}
-
-function Title({ children, demo = false }: { children: string; demo?: boolean }) {
+// 화면의 '시연용' 표시는 12/9 석이 결정으로 뺐어요. 가상 값이라는 사실은 주석과 lib/demo-community.ts · docs/decisions.md에 남겨요.
+function Title({ children }: { children: string }) {
   return (
     <div className="flex shrink-0 items-center gap-[6px]">
       <h2 className={TITLE}>{children}</h2>
-      {demo && <DemoTag />}
     </div>
   );
 }
@@ -271,7 +263,7 @@ function Body() {
 
       <div className={`${CARD} gap-[11px] pt-[28px] pb-[22px]`}>
         <div className="flex w-full items-center justify-between pb-[10px]">
-          <Title demo>지금 이 순간</Title>
+          <Title>지금 이 순간</Title>
           <RefreshButton />
         </div>
         <div className="flex h-[47px] w-full items-start gap-[7px] overflow-x-auto overflow-y-clip pb-[8px] [scrollbar-width:none]">
@@ -287,7 +279,7 @@ function Body() {
       </div>
 
       <div className={`${CARD} gap-[14px] pt-[28px] pb-[22px]`}>
-        <Title demo>즐겨보는 종목</Title>
+        <Title>즐겨보는 종목</Title>
         <div className="flex gap-[7px]">
           <Chip on>최근조회</Chip>
           <Chip>관심종목</Chip>
@@ -305,7 +297,7 @@ function Body() {
       <div className={`${CARD} gap-[14px] pt-[28px] pb-[22px]`}>
         <div className="flex w-full items-center justify-between">
           <div className="flex items-center gap-[6px]">
-            <Title demo>오늘의 시장</Title>
+            <Title>오늘의 시장</Title>
             <Img src={`${A}/icon-info.svg`} width={16} height={16} className="block size-[16px]" />
           </div>
           <RefreshButton />
@@ -384,7 +376,7 @@ function Body() {
 
       <div className={`${CARD} gap-[12px] pt-[28px] pb-[22px]`}>
         <div className="flex w-full items-center justify-between">
-          <Title demo>신규 상장 종목</Title>
+          <Title>신규 상장 종목</Title>
           <Img src={`${A}/icon-info.svg`} width={16} height={16} className="block size-[16px]" />
         </div>
         {LISTED.map((x) => (

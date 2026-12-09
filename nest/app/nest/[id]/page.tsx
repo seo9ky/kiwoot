@@ -77,7 +77,6 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         stocks={stocks}
         minCases={MIN_CASES}
         initialTally={open ? null : tally}
-        isDemo={nest.isDemo}
         post={
           <NestPost
             nestId={nest.id}
@@ -88,7 +87,6 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
             sourceUrl={nest.sourceUrl}
             sectors={nest.sectors.map((s) => s.name)}
             open={open}
-            isDemo={nest.isDemo}
             country={nest.country}
           />
         }
