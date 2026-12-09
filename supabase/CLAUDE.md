@@ -52,6 +52,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 32. `migrations/20261208230000_closed_nest_likes.sql` — 닫힌 둥지에도 게시물 하트(12/8 석이 요청): `set_nest_like()`에서 닫힌 둥지 확인만 빼요(로그인 · 1분에 30번 · 한 사람 1번은 그대로). `create or replace`, 지우는 SQL 없음(취소는 본인 하트 한 줄만 지움, 22번과 같음). 적용 전에는 닫힌 둥지에서 하트를 누르면 '닫힌 둥지에는 하트를 누를 수 없어요'가 떠요
 33. `migrations/20261209100000_past_nests.sql` — 지난 발언의 닫힌 둥지 · 08 묶어 읽기(12/9 석이 요청): `open_past_nest()`(service_role만)는 이미 지난 발언으로 '그때 열렸다 닫힌' 둥지를 만들어요(연 시각 = 게시 시각, 닫힌 시각 = 게시 + 24시간, 게시한 지 24시간이 안 지났거나 섹터 없거나 둥지가 있으면 막음). `report/past_nests.py`가 불러요. `vote_tally_many()` · `nest_like_many()`는 08 둥지 보관함이 둥지마다 따로 부르던 `vote_tally()` · `nest_like_info()`를 한 번에 읽어요(표 · 하트가 있는 줄만, 줄 한도 1,000에 안 잘리게). 지우는 SQL 없음. 적용 전에는 웹이 예전처럼 둥지마다 읽어요
 34. `migrations/20261209120000_stock_disclosures_all.sql` — 종목 시트 '관련 공시'를 최근 30일 안 공시 모두로(12/9 석이 요청): `stock_disclosures()`의 기간을 60일에서 30일로 줄이고, 한도를 10에서 1,000(PostgREST 한 번 응답 한도)으로 올려요. 모양 · 권한 · 기본값은 그대로, `create or replace`, 지우는 SQL 없음. 적용 전에는 화면이 60일 안 10개까지 보여요
+35. `migrations/20261209200000_statement_summary.sql` — 발언의 긴 AI 요약 칸(12/9 도연 요청, 가안): `statements.summary`(글, 600자 이하). 둥지 게시물 '원문 보기' 화면의 'AI 요약' 칸에 써요. `report.classify --summarize`가 채우고, 화면은 기존 읽기 권한으로 읽어요. 권한을 새로 주지 않아요. 지우는 SQL 없음. **아직 적용 전이에요.** 적용 전에는 화면이 한 줄 요약을 보여요
 
 그때그때 쓰는 파일:
 

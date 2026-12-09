@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from report.classify import (
     DIRECTIONS, STAGES, TOPICS, Label, align_duplicates, check_answer, find_leaders, load_known, normalize, classify_all, output_schema, read_sectors, save, summary,
     system_prompt, unclassified, user_message, check_resummary, resummarize_all, save_resummary, resummary_system,
+    check_summary, summarize_all, save_summary, summary_system, without_summary,
 )
 from report.common import Rest
 
@@ -256,6 +257,46 @@ class ResummaryTest(unittest.TestCase):
         self.assertEqual(save_resummary(rest, {7: "가", 8: "나"}), 1)
         patches = [(c[1].split("?")[0].rsplit("/", 1)[1], c[2]) for c in calls if c[0] == "PATCH"]
         self.assertEqual(patches, [("statements", {"one_line": "가"}), ("nests", {"one_line": "가"}), ("statements", {"one_line": "나"})])
+
+
+class SummaryTest(unittest.TestCase):
+    SRC = "시험용 게시물이에요. 예산 1,200억 원을 3년 동안 넣어요."
+
+    def test_check(self):
+        self.assertEqual(check_summary({"summary": " 시험 내용을\n 밝혔어요. "}, self.SRC), ("시험 내용을 밝혔어요.", ""))
+        self.assertEqual(check_summary({"summary": "예산 1200억 원을 3년 동안 넣는다고 밝혔어요."}, self.SRC)[1], "")
+        self.assertEqual(check_summary({"summary": "예산 5조 원을 넣는다고 밝혔어요."}, self.SRC)[1], "원문에 없는 숫자")
+        self.assertEqual(check_summary({"summary": ""}, self.SRC)[1], "빈 요약")
+        self.assertEqual(check_summary({"summary": "시험이에요!"}, self.SRC)[1], "느낌표")
+        self.assertEqual(check_summary({"summary": "대통령 시험이에요."}, self.SRC)[1], "쓰지 않는 말")
+        self.assertEqual(check_summary({"summary": "가" * 401}, self.SRC)[1], "너무 김")
+        self.assertEqual(check_summary("x", self.SRC)[1], "모양")
+
+    def test_prompt(self):
+        text = summary_system()
+        self.assertIn("3인칭", text)
+        self.assertIn("게시물에 없는 사실", text)
+
+    def test_summarize_all(self):
+        fake = FakeClaude({1: json.dumps({"summary": "시험 정책을 추진한다고 밝혔어요."}), 2: json.dumps({"summary": "시험 99건이에요."})})
+        out, tally = asyncio.run(summarize_all([KR, US], fake))
+        self.assertEqual(out, {1: "시험 정책을 추진한다고 밝혔어요."})
+        self.assertEqual((tally.ok, dict(tally.dropped)), (1, {"원문에 없는 숫자": 1}))
+        self.assertEqual(fake.calls[0]["output_config"]["format"]["schema"]["required"], ["summary"])
+
+    def test_without_summary_and_save(self):
+        calls = []
+
+        def send(method, url, headers, data):
+            calls.append((method, url, json.loads(data) if data else None))
+            if method == "GET":
+                return 200, [{"id": 3}, {"id": 9}, {"id": 5}]
+            return 204, None
+        rest = Rest("https://db.supabase.co", "KEY", send)
+        self.assertEqual([r["id"] for r in without_summary(rest, [3, 5, 9], 2)], [9, 5])
+        self.assertIn("summary=is.null", calls[0][1])
+        self.assertEqual(save_summary(rest, {7: "가"}), 1)
+        self.assertEqual([c[2] for c in calls if c[0] == "PATCH"], [{"summary": "가"}])
 
 
 if __name__ == "__main__":
