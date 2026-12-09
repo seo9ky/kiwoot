@@ -16,6 +16,8 @@ import {
   type BoardEntry,
 } from "@/components/BoardParts";
 import { Img } from "@/components/community/Img";
+import { BellButton } from "@/components/community/HostControls";
+import { KiwootMenu } from "@/components/KiwootMenu";
 import {
   dayLabel,
   NO_FILTER,
@@ -27,7 +29,7 @@ import {
 import { dragOffset, releaseTarget, WHEEL_MIN } from "@/lib/swipe-page";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안 '둥지 보관함'). 04 키웃키웃 카드 머리의 '둥지 전체' 아이콘에서 와요.
-// - 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 그 아래 왼쪽에 큰 제목, 오른쪽에 검색 · 필터 아이콘(05 리포트와 같은 모양).
+// - 머리: 뒤로 · 키웃키웃 로고 · 둥지 알림 종 · 키웃키웃 메뉴. 그 아래 왼쪽에 큰 제목, 오른쪽에 검색 · 필터 아이콘(05 리포트와 같은 모양).
 // - 닫힌 둥지만 두 칸 × 두 줄(한 페이지 4개), 아래 이전 · 페이지 번호 · 다음. 최근에 닫힌 순서예요.
 //   카드 묶음을 좌우로 끌거나(손가락 · 마우스) 트랙패드로 옆으로 밀어도 넘어가요(12/8 석이 요청, SwipePages).
 //   앞뒤 쪽이 옆에 붙어 있어 끄는 동안 이어 보이고, 놓으면 미끄러져 넘어가요(12/9 석이 요청).
@@ -111,7 +113,7 @@ export function NestBox({
   );
 }
 
-// 05 · 07과 같은 머리: 뒤로 · 키웃키웃 로고(제목, 누르지 않음) · 더보기(모양만)
+// 05 · 07과 같은 머리: 뒤로 · 키웃키웃 로고(제목, 누르지 않음) · 둥지 알림 종 · 키웃키웃 메뉴
 export function BoxHeader() {
   return (
     <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
@@ -131,14 +133,11 @@ export function BoxHeader() {
           className="block h-[20px] w-[80px]"
         />
       </div>
-      <span
-        aria-hidden
-        className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"
-      >
-        <i className="size-[4px] rounded-full bg-[#333]" />
-        <i className="size-[4px] rounded-full bg-[#333]" />
-        <i className="size-[4px] rounded-full bg-[#333]" />
-      </span>
+      {/* 오른쪽: 둥지 알림 종(켜고 끄기) · 키웃키웃 메뉴(12/10 석이 요청). 간격은 03 · 04 머리 줄과 같은 20px. */}
+      <div className="flex shrink-0 items-center gap-[20px]">
+        <BellButton scope="nest" />
+        <KiwootMenu />
+      </div>
     </header>
   );
 }

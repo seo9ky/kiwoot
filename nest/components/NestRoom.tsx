@@ -11,6 +11,8 @@ import {
 import { SignalBoard, type StockRow } from "@/components/SignalBoard";
 import { InputBar, type Blocked } from "@/components/chat/InputBar";
 import { goBack } from "@/lib/nav-history";
+import { BellButton } from "@/components/community/HostControls";
+import { KiwootMenu } from "@/components/KiwootMenu";
 import type { TallyRow } from "@/lib/tally";
 
 // 05 열린 둥지의 몸통: 게시물과 관련 종목 카드, 아래의 실시간 채팅 시트.
@@ -133,7 +135,7 @@ function ClosedInputBar() {
   );
 }
 
-// 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 없는 둥지 화면(not-found.tsx)과 키무새 프로필도 같이 써요.
+// 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 둥지 알림 종 · 키웃키웃 메뉴. 없는 둥지 화면(not-found.tsx)과 키무새 프로필도 같이 써요.
 // 가운데 로고는 제목이라 누르지 않아요(12/10 석이 요청. 12/8에는 04로 가는 링크였어요).
 export function NestHeader() {
   return (
@@ -148,14 +150,11 @@ export function NestHeader() {
           className="block h-[20px] w-[80px]"
         />
       </div>
-      <span
-        aria-hidden
-        className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"
-      >
-        <i className="size-[4px] rounded-full bg-[#333]" />
-        <i className="size-[4px] rounded-full bg-[#333]" />
-        <i className="size-[4px] rounded-full bg-[#333]" />
-      </span>
+      {/* 오른쪽: 둥지 알림 종(켜고 끄기) · 키웃키웃 메뉴(12/10 석이 요청). 간격은 03 · 04 머리 줄과 같은 20px. */}
+      <div className="flex shrink-0 items-center gap-[20px]">
+        <BellButton scope="nest" />
+        <KiwootMenu />
+      </div>
     </header>
   );
 }
