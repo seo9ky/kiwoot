@@ -254,6 +254,8 @@ export type NestSource = {
   title: string;
   original: string;
   korean: string | null;
+  // 원문 보기 화면 'AI 요약' 칸의 서너 문장 요약(statements.summary, DB 변경 35번). 없으면 null이고 화면은 한 줄 요약을 보여요.
+  summary: string | null;
   publishedAt: string | null;
   source: string;
   url: string | null;
@@ -261,28 +263,38 @@ export type NestSource = {
   isDemo: boolean;
 };
 
-export async function getNestSource(id: number): Promise<Result<NestSource | null>> {
+type SourceRow = {
+  title: string;
+  statements: {
+    source: string;
+    source_ref: string;
+    url: string | null;
+    actor: string | null;
+    published_at: string | null;
+    original_text: string | null;
+    korean_text: string | null;
+    summary?: string | null;
+  } | null;
+};
+
+const SOURCE_COLUMNS =
+  "source, source_ref, url, actor, published_at, original_text, korean_text";
+
+export async function getNestSource(
+  id: number,
+): Promise<Result<NestSource | null>> {
   await connection();
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
-  const { data, error } = await db
-    .from("nests")
-    .select(
-      "id, title, statements!nests_statement_id_fkey(source, source_ref, url, actor, published_at, original_text, korean_text)",
-    )
-    .eq("id", id)
-    .maybeSingle<{
-      title: string;
-      statements: {
-        source: string;
-        source_ref: string;
-        url: string | null;
-        actor: string | null;
-        published_at: string | null;
-        original_text: string | null;
-        korean_text: string | null;
-      } | null;
-    }>();
+  const read = (columns: string) =>
+    db
+      .from("nests")
+      .select(`id, title, statements!nests_statement_id_fkey(${columns})`)
+      .eq("id", id)
+      .maybeSingle<SourceRow>();
+  // 긴 요약 칸(35번)이 아직 없는 DB에서는 그 칸 없이 다시 읽어요.
+  let { data, error } = await read(`${SOURCE_COLUMNS}, summary`);
+  if (error) ({ data, error } = await read(SOURCE_COLUMNS));
   if (error) return { ok: false, reason: "error" };
   const st = data?.statements;
   if (!data || !st || !st.original_text) return { ok: true, data: null };
@@ -292,6 +304,7 @@ export async function getNestSource(id: number): Promise<Result<NestSource | nul
       title: data.title,
       original: st.original_text,
       korean: st.korean_text?.trim() ? st.korean_text : null,
+      summary: st.summary?.trim() ? st.summary.trim() : null,
       publishedAt: st.published_at,
       source: st.source,
       url: safeUrl(st.url),

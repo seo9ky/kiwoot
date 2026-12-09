@@ -18,7 +18,8 @@ import { postTime } from "@/lib/room";
 // 누르면 바깥 사이트(X 등)로 나가지 않고, 둥지 위에 원문 화면이 겹쳐 떠요(주소는 그대로, 뒤로 누르면 둥지로).
 // 짜임(동동이 준 기사 화면 캡처): 제목 · 올라온 시각 → 'AI 요약' 칸(두 줄만 보이고 '더 보기'로 모두) → 원문.
 // 지키는 것(루트 CLAUDE.md 3절 8 · 9번):
-// - 'AI 요약' 칸의 글은 새로 만들지 않아요. 둥지 게시물에 이미 있는 요약(nests.one_line · post_body)을 그대로 옮겨요.
+// - 'AI 요약' 칸의 글은 화면에서 만들지 않아요. 둥지 리포트가 받아 둔 긴 요약(statements.summary, DB 변경 35번)을 그대로 옮기고,
+//   없으면 둥지 게시물에 이미 있는 요약(nests.one_line · post_body)을 옮겨요.
 // - 원문(statements.original_text)은 한 글자도 고치지 않아요. 줄바꿈 자리에서 문단으로 나눠 보여 주기만 해요.
 // - 우리말로 옮긴 글(korean_text)은 'AI 번역' 표시를 붙이고, 원문을 늘 같이 둬요.
 // - 해설 · 소제목 · 숫자를 새로 만들어 넣지 않아요. 맨 아래에 실제 게시물로 가는 링크를 늘 둬요(https 주소만).
@@ -137,6 +138,8 @@ function SourceScreen({
 
   const { status, data } = load;
   const link = data?.url ?? url;
+  // 긴 요약이 있으면 그것을, 없으면(읽는 중 포함) 게시물의 요약을 보여요.
+  const lines = data?.summary ? [data.summary] : summary;
   const meta = [
     data ? (SOURCE_NAME[data.source] ?? null) : null,
     data?.publishedAt ? postTime(data.publishedAt) : null,
@@ -182,7 +185,7 @@ function SourceScreen({
           {title}
         </h1>
 
-        {summary.length > 0 && (
+        {lines.length > 0 && (
           <section
             aria-label="AI 요약"
             className="mt-[20px] flex flex-col gap-[8px] rounded-[16px] border border-solid border-[#e6e1f7] bg-[#f8f6ff] px-[18px] py-[16px]"
@@ -196,7 +199,7 @@ function SourceScreen({
               </svg>
               AI 요약
             </h2>
-            <SummaryText lines={summary} />
+            <SummaryText key={lines.join(" ")} lines={lines} />
           </section>
         )}
 
