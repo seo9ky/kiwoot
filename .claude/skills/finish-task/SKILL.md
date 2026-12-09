@@ -39,7 +39,7 @@ argument-hint: "[덧붙일 말]"
 - 클라우드 세션이면: 사용자에게 화면 옆 **Changes** 카드의 **Create PR** 버튼을 눌러 달라고 하고, 만든 PR 글을 PR의 첫 댓글로 달거나(GitHub 도구가 있을 때) 사용자가 붙여 넣을 수 있게 보여 줘요.
 - 내 컴퓨터의 세션이고 `gh`를 쓸 수 있으면: `gh pr create`로 `main`을 향한 PR을 만들어요.
 - 합치기(12/9 석이가 정함, 루트 `CLAUDE.md` 3절 3번):
-  - `gh api user --jq .login`이 팀원(`leedoyeon22` · `hyeonsooPARK`)이고, `gh pr diff <번호> --name-only`에 석이가 볼 곳(`supabase/`, 이름이 `CLAUDE.md`인 파일, `.claude/`, `.github/`, `scripts/`, `keeper/data/`, `.env.example`)이 없으면 자동 합치기를 걸어요: `gh pr merge <번호> --auto --squash`. GitHub 검사 네 개가 모두 통과하면 GitHub가 `main`에 합치고 Vercel이 대표 주소에 배포해요. 검사가 실패하면 합쳐지지 않으니, 고쳐서 같은 가지에 다시 push해요.
+  - `gh api user --jq .login`이 팀원(`leedoyeon22` · `hyeonsooPARK`)이고, `gh pr diff <번호> --name-only`에 석이가 볼 곳(`supabase/`, 루트 `CLAUDE.md`, `.claude/`, `.github/`, `scripts/`, `keeper/data/`, `.env.example`)이 없으면 자동 합치기를 걸어요: `gh pr merge <번호> --auto --squash`. GitHub 검사 네 개가 모두 통과하면 GitHub가 `main`에 합치고 Vercel이 대표 주소에 배포해요. 검사가 실패하면 합쳐지지 않으니, 고쳐서 같은 가지에 다시 push해요.
   - 클라우드 세션이라 `gh`가 없으면, 사용자에게 PR 화면의 **Enable auto-merge** → **Squash and merge**를 눌러 달라고 해요(조건은 위와 같아요).
   - 그 밖(석이의 PR, 석이가 볼 곳을 고친 PR)은 합치지 않아요. 석이가 보고 합쳐요.
 
