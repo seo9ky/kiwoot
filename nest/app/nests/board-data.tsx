@@ -14,7 +14,7 @@ import {
 } from "@/lib/nests";
 import { postTime } from "@/lib/room";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
-import { readTally } from "@/lib/votes";
+import { readTallies } from "@/lib/votes";
 import { storyRing } from "@/lib/stories";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안): 닫힌 둥지만, 최근에 닫힌 순서. 열린 둥지는 04 스토리 줄에서 들어가요.
@@ -37,7 +37,7 @@ export async function loadBox(): Promise<
     .sort(byClosed);
   const ids = closed.map((n) => n.id);
   const [tallies, likes] = await Promise.all([
-    Promise.all(ids.map((id) => readTally(id))),
+    readTallies(ids),
     nestLikes(ids),
   ]);
 

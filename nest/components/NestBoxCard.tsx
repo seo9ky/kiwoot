@@ -38,7 +38,17 @@ export function NestBoxCard({
   const shownSectors = nest.sectorNames.slice(0, 2);
   const moreSectors = nest.sectorNames.length - shownSectors.length;
   const people = nest.people?.people ?? null;
-  const tallyOf = (id: string) => tally?.find((t) => t.stockId === id) ?? null;
+  // 닫힌 둥지의 결과에 그 종목 줄이 없으면 표가 없는 것이에요(vote_tally_many는 표가 있는 줄만 줘요).
+  const tallyOf = (id: string): TallyRow | null =>
+    tally
+      ? (tally.find((t) => t.stockId === id) ?? {
+          stockId: id,
+          mine: null,
+          up: 0,
+          down: 0,
+          held: 0,
+        })
+      : null;
 
   return (
     <Link
