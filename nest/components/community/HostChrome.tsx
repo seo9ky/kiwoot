@@ -100,14 +100,5 @@ export function BottomMenu() {
   );
 }
 
-// 피그마에서 글쓰기 버튼은 화면 왼쪽에서 364px, 한 줄 띠 위 13px에 떠 있어요.
-export function WriteButton() {
-  return (
-    <span
-      aria-hidden
-      className="absolute bottom-[calc(120px+env(safe-area-inset-bottom))] right-[20px] flex size-[56px] items-center justify-center overflow-clip rounded-[28px] bg-[#222] shadow-[0px_4px_12px_0px_rgba(0,0,0,0.18)]"
-    >
-      <Img src="/figma/04/icon-write.svg" width={24} height={24} className="block size-[24px] shrink-0" />
-    </span>
-  );
-}
+// 글쓰기(펜) 버튼: 누르면 영웅문S# 토론 글쓰기 화면이 열려요(12/9 동동 요청, HostWrite.tsx).
+export { WriteButton } from "./HostWrite";
