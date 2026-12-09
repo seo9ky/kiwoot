@@ -16,17 +16,17 @@ export function CardTabs({ children }: { children: ReactNode }) {
   const [alrimi, setAlrimi] = useState(false);
   return (
     <section aria-label={alrimi ? "키움증권 알리미" : "키웃키웃 둥지"} className="flex w-full shrink-0 flex-col items-start">
-      {/* 두 탭은 어느 쪽이 앞이든 같은 자리 · 같은 크기예요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리거나 줄어들지 않게). 색과 앞뒤만 바뀌어요. */}
+      {/* 두 탭은 어느 쪽이 앞이든 왼쪽 자리 · 폭이 같아요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리지 않게). 앞에 온 탭만 흰색에 키가 8px 커요(50px, 뒤 탭은 42px). 글자 · 로고 높이는 그대로예요. */}
       <div className="relative h-[50px] w-full shrink-0">
         <button
           type="button"
           onClick={() => setAlrimi(true)}
           aria-label="키움증권 알리미 보기"
           aria-pressed={alrimi}
-          className={`absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip rounded-t-[18px] pl-[44px] pr-[14px] active:opacity-80 max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px] ${alrimi ? "z-[2] bg-white" : "bg-[#e6e1f6]"}`}
+          className={`absolute left-[124px] flex max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip pl-[44px] pr-[14px] active:opacity-80 max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px] ${alrimi ? "top-0 z-[2] h-[50px] rounded-t-[20px] bg-white pt-[8px]" : "top-[8px] h-[42px] rounded-t-[18px] bg-[#e6e1f6]"}`}
         >
           <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
-          <span className={`min-w-0 truncate text-[15px] font-medium leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "text-[#222]" : "text-[#8a86a3]"}`}>키움증권 알리미</span>
+          <span className={`min-w-0 truncate text-[15px] leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "font-bold text-[#222]" : "font-medium text-[#8a86a3]"}`}>키움증권 알리미</span>
         </button>
         {/* 앞 탭과 몸통을 잇는 오목한 모서리(키웃키웃 탭이 앞일 때만) */}
         {!alrimi && <Img src="/figma/04/tab-curve.svg" width={16} height={16} className="absolute left-[148px] top-[34px] block size-[16px]" />}
@@ -35,7 +35,7 @@ export function CardTabs({ children }: { children: ReactNode }) {
           onClick={() => setAlrimi(false)}
           aria-label="키웃키웃 둥지 보기"
           aria-pressed={!alrimi}
-          className={`absolute left-0 top-0 flex h-[50px] w-[148px] items-center justify-center overflow-clip rounded-tl-[24px] rounded-tr-[20px] pt-[8px] active:opacity-80 ${alrimi ? "bg-[#e6e1f6]" : "z-[1] bg-white"}`}
+          className={`absolute left-0 flex w-[148px] items-center justify-center overflow-clip active:opacity-80 ${alrimi ? "top-[8px] h-[42px] rounded-t-[18px] bg-[#e6e1f6]" : "top-0 z-[1] h-[50px] rounded-tl-[24px] rounded-tr-[20px] bg-white pt-[8px]"}`}
         >
           <Img src="/figma/04/kiwoot-logo.svg" alt="키웃키웃" width={74} height={18} className={`block h-[18.398px] w-[73.541px] ${alrimi ? "opacity-55 grayscale" : ""}`} />
         </button>
