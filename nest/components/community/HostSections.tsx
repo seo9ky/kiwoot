@@ -1,17 +1,16 @@
 import {
-  DEMO_CHAT_ROOMS,
   DEMO_DISCUSSIONS,
   DEMO_PROFILES,
   DEMO_RISING,
   DEMO_TRADERS,
 } from "@/lib/demo-community";
-import { KrBadge } from "./Flags";
-import { ChatPreview, DiscussionActions, RefreshButton } from "./HostControls";
+import { DiscussionActions, FollowToggle, RefreshButton } from "./HostControls";
+import { ChatRoomsBody } from "./HostRoomList";
 import { Img } from "./Img";
 
 // 영웅문S# 커뮤니티 탭의 기존 영역(피그마 04의 키웃키웃 카드 아래). 바꾸지 않고 피그마 그대로 옮겼어요.
-// 값은 모두 시연용(lib/demo-community.ts)이에요. 누르면 반응하는 곳은 세 가지뿐이에요(12/8 동동 요청, 석이 확인, HostControls.tsx):
-// 인기 채팅방의 새로고침(아이콘이 한 바퀴 돎) · 미리보기 채팅(그 종목의 종목방 자리 표시가 열림) · 토론 카드의 하트와 스크랩(눌렀다는 표시).
+// 값은 모두 시연용(lib/demo-community.ts)이에요. 누르면 반응하는 곳은 아래뿐이에요(12/8 동동 요청, 석이 확인, HostControls.tsx):
+// 인기 채팅방의 새로고침(아이콘이 한 바퀴 돎) · 국내주식 · 해외주식 탭 · 방(그 종목의 채팅방이 열림) · 더보기(채팅방 목록이 열림)(12/9, HostRoomList.tsx) · 토론 카드의 하트와 스크랩(눌렀다는 표시) · 팔로우 버튼(팔로잉으로 바뀜, 12/9).
 // 피그마에서 바꾼 것: 영역 제목 옆 '시연용' 표시, 좁은 폰(440px보다 좁음)에서 넘치지 않게 줄어드는 칸.
 
 const TITLE = "whitespace-nowrap text-[22px] font-bold leading-[1.2] tracking-[-0.44px] text-[#222]";
@@ -24,16 +23,6 @@ function Profile44({ kind }: { kind: "default" | "sample" }) {
     <Img src="/figma/04/profile-sample-44.png" width={44} height={44} className="block size-[44px] shrink-0" />
   ) : (
     <Img src="/figma/04/profile-default-44.svg" width={44} height={44} className="block size-[44px] shrink-0" />
-  );
-}
-
-function FollowButton() {
-  return (
-    <span className="flex h-[38px] w-[68px] shrink-0 items-center justify-center rounded-[19px] border border-solid border-[#3f8dfb] bg-white">
-      <span className="whitespace-nowrap text-[15px] font-normal leading-[1.2] tracking-[-0.3px] text-[#3f8dfb]">
-        팔로우
-      </span>
-    </span>
   );
 }
 
@@ -72,70 +61,7 @@ function ChatRooms() {
   return (
     <section className={`${CARD} gap-[14px]`}>
       <SectionHead title="실시간 인기 채팅방" icon="refresh" />
-      <div className="flex shrink-0 items-start gap-[7px]">
-        <span className="flex h-[39px] shrink-0 items-center justify-center rounded-[19.5px] bg-[#333] px-[22px]">
-          <span className="whitespace-nowrap text-[15px] font-medium leading-[1.2] tracking-[-0.3px] text-white">
-            국내주식
-          </span>
-        </span>
-        <span className="flex h-[39px] shrink-0 items-center justify-center rounded-[19.5px] bg-[#f8f8f8] px-[22px]">
-          <span className="whitespace-nowrap text-[15px] font-medium leading-[1.2] tracking-[-0.3px] text-[#999]">
-            해외주식
-          </span>
-        </span>
-      </div>
-      {DEMO_CHAT_ROOMS.map((r) => (
-        <div key={r.name} className="flex w-full shrink-0 flex-col items-start gap-[10px]">
-          <div className="flex w-full shrink-0 items-center gap-[10px]">
-            <div className="relative size-[46px] shrink-0">
-              {r.logo === "skhynix" ? (
-                <div className="absolute left-0 top-0 size-[44px] overflow-clip rounded-[22px] border border-solid border-[#e6e6ec] bg-white">
-                  <Img
-                    src="/figma/04/logo-skhynix.png"
-                    width={29}
-                    height={24}
-                    className="absolute left-[6.5px] top-[9.25px] h-[23.5px] w-[29px] max-w-none object-contain"
-                  />
-                </div>
-              ) : (
-                <Img
-                  src="/figma/04/logo-samsung.png"
-                  width={44}
-                  height={44}
-                  className="absolute left-0 top-0 block size-[44px]"
-                />
-              )}
-              <KrBadge className="absolute left-[29px] top-[33px]" />
-            </div>
-            {/* 이름 칸(피그마 186px)은 좁은 폰에서 줄어들어요 */}
-            <div className="flex min-w-0 flex-col items-start gap-[2px] whitespace-nowrap leading-[1.2]">
-              <span className="w-[186px] max-w-full overflow-hidden text-ellipsis text-[17.5px] font-medium tracking-[-0.35px] text-[#222]">
-                {r.name}
-              </span>
-              <span className="text-[14px] font-normal tracking-[-0.28px] text-[#b6b6b6]">{r.people}</span>
-            </div>
-            <div className="h-px min-w-px flex-[1_0_0]" />
-            {/* 피그마에서 오른쪽 칸(100px)은 카드 안쪽 여백으로 11px 나가 있어요 */}
-            <div className="mr-[-11px] flex shrink-0 flex-col items-end gap-[4px]">
-              <span className="flex h-[29px] w-[100px] shrink-0 items-center justify-end rounded-[6px] bg-[#fee] px-[8px]">
-                <span className="whitespace-nowrap text-[16px] font-medium leading-[1.2] tracking-[-0.32px] text-[#e22d72]">
-                  {r.rate}
-                </span>
-              </span>
-              <span className="whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px] text-[#666]">
-                {r.price}
-              </span>
-            </div>
-          </div>
-          <ChatPreview name={r.name} nick={r.nick} message={r.message} />
-        </div>
-      ))}
-      <div className="flex w-full shrink-0 items-center justify-center gap-[6px] pt-[4px]">
-        <span className="whitespace-nowrap text-[16px] font-normal leading-[1.2] tracking-[-0.32px] text-[#999]">
-          더보기
-        </span>
-        <Img src="/figma/04/icon-chevron-gray.svg" width={16} height={16} className="block size-[16px] shrink-0" />
-      </div>
+      <ChatRoomsBody />
     </section>
   );
 }
@@ -201,7 +127,7 @@ function Rising() {
             <span className={`${SUB14} text-[#999]`}>{p.followers}</span>
           </div>
           <div className="h-px min-w-px flex-[1_0_0]" />
-          <FollowButton />
+          <FollowToggle name={p.name} />
         </div>
       ))}
     </section>
@@ -262,7 +188,7 @@ function WeeklyProfiles() {
             <span className="whitespace-nowrap text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-[#222]">
               {p.name}
             </span>
-            <FollowButton />
+            <FollowToggle name={p.name} />
           </div>
         ))}
       </div>

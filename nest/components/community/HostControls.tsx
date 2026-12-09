@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { StockRoom } from "@/components/SignalBoard";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { Img } from "./Img";
 
@@ -117,32 +116,29 @@ export function RefreshButton() {
   );
 }
 
-// ── 실시간 인기 채팅방의 미리보기 채팅 ──────────────────────────
-// 누르면 그 종목의 종목방(05-3 기존 종목방 자리 표시, 둥지의 종목 시트에서 여는 것과 같은 화면)이 열려요.
-export function ChatPreview({
-  name,
-  nick,
-  message,
-}: {
-  name: string;
-  nick: string;
-  message: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+// ── '팔로워 급상승 TOP3' · 프로필 카드의 팔로우 버튼 ─────────────
+// 누르면 파란 '팔로우'가 회색 테두리의 '팔로잉'으로 바뀌고, 다시 누르면 돌아와요(12/9 동동 요청, 실제 앱 모양).
+// 이 화면을 보는 동안만 기억해요. 실제로 팔로우하지 않고 팔로워 수도 바뀌지 않아요(시연용 값).
+export function FollowToggle({ name }: { name: string }) {
+  const [on, setOn] = useState(false);
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`${name} 종목방 열기 · ${nick}: ${message}`}
-        className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
+    <button
+      type="button"
+      onClick={() => setOn((v) => !v)}
+      aria-pressed={on}
+      aria-label={on ? `${name} 팔로잉 · 누르면 취소` : `${name} 팔로우`}
+      className={`relative flex h-[38px] w-[68px] shrink-0 items-center justify-center rounded-[19px] border border-solid bg-white after:absolute after:-inset-[4px] after:content-[''] active:opacity-70 ${
+        on ? "border-[#dcdce2]" : "border-[#3f8dfb]"
+      }`}
+    >
+      <span
+        className={`whitespace-nowrap text-[15px] font-normal leading-[1.2] tracking-[-0.3px] ${
+          on ? "text-[#333]" : "text-[#3f8dfb]"
+        }`}
       >
-        <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
-        <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
-      </button>
-      {open && <StockRoom name={name} backLabel="커뮤니티 탭으로 돌아가기" onClosed={close} />}
-    </>
+        {on ? "팔로잉" : "팔로우"}
+      </span>
+    </button>
   );
 }
 

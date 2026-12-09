@@ -1069,7 +1069,6 @@ const ROOM_BARS = [
   96, 150, 70, 188, 120, 84, 210, 132, 60, 174, 110, 146, 92, 200, 128, 76,
 ];
 
-// 04 '실시간 인기 채팅방'의 미리보기 채팅에서도 열어요(12/8, components/community/HostControls.tsx).
 export function StockRoom({
   name,
   backLabel = "둥지로 돌아가기",
