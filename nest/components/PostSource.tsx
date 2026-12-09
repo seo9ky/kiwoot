@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -134,7 +135,6 @@ function SourceScreen({
   }, [onClosed]);
   const close = () => (pushed ? window.history.back() : onClosed());
 
-  const [more, setMore] = useState(false);
   const { status, data } = load;
   const link = data?.url ?? url;
   const meta = [
@@ -196,37 +196,7 @@ function SourceScreen({
               </svg>
               AI 요약
             </h2>
-            <div
-              id="source-summary"
-              className={`flex flex-col gap-[6px] text-[15px] leading-[24px] break-keep text-[#666] ${more ? "" : "line-clamp-2"}`}
-            >
-              {more ? (
-                summary.map((line, i) => <p key={i}>{line}</p>)
-              ) : (
-                <p>{summary.join(" ")}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setMore(!more)}
-              aria-expanded={more}
-              aria-controls="source-summary"
-              className="flex items-center gap-[2px] self-start text-[14px] leading-[20px] text-[#888] active:opacity-60"
-            >
-              {more ? "접기" : "더 보기"}
-              <svg
-                viewBox="0 0 16 16"
-                className={`size-[14px] ${more ? "rotate-180" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="M4 6l4 4 4-4" />
-              </svg>
-            </button>
+            <SummaryText lines={summary} />
           </section>
         )}
 
@@ -303,5 +273,68 @@ function SourceScreen({
       </article>
     </div>,
     document.body,
+  );
+}
+
+// 'AI 요약' 칸의 글. 접힌 동안은 한 줄만 보이고, '더 보기'를 누르면 요약 전체가 줄마다 나와요.
+// 요약이 한 줄 안에 다 들어가 더 보여 줄 글이 없으면 '더 보기'를 두지 않아요(눌러도 안 바뀌는 버튼이 되지 않게).
+function SummaryText({ lines }: { lines: string[] }) {
+  const [more, setMore] = useState(false);
+  const [cut, setCut] = useState(false);
+  const box = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setCut(el.scrollWidth > el.clientWidth + 1);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  return (
+    <>
+      {more ? (
+        <div
+          id="source-summary"
+          className="flex flex-col gap-[6px] text-[15px] leading-[24px] break-keep text-[#666]"
+        >
+          {lines.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </div>
+      ) : (
+        <p
+          id="source-summary"
+          ref={box}
+          className="truncate text-[15px] leading-[24px] text-[#666]"
+        >
+          {lines.join(" ")}
+        </p>
+      )}
+      {(cut || more) && (
+        <button
+          type="button"
+          onClick={() => setMore(!more)}
+          aria-expanded={more}
+          aria-controls="source-summary"
+          className="flex items-center gap-[2px] self-start text-[14px] leading-[20px] text-[#888] active:opacity-60"
+        >
+          {more ? "접기" : "더 보기"}
+          <svg
+            viewBox="0 0 16 16"
+            className={`size-[14px] ${more ? "rotate-180" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </button>
+      )}
+    </>
   );
 }
