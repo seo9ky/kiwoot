@@ -21,7 +21,8 @@ import { postTime } from "@/lib/room";
 // - 'AI 요약' 칸의 글은 화면에서 만들지 않아요. 둥지 리포트가 받아 둔 긴 요약(statements.summary, DB 변경 35번)을 그대로 옮기고,
 //   없으면 둥지 게시물에 이미 있는 요약(nests.one_line · post_body)을 옮겨요.
 // - 원문(statements.original_text)은 한 글자도 고치지 않아요. 줄바꿈 자리에서 문단으로 나눠 보여 주기만 해요.
-// - 우리말로 옮긴 글(korean_text)은 'AI 번역' 표시를 붙이고, 원문을 늘 같이 둬요.
+// - 우리말로 옮긴 글(korean_text)은 'AI 번역' 표시를 붙여요. 원문과 같은 글이면 원문만 한 번 보여 주고,
+//   다르면 그 아래 '원문 그대로 보기'를 눌러 원문을 펼쳐요(회색 칸은 12/9 동동 요청으로 뺌).
 // - 해설 · 소제목 · 숫자를 새로 만들어 넣지 않아요. 맨 아래에 실제 게시물로 가는 링크를 늘 둬요(https 주소만).
 // 남의 글을 화면에 옮겨 싣는 것의 쓰임은 준법 검토 필요예요.
 type Load = {
@@ -137,6 +138,14 @@ function SourceScreen({
   const close = () => (pushed ? window.history.back() : onClosed());
 
   const { status, data } = load;
+  // 한국 게시물은 '우리말로 옮긴 글'이 원문과 같은 글이라, 같으면 원문만 한 번 보여요(12/9 동동 요청).
+  const squash = (t: string) => t.replace(/\s+/g, " ").trim();
+  const korean =
+    data?.korean && squash(data.korean) !== squash(data.original)
+      ? data.korean
+      : null;
+  // 번역이 따로 있을 때 원문은 접어 두고, '원문 그대로 보기'를 누르면 펼쳐요.
+  const [showOriginal, setShowOriginal] = useState(false);
   const link = data?.url ?? url;
   // 긴 요약이 있으면 그것을, 없으면(읽는 중 포함) 게시물의 요약을 보여요.
   const lines = data?.summary ? [data.summary] : summary;
@@ -216,45 +225,80 @@ function SourceScreen({
 
         {status === "ready" && data && (
           <>
-            {data.korean && (
+            {korean ? (
+              <>
+                <section
+                  aria-label="우리말로 옮긴 글"
+                  className="mt-[26px] flex flex-col gap-[14px]"
+                >
+                  <h2 className="flex items-center gap-[6px] text-[15px] leading-[20px] font-bold text-[#222]">
+                    우리말로 옮긴 글
+                    <span className="rounded-[4px] bg-[#f1f1f4] px-[5px] py-[1px] text-[11px] leading-[15px] font-medium text-[#777]">
+                      AI 번역
+                    </span>
+                  </h2>
+                  {paragraphs(korean).map((p, i) => (
+                    <p
+                      key={i}
+                      className="text-[17px] leading-[29px] break-keep text-[#333]"
+                    >
+                      {p}
+                    </p>
+                  ))}
+                </section>
+                <button
+                  type="button"
+                  onClick={() => setShowOriginal(!showOriginal)}
+                  aria-expanded={showOriginal}
+                  aria-controls="source-original"
+                  className="mt-[22px] flex items-center gap-[2px] self-start text-[14px] leading-[20px] font-medium text-[#777] active:opacity-60"
+                >
+                  {showOriginal ? "원문 그대로 접기" : "원문 그대로 보기"}
+                  <svg
+                    viewBox="0 0 16 16"
+                    className={`size-[14px] ${showOriginal ? "rotate-180" : ""}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M4 6l4 4 4-4" />
+                  </svg>
+                </button>
+                {showOriginal && (
+                  <section
+                    id="source-original"
+                    aria-label="원문 그대로"
+                    className="mt-[12px] flex flex-col gap-[12px]"
+                  >
+                    {paragraphs(data.original).map((p, i) => (
+                      <p
+                        key={i}
+                        className="text-[15px] leading-[25px] break-words text-[#555]"
+                      >
+                        {p}
+                      </p>
+                    ))}
+                  </section>
+                )}
+              </>
+            ) : (
               <section
-                aria-label="우리말로 옮긴 글"
-                className="mt-[26px] flex flex-col gap-[14px]"
+                aria-label="원문 그대로"
+                className="mt-[26px] flex flex-col gap-[12px]"
               >
-                <h2 className="flex items-center gap-[6px] text-[15px] leading-[20px] font-bold text-[#222]">
-                  우리말로 옮긴 글
-                  <span className="rounded-[4px] bg-[#f1f1f4] px-[5px] py-[1px] text-[11px] leading-[15px] font-medium text-[#777]">
-                    AI 번역
-                  </span>
-                </h2>
-                {paragraphs(data.korean).map((p, i) => (
+                {paragraphs(data.original).map((p, i) => (
                   <p
                     key={i}
-                    className="text-[17px] leading-[29px] break-keep text-[#333]"
+                    className="text-[17px] leading-[29px] break-keep break-words text-[#333]"
                   >
                     {p}
                   </p>
                 ))}
               </section>
             )}
-            <section
-              aria-label="원문 그대로"
-              className={`flex flex-col gap-[12px] ${data.korean ? "mt-[30px] rounded-[16px] bg-[#f7f7f9] px-[18px] py-[18px]" : "mt-[26px]"}`}
-            >
-              {data.korean && (
-                <h2 className="text-[13px] leading-[18px] font-bold text-[#777]">
-                  원문 그대로
-                </h2>
-              )}
-              {paragraphs(data.original).map((p, i) => (
-                <p
-                  key={i}
-                  className={`break-words ${data.korean ? "text-[15px] leading-[25px] text-[#555]" : "text-[17px] leading-[29px] break-keep text-[#333]"}`}
-                >
-                  {p}
-                </p>
-              ))}
-            </section>
           </>
         )}
 
