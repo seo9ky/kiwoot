@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { markPost, parseHostPosts } from "@/lib/host-posts";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { AlertCenter, CommentSheet, ShareSheet, type DiscussionPost, type MyComment } from "./HostMenuScreens";
@@ -14,26 +14,30 @@ import { Img } from "./Img";
 // 누르면 종에 금지 표시(빗금)가 생기고, 다시 누르면 사라져요. 03 · 04가 같은 상태를 보게 이 브라우저에 남겨요.
 // 저장소가 막힌 환경에서는 이 탭에서만 기억해요.
 // 누를 때마다 화면 가운데에 안내가 2초 떠요: 종만 보이면 '알림이 설정되었어요', 금지 표시가 붙으면 '알림이 해제되었어요'.
-const BELL_KEY = "kiwoot-host-bell-off";
-const BELL_EVENT = "kiwoot:host-bell";
-let bellMemory: boolean | null = null;
+// 12/10 석이 요청: 키웃키웃 화면(05 · 07 · 08 · 키무새 프로필)의 머리 줄에도 같은 종을 둬요(scope "nest").
+// 키웃키웃 종은 영웅문S# 종과 따로 기억하고, 안내 글에 '둥지'를 붙여요. 실제 알림은 보내지 않아요.
+type BellScope = "host" | "nest";
+const BELL: Record<BellScope, { key: string; event: string; on: string; off: string }> = {
+  host: { key: "kiwoot-host-bell-off", event: "kiwoot:host-bell", on: "알림이 설정되었어요", off: "알림이 해제되었어요" },
+  nest: { key: "kiwoot-nest-bell-off", event: "kiwoot:nest-bell", on: "둥지 알림이 설정되었어요", off: "둥지 알림이 해제되었어요" },
+};
+const bellMemory: Record<BellScope, boolean | null> = { host: null, nest: null };
 
-function subscribeBell(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(BELL_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(BELL_EVENT, onChange);
-  };
-}
-
-function bellOff(): boolean {
-  return bellMemory ?? storageGet(BELL_KEY) === "1";
-}
-
-export function BellButton() {
+export function BellButton({ scope = "host" }: { scope?: BellScope }) {
+  const cfg = BELL[scope];
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      window.addEventListener("storage", onChange);
+      window.addEventListener(cfg.event, onChange);
+      return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(cfg.event, onChange);
+      };
+    },
+    [cfg.event],
+  );
   // 서버에서는 모르니 켜진 종(피그마 그대로)으로 그려요.
-  const off = useSyncExternalStore(subscribeBell, bellOff, () => false);
+  const off = useSyncExternalStore(subscribe, () => bellMemory[scope] ?? storageGet(cfg.key) === "1", () => false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,9 +48,9 @@ export function BellButton() {
 
   function press() {
     const next = !off;
-    bellMemory = storageSet(BELL_KEY, next ? "1" : "0") ? null : next;
-    window.dispatchEvent(new Event(BELL_EVENT));
-    setToast(next ? "알림이 해제되었어요" : "알림이 설정되었어요");
+    bellMemory[scope] = storageSet(cfg.key, next ? "1" : "0") ? null : next;
+    window.dispatchEvent(new Event(cfg.event));
+    setToast(next ? cfg.off : cfg.on);
   }
 
   return (
