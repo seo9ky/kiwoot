@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import {
   CHANNEL_EVENTS,
   type ChatLine,
@@ -15,6 +16,8 @@ import {
   passcodeMatches,
 } from "@/lib/operator";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { clampScale } from "@/lib/crowd/engine";
+import { runBurst, updateCrowdSettings } from "@/lib/crowd/run";
 
 // 운영자 서버 함수. 모두 운영자 쿠키를 먼저 확인해요. DB는 비밀 키 연결로만 바꿔요.
 
@@ -307,5 +310,43 @@ export async function reviewAppeal(
     decision === "accepted"
       ? "조치를 풀고 그 둥지의 벌점을 지웠어요."
       : "조치를 그대로 두었어요.",
+  );
+}
+
+// ── 가상 이용자 활동 엔진(시연 커뮤니티 채우기 기획서 3 · 4절) ──────────────
+
+// 켜고 끄기 · 세기. 켜면 다음 분부터 Vercel 예약 실행이 열린 둥지마다 활동을 넣어요(CRON_SECRET이 있어야 돌아요).
+export async function setCrowdEngine(
+  on: boolean,
+  scale?: number,
+): Promise<OperatorResult> {
+  if (!(await isOperator())) return NOT_OPERATOR;
+  const admin = getSupabaseAdmin();
+  if (!admin) return NO_CONFIG;
+  const next = await updateCrowdSettings(admin, (s) => ({
+    ...s,
+    on: Boolean(on),
+    scale: typeof scale === "number" ? clampScale(scale) : s.scale,
+  }));
+  if (!next) return FAILED;
+  if (!next.on) return done("가상 이용자 활동을 껐어요. 지금 도는 바퀴는 1분 안에 끝나요.");
+  const cron = process.env.CRON_SECRET?.trim()
+    ? ""
+    : " 다만 서버에 CRON_SECRET이 없어 예약 실행이 엔진을 부르지 못해요(관리자가 Vercel에 넣어요).";
+  return done(`가상 이용자 활동을 켰어요(세기 ${next.scale}). 다음 분부터 돌아요.${cron}`);
+}
+
+// 폭주 장면: 그 둥지에 40초 동안 채팅을 몰아 보내요. 응답은 바로 돌려주고 장면은 뒤에서 돌아요.
+export async function startCrowdBurst(nestId: number): Promise<OperatorResult> {
+  if (!(await isOperator())) return NOT_OPERATOR;
+  const admin = getSupabaseAdmin();
+  if (!admin) return NO_CONFIG;
+  if (!Number.isInteger(nestId) || nestId <= 0) return FAILED;
+  after(async () => {
+    const res = await runBurst(admin, nestId);
+    if (!res.ok) console.error("[crowd] 폭주 장면", nestId, res.code);
+  });
+  return done(
+    `둥지 ${nestId}번에 폭주 장면을 시작했어요. 40초 동안 채팅이 몰리고, 끝난 뒤 새로고침하면 결과가 보여요.`,
   );
 }

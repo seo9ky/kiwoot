@@ -24,6 +24,7 @@ import {
   ActionButton,
   HeldVoteButton,
 } from "./controls";
+import { readCrowdSettings, type CrowdSettings } from "@/lib/crowd/run";
 
 // 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록, 이의제기, 신고된 채팅, 이상 투표.
 // 이용자 화면에서 가는 길은 01 설정 창의 '관리자' 한 곳뿐이에요(12/8 석이 요청, 암호는 여기서). 원문은 이 화면에만 보여요.
@@ -31,6 +32,9 @@ export const metadata = {
   title: "운영자 · 키웃키웃",
   robots: { index: false },
 };
+
+// 폭주 장면(40초)이 운영자 서버 함수 뒤에서 돌아요. 함수 한도를 넉넉히.
+export const maxDuration = 60;
 
 // 목록은 처음에 50개, '더 보기'를 누르면 200개까지(DB 함수가 200개에서 끊어요).
 const FIRST = 50;
@@ -223,12 +227,19 @@ async function OperatorBody({
         ["operator_appeal_list", {}],
         ["operator_appeals", {}],
       ),
+      // 가상 이용자의 채팅은 빼고 세요(DB 변경 36번 operator_judged_chats). 함수가 없으면 예전처럼 표를 바로 읽어요.
       admin
-        .from("chat_messages")
-        .select("state, rule_hits, judge_ms")
-        .gte("created_at", since)
-        .order("id", { ascending: false })
-        .limit(5000),
+        .rpc("operator_judged_chats", { p_since: since, p_limit: 5000 })
+        .then((res) =>
+          res.error?.code === "PGRST202" || res.error?.code === "42883"
+            ? admin
+                .from("chat_messages")
+                .select("state, rule_hits, judge_ms")
+                .gte("created_at", since)
+                .order("id", { ascending: false })
+                .limit(5000)
+            : res,
+        ),
       pub
         ? pub
             .from("nest_freezes")
@@ -236,6 +247,7 @@ async function OperatorBody({
             .gt("ends_at", nowIso)
         : Promise.resolve({ data: [] as FreezeRow[], error: null }),
     ]);
+  const crowd = await readCrowdSettings(admin);
   const summary = judged.error
     ? null
     : summarizeJudgements((judged.data ?? []) as JudgedRow[]);
@@ -346,6 +358,12 @@ async function OperatorBody({
                             }
                           />
                           <ActionButton
+                            action="burst"
+                            id={s.nest_id}
+                            label="폭주 장면"
+                            confirm="40초 동안 가상 이용자 12~15명이 이 둥지에 채팅 25~30줄을 몰아 보내요. 같은 글과 둥지 지킴이에 걸리는 글이 섞여 가린 채팅 · 채팅 금지 · 채팅창 얼리기가 일어날 수 있어요. 시작할까요?"
+                          />
+                          <ActionButton
                             action="close"
                             id={s.nest_id}
                             label="둥지 닫기"
@@ -374,10 +392,12 @@ async function OperatorBody({
         </p>
       </section>
 
+      <CrowdPanel settings={crowd?.settings ?? null} />
+
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">둥지 지킴이 판정 현황</h2>
         <p className="text-[11px] text-zinc-400">
-          최근 24시간 모든 둥지의 채팅이에요(최근 5,000건까지). 한 글이 여러
+          최근 24시간 모든 둥지의 채팅이에요(최근 5,000건까지, 가상 이용자의 채팅은 빼요). 한 글이 여러
           구분에 걸리면 구분마다 세요.
         </p>
         {!summary ? (
@@ -661,5 +681,75 @@ async function OperatorBody({
 
       <LogoutButton />
     </div>
+  );
+}
+
+// 가상 이용자 활동 엔진(시연 커뮤니티 채우기 기획서 3 · 4절). 켜면 Vercel 예약 실행이 1분마다 열린 둥지에 활동을 넣어요.
+// 가상 이용자의 활동은 화면에 '시연용' 표시 없이 보이고, 발표에서 가상 이용자가 만든 것이라고 밝혀요(루트 CLAUDE.md 3절 8번).
+function CrowdPanel({ settings }: { settings: CrowdSettings | null }) {
+  const last = settings?.last;
+  const burst = settings?.burst;
+  const stopped = last
+    ? Object.entries(last.stopped)
+        .map(([code, n]) => `${code} ${n}`)
+        .join(", ")
+    : "";
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-semibold">가상 이용자 활동</h2>
+      <p className="text-[11px] text-zinc-400">
+        켜면 1분마다 열린 둥지마다 가상 이용자가 채팅 · 투표 · 모이 · 하트 ·
+        스크랩을 남겨요. 세기는 빈도에 곱하는 수예요(1이 기본). 폭주 장면은
+        둥지 목록의 열린 둥지에서 시작해요.
+      </p>
+      {!settings ? (
+        <p className="text-sm text-zinc-500">
+          설정을 읽지 못했어요(DB 변경 36번 뒤에 보여요).
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 px-4 py-3 text-sm">
+          <p>
+            {settings.on ? `켜짐 · 세기 ${settings.scale}` : "꺼짐"}
+          </p>
+          {last && (
+            <p className="text-xs text-zinc-500">
+              마지막 바퀴 {koreanTime(last.at)} · 둥지 {last.nests}개 · 채팅{" "}
+              {last.chats}(가린 채팅 {last.hidden}) · 투표 {last.votes} · 모이{" "}
+              {last.feeds} · 하트 {last.likes} · 스크랩 {last.scraps} · 종목방{" "}
+              {last.rooms}
+              {stopped && ` · 막힌 채팅 ${stopped}`}
+              {last.errors > 0 && ` · 오류 ${last.errors}`}
+            </p>
+          )}
+          {burst && (
+            <p className="text-xs text-zinc-500">
+              마지막 폭주 장면 {koreanTime(burst.at)} · 둥지 {burst.nestId}번 ·
+              보낸 채팅 {burst.sent}/{burst.planned} · 가린 채팅 {burst.hidden} ·
+              채팅 금지 · 정지 {burst.sanctions}
+              {burst.frozen && " · 채팅창이 얼어 멈춤"}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {settings.on ? (
+              <ActionButton action="crowdOff" id={0} label="끄기" />
+            ) : (
+              <ActionButton
+                action="crowdOn"
+                id={Math.round(settings.scale * 100)}
+                label="켜기"
+              />
+            )}
+            {[50, 100, 200].map((pct) => (
+              <ActionButton
+                key={pct}
+                action="crowdOn"
+                id={pct}
+                label={`세기 ${pct / 100}로 켜기`}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

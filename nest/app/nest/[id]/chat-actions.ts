@@ -3,7 +3,8 @@
 import { after } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { applyRules, CATEGORY_TEXT, normalize } from "@/lib/keeper/rules";
+import { applyRules, CATEGORY_TEXT } from "@/lib/keeper/rules";
+import { judgeText, verdict, type Rules } from "@/lib/keeper/verdict";
 import {
   categoriesFromHits,
   OPERATOR_TEXT,
@@ -216,43 +217,14 @@ export async function sendChat(input: {
   };
 }
 
-type Rules = ReturnType<typeof applyRules>;
-
 function startJudge(body: string, rules: Rules) {
-  return callJudge(
-    rules.state === "shown"
-      ? normalize(body).trim()
-      : (rules.shownBody ?? body),
-    JUDGE_LATE_MS,
-  );
+  return callJudge(judgeText(body, rules), JUDGE_LATE_MS);
 }
 
 function lateAfterWait() {
   return new Promise<"late">((resolve) =>
     setTimeout(() => resolve("late"), JUDGE_WAIT_MS),
   );
-}
-
-// 규칙 결과에 모델 판정을 더해요(모델은 KEEPER_MODEL_ACTS가 켜졌을 때만 가려요).
-function verdict(rules: Rules, answer: JudgeAnswer | null) {
-  let state = rules.state;
-  let shownBody = rules.shownBody;
-  let points = rules.points;
-  let reason = rules.reason;
-  const ruleHits = rules.hits.map((h) => h.rule);
-  if (
-    answer &&
-    modelActs() &&
-    answer.flags.length > 0 &&
-    (state === "shown" || state === "partly_masked")
-  ) {
-    state = "hidden";
-    shownBody = null;
-    points = Math.max(points, MODEL_POINTS);
-    reason = "둥지 지킴이 판정";
-    ruleHits.push(...answer.flags.map((f) => `model:${f}`));
-  }
-  return { state, shownBody, points, reason, ruleHits };
 }
 
 // 늦게 온 판정: 점수를 적고, 모델이 걸면 그 글을 가려요(새 글 · 고친 글 같이 써요).

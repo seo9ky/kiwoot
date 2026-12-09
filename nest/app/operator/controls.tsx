@@ -14,6 +14,8 @@ import {
   reviewHeldVotes,
   reviewHeldVotesNest,
   reviewReportedChat,
+  setCrowdEngine,
+  startCrowdBurst,
   type OperatorResult,
 } from "./actions";
 
@@ -29,7 +31,10 @@ type Action =
   | "appealAccept"
   | "appealReject"
   | "heldNestClear"
-  | "heldNestExclude";
+  | "heldNestExclude"
+  | "crowdOn"
+  | "crowdOff"
+  | "burst";
 
 const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   open: openNest,
@@ -44,6 +49,10 @@ const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   appealReject: (id) => reviewAppeal(id, "rejected"),
   heldNestClear: (id) => reviewHeldVotesNest(id, "cleared"),
   heldNestExclude: (id) => reviewHeldVotesNest(id, "excluded"),
+  // 가상 이용자 활동: id 자리에 세기 × 100을 넘겨요(100 = 세기 1).
+  crowdOn: (scalePct) => setCrowdEngine(true, scalePct / 100),
+  crowdOff: () => setCrowdEngine(false),
+  burst: startCrowdBurst,
 };
 
 // 서버 함수 부르기가 실패해도(연결 끊김 등) 화면이 멈추지 않게 결과로 바꿔요.
