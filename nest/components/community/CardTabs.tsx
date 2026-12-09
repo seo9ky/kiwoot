@@ -16,14 +16,15 @@ export function CardTabs({ children }: { children: ReactNode }) {
   const [alrimi, setAlrimi] = useState(false);
   return (
     <section aria-label={alrimi ? "키움증권 알리미" : "키웃키웃 둥지"} className="flex w-full shrink-0 flex-col items-start">
-      {/* 두 탭은 어느 쪽이 앞이든 왼쪽 자리 · 폭이 같아요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리지 않게). 앞에 온 탭만 흰색에 키가 8px 커요(50px, 뒤 탭은 42px). 글자 · 로고 높이는 그대로예요. */}
+      {/* 두 탭은 어느 쪽이 앞이든 왼쪽 자리 · 폭이 같아요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리지 않게). 앞에 온 탭만 흰색에 키가 8px 커요(50px, 뒤 탭은 42px). 글자 · 로고 높이는 그대로예요.
+          알리미 탭은 뒤에 있을 때 키웃키웃 탭 밑으로 24px 들어가 있어요. 앞으로 올 때는 그 24px을 빼서, 눈에 보이는 왼쪽 끝(148px)과 글자 자리가 그대로예요. */}
       <div className="relative h-[50px] w-full shrink-0">
         <button
           type="button"
           onClick={() => setAlrimi(true)}
           aria-label="키움증권 알리미 보기"
           aria-pressed={alrimi}
-          className={`absolute left-[124px] flex max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip pl-[44px] pr-[14px] active:opacity-80 max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px] ${alrimi ? "top-0 z-[2] h-[50px] rounded-t-[20px] bg-white pt-[8px]" : "top-[8px] h-[42px] rounded-t-[18px] bg-[#e6e1f6]"}`}
+          className={`absolute flex items-center gap-[6px] overflow-clip pr-[14px] active:opacity-80 max-[405px]:pr-[10px] ${alrimi ? "left-[148px] top-0 z-[2] h-[50px] max-w-[calc(100%-234px)] rounded-t-[20px] bg-white pl-[20px] pt-[8px] max-[405px]:max-w-[calc(100%-228px)] max-[405px]:pl-[16px]" : "left-[124px] top-[8px] h-[42px] max-w-[calc(100%-210px)] rounded-t-[18px] bg-[#e6e1f6] pl-[44px] max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px]"}`}
         >
           <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
           <span className={`min-w-0 truncate text-[15px] leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "font-bold text-[#222]" : "font-medium text-[#8a86a3]"}`}>키움증권 알리미</span>
