@@ -2,7 +2,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { BoardEntry } from "@/components/BoardParts";
-import { BOX_STOCKS, NestBoxCard } from "@/components/NestBoxCard";
+import { NestBoxCard } from "@/components/NestBoxCard";
+import { BOX_STOCKS } from "@/lib/cases";
 import { isOpen, serviceNow } from "@/lib/clock";
 import { seoulDay, sortSectors } from "@/lib/board-filter";
 import {

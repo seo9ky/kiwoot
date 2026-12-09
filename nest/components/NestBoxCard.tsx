@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
 import { StoryIconView } from "@/components/StoryIconView";
-import { MIN_CASES } from "@/lib/cases";
+import { BOX_STOCKS, MIN_CASES } from "@/lib/cases";
 import type { BoardStock, NestBoardItem } from "@/lib/nests";
 import { votePercent } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
@@ -16,8 +17,9 @@ import type { TallyRow } from "@/lib/tally";
 // 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 섹터 칩(모두, 여러 줄로 감김)
 //       → 관련 종목 칸(시가총액 위 2종목, 종목마다 과거 시그널 · 투표 결과) → 하트 수.
 // 참여자 · 모이 수는 12/10 석이 요청으로 뺐어요(닫힌 둥지의 채팅은 보이지 않아서 12/8에 채팅 수를 먼저 뺐어요).
-// 섹터는 '+N'으로 줄이지 않고 모두 보여요(12/10 석이 요청). 칩이 많아 카드가 길어지면 같은 줄의 카드는
-// 격자 줄 높이에 맞춰 늘고(NestBox의 grid, 카드는 h-full), 늘어난 만큼은 관련 종목 칸(flex-1)이 받아요.
+// 자리 고정(12/10 석이 요청, 첫 쪽 왼쪽 위 카드 기준): 제목은 늘 두 줄 자리(38px), 섹터 칩은 한 줄(22px).
+// 칩이 한 줄에 다 들어가지 않으면 들어가는 만큼만 보이고 나머지는 '+N'으로 줄여요(SectorRow, 섹터 이름은 읽기 글에 다 있어요).
+// 그래서 관련 종목 칸은 어느 카드에서나 같은 높이에서 시작해요. 12/10 낮에 칩을 모두 보이게 했다가 카드마다 칸 높이가 달라져 되돌렸어요.
 // 스크랩(책갈피)은 카드 링크 밖의 버튼이라 NestBox가 카드 오른쪽 아래에 얹어요. 그 옆 스크랩 수(nest_scrap_many)도 NestBox가 그려요.
 // 수는 모두 DB가 센 값이에요: 하트 nest_like_many, 투표 vote_tally. 못 읽은 수는 빼요(지어낸 숫자 금지).
 // 브라우저 부품이에요(12/10): 서버가 카드 332장의 화면 조각을 다 실어 보내면 보관함이 4MB가 넘어 느려서,
@@ -27,7 +29,111 @@ import type { TallyRow } from "@/lib/tally";
 
 const BLUE = "#1c4fde";
 const PINK = "#e22d72";
-export const BOX_STOCKS = 2;
+
+const CHIP =
+  "flex h-[22px] shrink-0 items-center gap-[2px] rounded-[11px] bg-[#f0ebfc] pr-[7px] pl-[5px] text-[11px] font-medium whitespace-nowrap text-[#5b3fd6]";
+
+function Chip({ name }: { name: string }) {
+  const icon = sectorIcon(name);
+  return (
+    <span className={CHIP}>
+      {icon && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={icon}
+          alt=""
+          width={14}
+          height={14}
+          className="size-[14px] shrink-0"
+        />
+      )}
+      <span>{name}</span>
+    </span>
+  );
+}
+
+// 섹터 칩 한 줄: 숨긴 자리에서 칩마다 폭을 재고, 카드 폭에 들어가는 만큼만 보여요. 남으면 '+N' 칩.
+// 하나도 다 들어가지 않으면 첫 칩만 두고 글자를 '…'로 줄여요.
+const GAP = 4;
+function SectorRow({ names }: { names: string[] }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(names.length);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const measure = measureRef.current;
+    if (!box || !measure) return;
+    const fit = () => {
+      const kids = Array.from(measure.children) as HTMLElement[];
+      const widths = kids.slice(0, names.length).map((k) => k.offsetWidth);
+      const plus = kids[names.length]?.offsetWidth ?? 30;
+      const room = box.clientWidth;
+      let used = 0;
+      let k = 0;
+      for (; k < widths.length; k++) {
+        const next = used + (k > 0 ? GAP : 0) + widths[k];
+        const rest = k + 1 < widths.length ? GAP + plus : 0;
+        if (next + rest > room) break;
+        used = next;
+      }
+      setShown(Math.max(1, k));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [names]);
+
+  const hidden = names.length - shown;
+  return (
+    <div
+      ref={boxRef}
+      className="relative mt-[7px] flex h-[22px] shrink-0 gap-[4px] overflow-hidden"
+    >
+      {names.slice(0, shown).map((s, i) => (
+        <span
+          key={s}
+          className={
+            i === 0 && hidden > 0 && shown === 1
+              ? "flex min-w-0"
+              : "flex shrink-0"
+          }
+        >
+          {i === 0 && shown === 1 && hidden > 0 ? (
+            <span className={`${CHIP} min-w-0 shrink`}>
+              {sectorIcon(s) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={sectorIcon(s)!}
+                  alt=""
+                  width={14}
+                  height={14}
+                  className="size-[14px] shrink-0"
+                />
+              )}
+              <span className="min-w-0 truncate">{s}</span>
+            </span>
+          ) : (
+            <Chip name={s} />
+          )}
+        </span>
+      ))}
+      {hidden > 0 && <span className={CHIP}>+{hidden}</span>}
+      {/* 폭을 재는 숨은 자리(보이지 않고 화면 읽기에서도 빠져요) */}
+      <div
+        ref={measureRef}
+        aria-hidden
+        className="invisible absolute top-0 left-0 flex gap-[4px]"
+      >
+        {names.map((s) => (
+          <Chip key={s} name={s} />
+        ))}
+        <span className={CHIP}>+{names.length}</span>
+      </div>
+    </div>
+  );
+}
 
 export function NestBoxCard({
   nest,
@@ -106,28 +212,7 @@ export function NestBoxCard({
         {nest.title}
       </p>
 
-      {nest.sectorNames.length > 0 && (
-        <div className="mt-[7px] flex flex-wrap gap-[4px]">
-          {nest.sectorNames.map((s) => (
-            <span
-              key={s}
-              className="flex h-[22px] max-w-full min-w-0 items-center gap-[2px] rounded-[11px] bg-[#f0ebfc] pr-[7px] pl-[5px] text-[11px] font-medium whitespace-nowrap text-[#5b3fd6]"
-            >
-              {sectorIcon(s) && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={sectorIcon(s)!}
-                  alt=""
-                  width={14}
-                  height={14}
-                  className="size-[14px] shrink-0"
-                />
-              )}
-              <span className="min-w-0 truncate">{s}</span>
-            </span>
-          ))}
-        </div>
-      )}
+      <SectorRow names={nest.sectorNames} />
 
       <div className="mt-[8px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-[#f8f7fc] px-[8px] pt-[7px] pb-[3px]">
         <span className="text-[11.5px] leading-[16px] font-bold text-[#222]">
