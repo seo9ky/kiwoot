@@ -7,6 +7,9 @@
        예전에 쌓인 미분류 발언은 건드리지 않아요(분류 비용이 늘지 않게).
     3. 둥지 열기: 분류가 끝났고 섹터가 1개 이상이며 게시한 지 OPEN_MAX_AGE_HOURS 안이고 아직 둥지가 없는
        발언마다 `report.build --open <번호>`(24시간 열고 바로 채움). 섹터 0개면 열지 않아요(12/6 확정).
+       - 같은 사건 거르기(12/9, report/same_event.py): 최근 48시간 안에 연 둥지와 같은 발표 · 사건이면 열지 않아요.
+       - 종목 0개면 열지 않아요(12/9): 근거 있는 섹터가 없어 종목 줄이 하나도 안 나오면 build가 열지 않고 끝 코드 3을 돌려줘요.
+       - 두 판단은 이 프로그램이 켜져 있는 동안 기억해서(memo) 같은 발언을 바퀴마다 다시 묻지 않아요.
     4. 원 안 그림: 그림이 빈 둥지만 `report.thumbnail`. 둥지 열기는 그림을 기다리지 않아요.
 
 - 화면에는 건수와 발언 · 둥지 번호만 찍어요. 원문은 찍지 않아요.
@@ -25,9 +28,11 @@ import datetime as dt
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set
 
 from report.common import Rest, load_root_env
+from report.same_event import PEER_HOURS, Ask, Post, decide, peers_from_nests, post_from_row
 
 EVERY = 120  # 한 바퀴 간격(초)
 MIN_EVERY = 60
@@ -38,6 +43,7 @@ FAST = [["report.collect.x_live", "--once"]]
 SLOW = [["report.collect.policy_kr"], ["report.collect.govinfo"], ["report.collect.truth_social"]]
 
 Run = Callable[[List[str]], int]
+THIN = 3  # build --open의 끝 코드: 종목이 0개라 열지 않음
 
 
 def parse_time(value: Optional[str]) -> Optional[dt.datetime]:
@@ -83,7 +89,7 @@ def to_open(rows: Iterable[dict], opened: Set[int], now: dt.datetime,
 def recent_rows(rest: Rest, now: dt.datetime, window_hours: float = WINDOW_HOURS) -> List[dict]:
     since = (now - dt.timedelta(hours=window_hours)).isoformat()
     return rest.select("statements", {
-        "select": "id,topic,speaker,published_at,statement_sectors(sector_id)",
+        "select": "id,topic,speaker,actor,stage,published_at,title,one_line,original_text,statement_sectors(sector_id)",
         "collected_at": f"gte.{since}",
         "order": "id",
     })
@@ -96,13 +102,25 @@ def opened_ids(rest: Rest, ids: Sequence[int]) -> Set[int]:
     return {r["statement_id"] for r in rows}
 
 
+def recent_peers(rest: Rest, now: dt.datetime, hours: float = PEER_HOURS) -> List[Post]:
+    """같은 사건을 견줄 둥지: 최근 hours 안에 연 둥지(열린 것 · 닫힌 것)의 발언."""
+    since = (now - dt.timedelta(hours=hours)).isoformat()
+    rows = rest.select("nests", {
+        "select": "id,closed_at,closes_at,statements!nests_statement_id_fkey("
+                  "id,actor,stage,published_at,title,one_line,original_text,statement_sectors(sector_id))",
+        "opened_at": f"gte.{since}",
+    })
+    return peers_from_nests(rows, now)
+
+
 def module_run(args: List[str]) -> int:
     """`python -m <모듈> ...`을 이 파이썬으로 돌리고 끝 코드를 돌려줘요. 출력은 그대로 보여요."""
     return subprocess.run([sys.executable, "-m", *args], check=False).returncode
 
 
 def one_round(rest: Rest, run: Run, now: dt.datetime, slow_due: bool, dry_run: bool,
-              log: Callable[[str], None] = print) -> Dict[str, List[int]]:
+              log: Callable[[str], None] = print, ask: Optional[Ask] = None,
+              memo: Optional[Dict[int, str]] = None) -> Dict[str, List[int]]:
     """한 바퀴: 수집 → 분류 → 열기 → 그림.
 
     Args:
@@ -112,8 +130,11 @@ def one_round(rest: Rest, run: Run, now: dt.datetime, slow_due: bool, dry_run: b
         slow_due: 이번 바퀴에 느린 수집기(정책브리핑 등)도 돌릴지.
         dry_run: True면 수집 · 분류 · 열기 · 그림을 하지 않고 번호만 알려 줘요.
         log: 찍는 곳.
+        ask: 같은 사건인지 Claude에 묻는 함수(same_event.claude_ask). None이면 글자로만 견줘요.
+        memo: {발언 번호: "same" | "thin"} 열지 않기로 한 발언. 바퀴마다 넘겨 다시 묻지 않게 해요.
     Returns:
-        {"classify": 분류한 번호, "open": 연 번호, "failed": 열지 못한 번호}
+        {"classify": 분류한 번호, "open": 연 번호, "failed": 열지 못한 번호, "same": 같은 사건이라 안 연 번호,
+         "thin": 종목 0개라 안 연 번호}
     """
     # 1. 수집: 수집기마다 따로. 실패해도 다음 단계는 돌아요(이미 들어온 발언은 열어야 하니까).
     if not dry_run:
@@ -129,24 +150,50 @@ def one_round(rest: Rest, run: Run, now: dt.datetime, slow_due: bool, dry_run: b
             log("  분류 실패(다음 바퀴에 다시 해요)")
 
     # 3. 열기: 분류 결과를 다시 읽어서 섹터가 나온 발언만.
+    memo = {} if memo is None else memo
     rows = recent_rows(rest, now)
-    targets = to_open(rows, opened_ids(rest, [r["id"] for r in rows]), now)
-    opened, failed = [], []
+    by_id = {r["id"]: r for r in rows}
+    targets = [sid for sid in to_open(rows, opened_ids(rest, list(by_id)), now) if sid not in memo]
+    peers = recent_peers(rest, now) if targets else []
+    opened, failed, same, thin = [], [], [], []
     for sid in targets:
-        if dry_run:
-            log(f"  둥지를 열 발언 {sid}번(--dry-run이라 열지 않아요)")
+        # 3-1. 같은 사건 거르기: 최근 둥지와 이번 바퀴에 먼저 연 둥지에 견줘요.
+        cand = post_from_row(by_id[sid])
+        if cand is None:
             continue
-        if run(["report.build", "--open", str(sid)]) == 0:
+        verdict, peer = decide(cand, peers, ask)
+        if verdict == "same":
+            memo[sid] = "same"
+            same.append(sid)
+            where = "이번 바퀴에 연 둥지" if peer.nest_id == -1 else f"둥지 {peer.nest_id}번"
+            log(f"  발언 {sid}번은 {where}(발언 {peer.id}번)와 같은 사건이라 열지 않아요")
+            continue
+        if verdict == "wait":
+            log(f"  발언 {sid}번: 같은 사건인지 묻지 못했어요(다음 바퀴에 다시 봐요)")
+            continue
+        if dry_run:
+            log(f"  둥지를 열 발언 {sid}번(--dry-run이라 열지 않아요. 종목 0개인지는 열 때 봐요)")
             opened.append(sid)
+            peers.append(replace(cand, nest_id=-1, is_open=True))
+            continue
+        # 3-2. 열기. 종목이 0개면 build가 열지 않고 THIN을 돌려줘요.
+        code = run(["report.build", "--open", str(sid)])
+        if code == 0:
+            opened.append(sid)
+            peers.append(replace(cand, nest_id=-1, is_open=True))  # 이번 바퀴 뒤 후보와도 견줘요
             log(f"  발언 {sid}번으로 둥지를 열었어요")
+        elif code == THIN:
+            memo[sid] = "thin"
+            thin.append(sid)
+            log(f"  발언 {sid}번은 근거 있는 종목이 없어 열지 않아요")
         else:
             failed.append(sid)
             log(f"  발언 {sid}번 둥지 열기 실패(다음 바퀴에 다시 해요)")
 
     # 4. 그림: 새로 연 둥지가 있을 때만. 실패해도 둥지는 그대로 열려 있어요(그림 없으면 회색 원).
-    if opened and run(["report.thumbnail"]) != 0:
+    if opened and not dry_run and run(["report.thumbnail"]) != 0:
         log("  원 안 그림 실패(다음에 `uv run python -m report.thumbnail`)")
-    return {"classify": todo, "open": opened if not dry_run else targets, "failed": failed}
+    return {"classify": todo, "open": opened, "failed": failed, "same": same, "thin": thin}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -158,6 +205,16 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     load_root_env()
     rest = Rest.from_env()
+    ask = None
+    if not args.dry_run:
+        # 같은 사건인지 Claude에 물어요. --dry-run은 돈이 들지 않게 글자로만 견줘요.
+        try:
+            import anthropic
+        except ImportError:
+            sys.exit("anthropic 패키지가 없어요: 저장소 맨 위에서 uv sync")
+        from report.same_event import claude_ask
+        ask = claude_ask(anthropic.Anthropic())
+    memo: Dict[int, str] = {}
     interval = max(MIN_EVERY, args.every)
     last_slow = 0.0
     if not args.once:
@@ -170,7 +227,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         now = dt.datetime.now(dt.timezone.utc)
         print(f"[{now.astimezone(dt.timezone(dt.timedelta(hours=9))):%m/%d %H:%M:%S}] 한 바퀴")
         try:
-            one_round(rest, module_run, now, slow_due, args.dry_run)
+            one_round(rest, module_run, now, slow_due, args.dry_run, ask=ask, memo=memo)
         except Exception as e:  # 한 바퀴가 실패해도 다음 바퀴는 돌아요(네트워크 끊김 등)
             print(f"  이번 바퀴 실패: {type(e).__name__}: {e}")
             if args.once:

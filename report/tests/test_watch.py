@@ -14,8 +14,10 @@ def ago(hours):
     return (NOW - dt.timedelta(hours=hours)).isoformat()
 
 
-def row(sid, topic=None, sectors=(), hours=1, speaker="시험계정"):
-    return {"id": sid, "topic": topic, "speaker": speaker, "published_at": ago(hours),
+def row(sid, topic=None, sectors=(), hours=1, speaker="시험계정", actor="kr_gov", stage="plan", text=None):
+    return {"id": sid, "topic": topic, "speaker": speaker, "actor": actor, "stage": stage,
+            "published_at": ago(hours), "title": f"제목 {sid}", "one_line": f"요약 {sid}",
+            "original_text": text if text is not None else f"자리표시 글 {sid} " + "가나다라마바사" * sid,
             "statement_sectors": [{"sector_id": s} for s in sectors]}
 
 
@@ -44,9 +46,10 @@ class ToOpenTest(unittest.TestCase):
 class FakeRest:
     """statements · nests 읽기만 흉내 내요. 분류 명령이 돌면 classified의 주제 · 섹터가 붙어요."""
 
-    def __init__(self, rows, nests=()):
+    def __init__(self, rows, nests=(), peer_nests=()):
         self.rows = rows
         self.nests = set(nests)
+        self.peer_nests = list(peer_nests)  # 최근에 연 둥지(같은 사건 견주기): nests 줄 + statements
         self.classified = {}
 
     def select(self, table, query):
@@ -59,6 +62,8 @@ class FakeRest:
                     r["statement_sectors"] = [{"sector_id": s} for s in secs]
                 out.append(r)
             return out
+        if "opened_at" in query:
+            return self.peer_nests
         return [{"statement_id": s} for s in self.nests]
 
 
@@ -120,6 +125,69 @@ class OneRoundTest(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(got["classify"], [40])
         self.assertEqual(got["open"], [41])
+
+
+class SameEventGateTest(unittest.TestCase):
+    """같은 사건 거르기 · 종목 0개 거르기(12/9)."""
+
+    def run_round(self, rest, build_code=0, ask=None, memo=None):
+        calls = []
+
+        def run(cmd):
+            calls.append(cmd)
+            if cmd[0] == "report.build" and build_code == 0:
+                rest.nests.add(int(cmd[2]))
+            return build_code if cmd[0] == "report.build" else 0
+
+        got = one_round(rest, run, NOW, slow_due=False, dry_run=False, log=lambda _: None, ask=ask, memo=memo)
+        return got, calls
+
+    def test_same_text_in_one_round_opens_once(self):
+        text = "자리표시 발표 글입니다 " * 5
+        rest = FakeRest([row(50, topic="trade", sectors=["N01"], hours=3, text=text),
+                         row(51, topic="trade", sectors=["N01", "N02"], hours=2, text=text + " https://x")])
+        got, _ = self.run_round(rest, ask=lambda a, b: False)
+        self.assertEqual(got["open"], [50])
+        self.assertEqual(got["same"], [51])
+
+    def test_open_nest_with_same_event_blocks(self):
+        peer = {"id": 9, "closed_at": None, "closes_at": ago(-20),
+                "statements": row(5, topic="trade", sectors=["N01"], hours=5)}
+        rest = FakeRest([row(60, topic="trade", sectors=["N01"], hours=1)], peer_nests=[peer])
+        asked = []
+        got, calls = self.run_round(rest, ask=lambda a, b: asked.append((a.id, b.id)) or True)
+        self.assertEqual(asked, [(60, 5)])
+        self.assertEqual(got["same"], [60])
+        self.assertNotIn(["report.build", "--open", "60"], calls)
+
+    def test_other_actor_or_sector_is_not_asked(self):
+        peer = {"id": 9, "closed_at": None, "closes_at": ago(-20),
+                "statements": row(5, topic="trade", sectors=["N01"], hours=5)}
+        rest = FakeRest([row(61, topic="trade", sectors=["N02"]), row(62, topic="trade", sectors=["N01"], actor="us_gov")],
+                        peer_nests=[peer])
+        asked = []
+        got, _ = self.run_round(rest, ask=lambda a, b: asked.append(a.id) or True)
+        self.assertEqual(asked, [])
+        self.assertEqual(got["open"], [61, 62])
+
+    def test_ask_failure_waits_without_memo(self):
+        peer = {"id": 9, "closed_at": None, "closes_at": ago(-20),
+                "statements": row(5, topic="trade", sectors=["N01"], hours=5)}
+        rest = FakeRest([row(63, topic="trade", sectors=["N01"])], peer_nests=[peer])
+        memo = {}
+        got, calls = self.run_round(rest, ask=lambda a, b: None, memo=memo)
+        self.assertEqual(got["open"], [])
+        self.assertEqual(memo, {})
+        self.assertNotIn(["report.build", "--open", "63"], calls)
+
+    def test_thin_is_remembered(self):
+        rest = FakeRest([row(70, topic="trade", sectors=["N01"])])
+        memo = {}
+        got, calls = self.run_round(rest, build_code=3, memo=memo)
+        self.assertEqual(got["thin"], [70])
+        self.assertNotIn(["report.thumbnail"], calls)
+        got, calls = self.run_round(rest, build_code=3, memo=memo)
+        self.assertNotIn(["report.build", "--open", "70"], calls)
 
 
 if __name__ == "__main__":
