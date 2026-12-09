@@ -275,6 +275,19 @@ def run_nest(engine: Engine, nest_id: int, stocks_by_sector: Mapping[str, Sequen
     return lines
 
 
+OPEN_THIN = 3  # --open의 끝 코드: 근거 있는 종목이 없어 열지 않음(report/watch.py의 THIN과 같아요)
+
+
+def stock_rows_for(engine: Engine, target: Stmt, stocks_by_sector: Mapping[str, Sequence[dict]]) -> int:
+    """그 발언으로 둥지를 열면 생길 종목 줄 수(DB에 쓰지 않아요). 근거 부족 섹터는 종목 줄이 없어요."""
+    bd = lambda s: engine.cal.base_date(s.published_at)  # noqa: E731
+    matches = [find_similar(target, sid, engine.statements, bd) for sid in target.sectors]
+    if all(m.level is None for m in matches):
+        return 0
+    _, _, signals = nest_rows(0, matches, stocks_by_sector, engine.reaction, bd)
+    return len(signals)
+
+
 def prepare(rest: Rest) -> Tuple[List[Stmt], Dict[str, Dict[dt.date, float]], Calendar]:
     """DB에서 분류된 발언과 지수 일봉을 읽고 거래일 달력을 만들어요(build와 하루 업데이트가 같이 써요).
 
@@ -297,6 +310,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     mode.add_argument("--nest", type=int, metavar="둥지_ID", help="둥지 하나 채우기")
     mode.add_argument("--candidates", action="store_true", help="둥지를 열 만한 발언 목록(DB에 안 써요)")
     mode.add_argument("--open", type=int, metavar="발언_ID", help="발언으로 둥지를 열고(24시간) 바로 채우기")
+    p.add_argument("--force", action="store_true", help="--open에서 종목이 0개여도 열어요")
     p.add_argument("--limit", type=int, default=20, help="--candidates에서 보여 줄 수")
     p.add_argument("--role", choices=["base", "replay"], default="replay", help="--coverage에서 볼 발언")
     args = p.parse_args(argv)
@@ -333,6 +347,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         target = next((s for s in statements if s.id == args.open), None)
         if target is None or not target.sectors:
             raise SystemExit("그 발언이 분류되지 않았거나 섹터가 0개예요(둥지를 열지 않는 발언)")
+        # 열기 전에 종목 줄이 나오는지 봐요(12/9 석이). 근거 있는 섹터가 없으면 둥지에 종목이 하나도 없어서 열지 않아요.
+        # 이미 둥지가 있는 발언(다시 채우기)은 그대로 둬요. 끝 코드 OPEN_THIN은 report/watch.py가 읽어요.
+        has_nest = rest.select("nests", {"select": "id", "statement_id": f"eq.{args.open}"})
+        if not has_nest and not args.force and stock_rows_for(engine, target, stocks) == 0:
+            print(f"발언 {args.open}번: 근거 있는 종목이 없어 둥지를 열지 않아요(그래도 열려면 --force)")
+            return OPEN_THIN
         answer = rest.rpc("open_nest", {"p_statement_id": args.open, "p_hours": 24})
         if not isinstance(answer, dict) or not answer.get("nest_id"):
             raise SystemExit(f"둥지를 열지 못했어요: {answer}")
