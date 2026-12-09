@@ -62,6 +62,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
     - 가상 활동 넣기(service_role만): `crowd_vote` · `crowd_feed` · `crowd_like` · `crowd_scrap` · `crowd_past_chat`(이미 닫힌 둥지에 열려 있던 시각으로) · `crowd_room_chat` · `crowd_report`, 채운 양 `crowd_nest_counts()`. 가상 이용자의 줄만 만들고 기존 함수와 같은 검사를 해요. 모이 · 신고는 가상 이용자의 글에만 해요. 가상 투표는 이상 투표 확인을 거치지 않아요(운영자 이상 투표에 섞이지 않게). 한 번에 1,000줄까지
     - 다시 읽기 `nest_live_stats()`(하트 · 스크랩 · 채팅 · 모이 · 투표 결과 · 최근 5분 안에 활동한 가상 이용자 수), 남이 받은 조치 안내 줄 `nest_sanction_notes()`(누구인지 없이 걸린 규칙 이름만, 닫힌 둥지는 빈 목록), 운영자 판정 현황 `operator_judged_chats()`(가상 채팅 뺌), 채팅 색인(둥지 · 시각)
     - 적용한 뒤로 종목 시트 종목방 칸의 참여 인원 · 최근 채팅은 가상 종목방에서 와요(채우기 전에는 0명 · 빈 칸). 그 밖의 화면은 그대로예요(새 함수를 아직 부르지 않아요)
+38. `migrations/20261210120000_nest_views.sql` — 둥지 게시물 조회수(12/10 석이 요청, 영웅문S# 알리미 게시물의 '조회수 N' 모양). `nest_views` 표(둥지 · 이용자마다 한 줄, 한 사람이 한 둥지에 1만 올림), 보기 남기기 `record_nest_view()`(로그인한 본인, 조회수를 돌려줌), 읽기 `nest_view_count()`, 활동한 사람(투표 · 채팅 · 모이 · 하트 · 스크랩 · 들어와 있던 가상 이용자)을 본 사람으로 남기는 `nest_views_from_activity()`(service_role만, 적용할 때 모든 둥지에 한 번 부르고 `crowd:backfill`이 채운 뒤 불러요), `crowd_seen()`이 들어와 있는 가상 이용자를 본 사람으로도 남기게(create or replace, 모양 같음). **조건 있는 delete가 있어요(`crowd_seen()`의 10분 넘은 `crowd_presence` 줄, 37번과 같음)**. drop · truncate · 조건 없는 delete 없음. 적용 전에는 게시물에 조회수가 빠져요
 
 '시연용' 둥지의 채팅 · 벌점 · 조치 · 얼리기 기록을 비우던 `seed/clear_demo_chat.sql`도 12/9 그 둥지를 지우면서 같이 지웠어요.
 
