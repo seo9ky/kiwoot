@@ -591,14 +591,15 @@ function StockSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-40px)] w-full max-w-[440px] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-white pb-[calc(env(safe-area-inset-bottom)+12px)] tracking-[-0.02em] shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
+        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-40px)] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[28px] bg-white pb-[calc(env(safe-area-inset-bottom)+12px)] tracking-[-0.02em] shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex h-[16px] shrink-0 items-center justify-center">
           <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
         </div>
-        <div className="flex flex-col gap-[14px] px-[19px] pt-[4px] max-[400px]:px-[16px]">
-          <div className="flex items-center justify-between gap-[8px]">
+        {/* 시트는 화면에 고정하고, 모자라면 관련 공시 칸이 먼저 줄어요(12/9 석이 요청). 그래도 모자란 아주 낮은 화면만 이 칸이 스크롤해요. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-[14px] overflow-y-auto overscroll-contain px-[19px] pt-[4px] max-[400px]:px-[16px]">
+          <div className="flex shrink-0 items-center justify-between gap-[8px]">
             <div className="flex min-w-0 items-center gap-[8px]">
               <StockMark
                 stockId={row.stockId}

@@ -74,14 +74,18 @@ export function filedDate(iso: string): string {
   return `${get("year")}.${get("month")}.${get("day")}`;
 }
 
-// 머리 아래 작은 줄: "8-K · Item 2.02 · 2026.11.17 접수" / "주요사항보고서(자기주식취득결정) · 2026.11.17 접수"
-export function disclosureMeta(d: Disclosure): string {
+// 머리 아래 작은 줄은 날짜와 양식 두 조각이에요(12/9 석이 요청: 긴 DART 보고서명 때문에 날짜가 잘려서).
+// 날짜를 앞에 두고 늘 다 보이게, 양식은 남은 자리에서 잘려요.
+// date: "2026.11.17 접수", form: "8-K · Item 2.02, 9.01" / "주요사항보고서(자기주식취득결정)"
+export function disclosureMeta(d: Disclosure): { date: string; form: string } {
   const date = filedDate(d.filedAt);
-  const head =
+  const form =
     d.source === "sec"
       ? [d.form, d.items.length ? `Item ${d.items.join(", ")}` : ""]
-      : [d.form];
-  return [...head, date ? `${date} 접수` : ""].filter(Boolean).join(" · ");
+          .filter(Boolean)
+          .join(" · ")
+      : d.form;
+  return { date: date ? `${date} 접수` : "", form };
 }
 
 type Raw = {
