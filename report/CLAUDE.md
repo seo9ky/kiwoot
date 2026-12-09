@@ -39,11 +39,13 @@
 - 수집기 하나가 실패해도(키 없음 · 한도) 다음 단계는 돌아요. 열기에 실패한 발언은 다음 바퀴에 다시 해요.
 - 키는 맨 위 `.env`(각 명령이 스스로 읽어요). 키움은 부르지 않아요. 켜는 것은 키를 받은 관리자가 자기 컴퓨터 한 곳에서 해요. 두 컴퓨터에서 같이 켜지 않게 켜고 끌 때 팀 메신저에 알려요(12/9). 맥이 잠들면 멈춰요.
 - 화면에는 건수와 번호만 찍어요. 시험: `report/tests/test_watch.py`(가짜 DB · 가짜 명령), `report/tests/test_same_event.py`(지어낸 발언 · 가짜 Claude).
+- 자식 명령(수집 · 분류 · 열기 · 그림)에는 표준 입력을 비워서 넘겨요(12/9). 켠 터미널이 닫히면 물려받은 입력이 끊겨 자식 파이썬이 시작하자마자 죽었어요(12/9 09:42부터 수집이 바퀴마다 실패, 기록에는 `Bad file descriptor`). 터미널을 닫아도 돌게 하려면 아래 마지막 줄처럼 켜요. 기록은 `report/data/cache/watch.log`에 쌓여요.
 
 ```bash
 uv run python -m report.watch --once --dry-run
 uv run python -m report.watch --once
 uv run python -m report.watch
+nohup caffeinate -i uv run python -u -m report.watch < /dev/null >> report/data/cache/watch.log 2>&1 &
 ```
 
 ## 지난 발언의 닫힌 둥지 (`report/past_nests.py`, 12/9 석이 요청)
