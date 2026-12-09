@@ -9,7 +9,8 @@
 //   1. 저장소 맨 위 .env의 NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SECRET_KEY를 node가 읽어요(npm 명령의 --env-file-if-exists).
 //      값은 화면에 찍지 않아요.
 //   2. 가상 계정 kiwoot-crowd-001~300@example.com을 관리자 API로 만들어요(app_metadata에 crowd: true).
-//      example.com은 문서용으로 비워 둔 주소라 메일이 가지 않고, 비밀번호가 없어 아무도 로그인할 수 없어요.
+//      example.com은 문서용으로 비워 둔 주소라 메일이 가지 않아요.
+//      비밀번호를 주지 않아 Supabase가 아무도 모르는 무작위 값을 넣어 두니 아무도 로그인할 수 없어요.
 //   3. DB crowd_join()으로 닉네임 · 얼굴 · 가입 시각을 넣고 crowd_users 표에 올려요(DB 변경 36번).
 //      닉네임은 lib/crowd/accounts.ts의 후보 차례예요. 이미 누가 쓰는 이름이면 여분 후보로 넘어가요.
 //   다시 돌려도 돼요: 있는 계정은 그대로 쓰고, 프로필이 있으면 닉네임은 그대로 둬요. 처음 실패에서 멈춰요.
