@@ -12,7 +12,13 @@ import { judgeText, verdict } from "@/lib/keeper/verdict";
 import { CHANNEL_EVENTS, type ChatLine, type SanctionEvent } from "@/lib/chat-types";
 import {
   BURST_REPEAT_LINES,
+  EDIT_ADDONS,
   FLAGGED_LINES,
+  NEST_CHAT_DID,
+  NEST_CHAT_FELT,
+  NEST_CHAT_OPENERS,
+  NEST_CHAT_TAILS,
+  NEST_CHAT_WHEN,
   NEST_LINES,
   NEST_SECTOR_LINES,
   NEST_STOCK_LINES,
@@ -38,6 +44,8 @@ import {
 // - 채팅은 실제 이용자와 같은 길이에요: 둥지 지킴이 판정(규칙 → 모델) → post_chat()(문 앞 확인 · 벌점 · 조치) →
 //   가린 뒤의 글만 채널 'nest:<id>'로. 그래서 가린 채팅 · 채팅 금지 · 채팅 정지 · 자동 얼리기가 지금 규칙대로 일어나요.
 // - 투표 · 하트 · 스크랩 · 모이 · 종목방 글은 DB 변경 36번의 crowd_* 함수로 넣어요(가상 이용자의 줄만, 같은 검사).
+// - 12/10(DB 변경 37번): 들어와 있는 가상 이용자는 crowd_seen(), 고치기는 edit_chat()(판정을 다시 해요), 지우기는
+//   crowd_delete_chat(), 하트 거두기는 crowd_unlike(). 닫힌 둥지의 하트도 바퀴마다 몇 개를 움직여요.
 // - 채팅 원문은 밖으로 보내지 않아요. 판정은 우리 판정 함수(KEEPER_ENDPOINT_URL)와 규칙으로만 해요.
 
 type Admin = SupabaseClient;
@@ -63,6 +71,11 @@ export type TickSummary = {
   scraps: number;
   feeds: number;
   rooms: number;
+  /** 12/10: 들어와 있는 가상 이용자(둥지마다 더한 수) · 고친 글 · 지운 글 · 거둔 하트 */
+  seen?: number;
+  edits?: number;
+  deletes?: number;
+  unlikes?: number;
   /** 문 앞에서 막힌 채팅(얼림 · 채팅 금지 등): 까닭 → 줄 수 */
   stopped: Record<string, number>;
   errors: number;
@@ -86,6 +99,12 @@ const BOOK: EngineBook = {
   roomStock: ROOM_STOCK_LINES,
   fill: fillCrowdLine,
   isShown: (text) => applyRules(text).state === "shown",
+  when: NEST_CHAT_WHEN,
+  did: NEST_CHAT_DID,
+  felt: NEST_CHAT_FELT,
+  openers: NEST_CHAT_OPENERS,
+  tails: NEST_CHAT_TAILS,
+  editAddons: EDIT_ADDONS,
 };
 
 const sleepUntil = (at: number) =>
@@ -156,6 +175,22 @@ async function readCrowd(admin: Admin) {
   const users = (data as { user_id: string }[]).map((r) => r.user_id);
   crowdCache = { users, at: Date.now() };
   return crowdCache;
+}
+
+// 닫힌 둥지 번호(하트를 오르내리게). 10분 동안 기억해요.
+let closedCache: { ids: number[]; at: number } | null = null;
+
+async function readClosedIds(admin: Admin, nowIso: string): Promise<number[]> {
+  if (closedCache && Date.now() - closedCache.at < 10 * 60_000) return closedCache.ids;
+  const { data, error } = await admin
+    .from("nests")
+    .select("id")
+    .or(`closed_at.not.is.null,closes_at.lte.${nowIso}`)
+    .order("id")
+    .limit(2000);
+  if (error || !data) return closedCache?.ids ?? [];
+  closedCache = { ids: (data as { id: number }[]).map((r) => r.id), at: Date.now() };
+  return closedCache.ids;
 }
 
 type NestRow = { id: number; opened_at: string; closes_at: string; closed_at: string | null };
@@ -289,6 +324,68 @@ async function postCrowdChat(
   };
 }
 
+// 가상 이용자가 자기 글을 고쳐요: 새 글과 같은 판정 → edit_chat() → 가린 뒤의 글만 채널로('edit', 가려지면 'hide').
+type EditChatRow =
+  | { ok: false; code: string; sanction?: { kind: "mute" | "stop"; minutes: number | null } | null }
+  | {
+      ok: true;
+      message: {
+        id: number;
+        nickname: string | null;
+        shown_body: string | null;
+        state: ChatLine["state"];
+        created_at: string;
+        edited_at: string | null;
+      };
+      sanction: { kind: "mute" | "stop"; minutes: number | null } | null;
+    };
+
+async function editCrowdChat(
+  admin: Admin,
+  nestId: number,
+  messageId: number,
+  userId: string,
+  body: string,
+): Promise<boolean> {
+  const rules = applyRules(body);
+  const answer: JudgeAnswer | null = judgeConfigured()
+    ? await callJudge(judgeText(body, rules), JUDGE_WAIT_MS)
+    : null;
+  const v = verdict(rules, answer);
+  const { data, error } = await admin.rpc("edit_chat", {
+    p_message_id: messageId,
+    p_user_id: userId,
+    p_body: body,
+    p_shown_body: v.shownBody,
+    p_state: v.state,
+    p_rule_hits: v.ruleHits,
+    p_model_scores: answer?.scores ?? null,
+    p_judge_ms: answer?.ms ?? null,
+    p_points: v.points,
+    p_reason: v.reason,
+  });
+  if (error || !data) return false;
+  const row = data as EditChatRow;
+  const channel = admin.channel(`nest:${nestId}`, { config: { private: true } });
+  if (row.sanction) {
+    const event: SanctionEvent = { kind: row.sanction.kind, minutes: row.sanction.minutes };
+    await channel.httpSend(CHANNEL_EVENTS.sanction, event).catch(() => undefined);
+  }
+  if (!row.ok) return false;
+  const line: ChatLine = {
+    id: row.message.id,
+    nickname: row.message.nickname,
+    shownBody: row.message.shown_body,
+    state: row.message.state,
+    createdAt: row.message.created_at,
+    editedAt: row.message.edited_at,
+  };
+  if (line.state === "hidden")
+    await channel.httpSend(CHANNEL_EVENTS.hide, { id: line.id }).catch(() => undefined);
+  else await channel.httpSend(CHANNEL_EVENTS.edit, line).catch(() => undefined);
+  return true;
+}
+
 // ── 나머지 활동(crowd_* 함수) ─────────────────────────────────
 
 type CrowdAnswer = { ok?: boolean; inserted?: number };
@@ -324,6 +421,7 @@ export async function runTick(admin: Admin): Promise<TickResult> {
   if (!nests) return { ran: false, reason: "no_nests_read" };
 
   const recent = keepRecent(claimed.recent ?? [], now);
+  const closedNestIds = await readClosedIds(admin, new Date(now).toISOString());
   const actions = planTick({
     now,
     nests,
@@ -331,6 +429,7 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     recent,
     scale: claimed.scale,
     book: BOOK,
+    closedNestIds,
   });
 
   const summary: TickSummary = {
@@ -343,6 +442,10 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     scraps: 0,
     feeds: 0,
     rooms: 0,
+    seen: 0,
+    edits: 0,
+    deletes: 0,
+    unlikes: 0,
     stopped: {},
     errors: 0,
   };
@@ -388,8 +491,29 @@ async function runAction(
       }
       summary.chats += 1;
       if (out.state === "shown" || out.state === "partly_masked")
-        posted.push({ id: out.id, nestId: a.nestId, userId: a.userId, at: out.createdAt });
+        posted.push({ id: out.id, nestId: a.nestId, userId: a.userId, at: out.createdAt, body: a.body });
       else summary.hidden += 1;
+      return;
+    }
+    case "edit": {
+      if (paused.has(a.nestId)) return;
+      if (await editCrowdChat(admin, a.nestId, a.messageId, a.userId, a.body)) summary.edits = (summary.edits ?? 0) + 1;
+      return;
+    }
+    case "delete": {
+      const { data, error } = await admin.rpc("crowd_delete_chat", { p_message_id: a.messageId, p_user_id: a.userId });
+      if (!error && (data as { ok?: boolean; already?: boolean } | null)?.ok && !(data as { already?: boolean }).already)
+        summary.deletes = (summary.deletes ?? 0) + 1;
+      return;
+    }
+    case "seen": {
+      const { data, error } = await admin.rpc("crowd_seen", { p_nest_id: a.nestId, p_user_ids: a.userIds });
+      if (!error) summary.seen = (summary.seen ?? 0) + Number(data ?? 0);
+      return;
+    }
+    case "unlike": {
+      const { data, error } = await admin.rpc("crowd_unlike", { p_nest_id: a.nestId, p_count: a.count });
+      if (!error) summary.unlikes = (summary.unlikes ?? 0) + Number(data ?? 0);
       return;
     }
     case "vote":
@@ -463,7 +587,7 @@ export async function runBurst(admin: Admin, nestId: number): Promise<BurstResul
       summary.sent += 1;
       if (out.sanction) summary.sanctions += 1;
       if (out.state === "shown" || out.state === "partly_masked")
-        posted.push({ id: out.id, nestId, userId: c.userId, at: out.createdAt });
+        posted.push({ id: out.id, nestId, userId: c.userId, at: out.createdAt, body: c.body });
       else summary.hidden += 1;
     }),
   );

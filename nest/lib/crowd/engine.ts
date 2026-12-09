@@ -11,6 +11,14 @@
 //   걸리는 글은 운영자가 고른 폭주 장면(planBurst)에만 섞어요.
 // - 모이는 엔진이 보낸 가상 이용자의 글에, 쓴 사람이 아닌 가상 이용자만 줘요(실제 이용자의 글에는 주지 않아요. DB crowd_feed()도 막아요).
 // - 빈도는 모두 가안이에요(ENGINE). 리허설에서 보며 고쳐요.
+//
+// 12/10 석이 요청으로 더한 것(가안)
+// - 둥지마다 가상 참여자 무리 50~200명(rosterOf). 그 둥지의 채팅 · 투표 · 모이 · 하트 · 스크랩은 이 무리만 해요.
+//   무리 가운데 그 분에 채팅방에 '들어와 있는' 사람은 DB crowd_presence에 남겨 SQL이 세요(presenceOf, 화면의 사람 수).
+// - 채팅은 둥지마다 다르게: '언제 + 해 본 것 + 느낌' 조각과 보통 글 · 이름 든 글을 모아 둥지마다 순서를 섞고,
+//   앞말 · 끝말을 붙여요. 둥지가 열린 뒤 몇 번째 글인지로 고르므로 한 둥지 안에서 같은 글이 다시 나오지 않아요(chatPoolOf).
+// - 엔진이 보낸 가상 채팅 일부는 몇 분 뒤 쓴 사람이 고치거나 지워요(changeFor). 지울 글에는 모이를 주지 않아요.
+// - 하트는 늘었다 줄었다 해요. 열린 둥지는 하트 거두기를 섞고, 닫힌 둥지도 바퀴마다 몇 개를 골라 하트를 더하거나 거둬요.
 
 const MINUTE = 60_000;
 
@@ -32,8 +40,8 @@ export const ENGINE = {
   heartPerMin: 0.3,
   scrapPerMin: 0.15,
   /** 가상 채팅 가운데 모이를 받는 글의 몫 · 한 글의 모이 위 끝(기획서 4절 '약 20%가 1~5개') */
-  feedShare: 0.2,
-  feedMax: 5,
+  feedShare: 0.3,
+  feedMax: 6,
   /** 글이 올라온 뒤 모이가 오는 때(이 사이에 흩어요) · 기억하는 시간 */
   feedDelayMs: [10_000, 8 * MINUTE] as const,
   feedMemoryMs: 10 * MINUTE,
@@ -48,6 +56,27 @@ export const ENGINE = {
   scale: [0.25, 3] as const,
   /** 같은 가상 이용자의 채팅 사이(DB post_chat의 '1초에 1건'보다 넉넉히) */
   sameUserGapMs: 1_500,
+  /** 둥지마다 가상 참여자 무리(12/10 석이 요청 50~200명) */
+  roster: [50, 200] as const,
+  /** 무리 가운데 채팅방에 들어와 있는 몫(둥지마다 이 사이) · 한 사람이 들어왔다 나가는 단위(분) */
+  presentShare: [0.45, 0.8] as const,
+  sessionMin: [6, 20] as const,
+  /** 서울 새벽(0~7시)에는 들어와 있는 몫을 이만큼 줄여요 */
+  nightFactor: 0.6,
+  /** 한 바퀴에 둥지마다 채팅 위 끝(글 순번 칸). 둥지 하나의 24시간 글 수 = 1440 × 이 값 이하 */
+  chatSlots: 10,
+  /** '언제 + 해 본 것 + 느낌' 세 마디 글은 이 가운데 하나만 써요(긴 글만 이어지지 않게) */
+  threePartEvery: 12,
+  /** 가상 채팅을 쓴 사람이 고치는 몫 · 지우는 몫과 그때(글이 올라온 뒤) */
+  editShare: 0.05,
+  editDelayMs: [20_000, 4 * MINUTE] as const,
+  deleteShare: 0.025,
+  deleteDelayMs: [15_000, 3 * MINUTE] as const,
+  /** 열린 둥지 하트 거두기(1분 평균) */
+  unheartPerMin: 0.12,
+  /** 닫힌 둥지: 한 바퀴에 하트를 움직일 둥지 수 · 그 가운데 더하는 몫(나머지는 거둬요) */
+  closedHeartNests: 6,
+  closedHeartUp: 0.55,
 } as const;
 
 /** 폭주 장면(기획서 4절): 40초 동안 12~15명이 25~30줄, 같은 글 4~6줄과 걸리는 글 3~4줄 */
@@ -119,6 +148,14 @@ export type EngineBook = {
   roomStock: readonly string[];
   fill: EngineFill;
   isShown: (text: string) => boolean;
+  /** 엮는 조각(lines.ts NEST_CHAT_*). 없으면 위 글에서만 골라요 */
+  when?: readonly string[];
+  did?: readonly string[];
+  felt?: readonly string[];
+  openers?: readonly string[];
+  tails?: readonly string[];
+  /** 고칠 때 덧붙이는 말(lines.ts EDIT_ADDONS). 없으면 고치지 않아요 */
+  editAddons?: readonly string[];
 };
 
 /** 둥지의 종목 한 줄. 신호 건수는 받지 않아요(위 '지키는 것') */
@@ -132,8 +169,8 @@ export type EngineNest = {
   sectors: readonly string[];
 };
 
-/** 엔진이 지난 바퀴에 보낸 가상 채팅(모이를 줄 곳). userId는 쓴 가상 이용자 */
-export type RecentChat = { id: number; nestId: number; userId: string; at: string };
+/** 엔진이 지난 바퀴에 보낸 가상 채팅(모이 · 고치기 · 지우기를 할 곳). userId는 쓴 가상 이용자, body는 보낸 글 */
+export type RecentChat = { id: number; nestId: number; userId: string; at: string; body?: string };
 
 export type EngineAction =
   | { kind: "chat"; at: number; nestId: number; userId: string; body: string }
@@ -141,7 +178,11 @@ export type EngineAction =
   | { kind: "like"; at: number; nestId: number; userId: string }
   | { kind: "scrap"; at: number; nestId: number; userId: string }
   | { kind: "feed"; at: number; nestId: number; messageId: number; userId: string }
-  | { kind: "room"; at: number; nestId: number; stockId: string; userId: string; body: string };
+  | { kind: "room"; at: number; nestId: number; stockId: string; userId: string; body: string }
+  | { kind: "seen"; at: number; nestId: number; userIds: string[] }
+  | { kind: "unlike"; at: number; nestId: number; count: number }
+  | { kind: "edit"; at: number; nestId: number; messageId: number; userId: string; body: string }
+  | { kind: "delete"; at: number; nestId: number; messageId: number; userId: string };
 
 export type TickInput = {
   /** 바퀴가 시작하는 때(ms). 분 씨앗은 이 값에서 나와요 */
@@ -153,6 +194,8 @@ export type TickInput = {
   /** 세기(1이 기본). ENGINE.scale 안으로 잘라요 */
   scale: number;
   book: EngineBook;
+  /** 닫힌 둥지 번호(하트를 오르내리게). 비우면 닫힌 둥지는 건드리지 않아요 */
+  closedNestIds?: readonly number[];
 };
 
 // ── 공통 ────────────────────────────────────────────────────
@@ -178,6 +221,115 @@ export function nestPace(openedAt: number, now: number): number {
   if (age < ENGINE.rampMs) return ENGINE.rampFloor + (1 - ENGINE.rampFloor) * (age / ENGINE.rampMs);
   if (age < ENGINE.earlyMs) return ENGINE.earlyBoost;
   return 1;
+}
+
+/** 둥지의 가상 참여자 무리(50~200명). 둥지 번호가 씨앗이라 늘 같아요 */
+export function rosterOf(nestId: number, users: readonly string[]): string[] {
+  const rand = seeded(seedOf(`roster:${nestId}`));
+  const size = Math.min(users.length, intBetween(rand, ENGINE.roster[0], ENGINE.roster[1]));
+  return shuffled(users, rand).slice(0, size);
+}
+
+/** 그 분(minute)에 채팅방에 들어와 있는 무리. 사람마다 들어왔다 나가는 단위(6~20분)가 달라요 */
+export function presenceOf(nestId: number, roster: readonly string[], minute: number): string[] {
+  const base = seeded(seedOf(`present:${nestId}`));
+  let share = between(base, ENGINE.presentShare[0], ENGINE.presentShare[1]);
+  const seoulHour = Math.floor(((minute + 9 * 60) % 1440) / 60);
+  if (seoulHour < 7) share *= ENGINE.nightFactor;
+  return roster.filter((u) => {
+    const r = seeded(seedOf(`session:${nestId}:${u}`));
+    const len = intBetween(r, ENGINE.sessionMin[0], ENGINE.sessionMin[1]);
+    const offset = Math.floor(r() * len);
+    const block = Math.floor((minute + offset) / len);
+    return seeded(seedOf(`in:${nestId}:${u}:${block}`))() < share;
+  });
+}
+
+function gcd(a: number, b: number): number {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+/** 둥지의 채팅 글감(앞말 · 끝말 붙이기 전). 순서는 상관없어요(chatAt이 둥지마다 섞어요) */
+export function chatPoolOf(nest: EngineNest, book: EngineBook): string[] {
+  const talk = byMarketCap(nest.stocks).slice(0, ENGINE.talkStocks).map((s) => s.name);
+  const pool: string[] = [...book.plain];
+  for (const sector of nest.sectors)
+    for (const t of book.sector) {
+      const text = book.fill(t, { sector });
+      if (text) pool.push(text);
+    }
+  for (const stock of talk)
+    for (const t of book.stock) {
+      const text = book.fill(t, { stock });
+      if (text) pool.push(text);
+    }
+  const when = book.when ?? [];
+  const did = book.did ?? [];
+  const felt = book.felt ?? [];
+  // 이름 자리는 그 둥지의 종목 · 섹터를 돌아가며 채워요.
+  let k = 0;
+  const add = (template: string) => {
+    const stock = talk.length > 0 ? talk[k % talk.length] : null;
+    const sector = nest.sectors.length > 0 ? nest.sectors[k % nest.sectors.length] : null;
+    k++;
+    const text = book.fill(template, { stock, sector });
+    if (text) pool.push(text);
+  };
+  // 두 마디: '해 본 것 + 느낌'
+  for (const d of did) for (const f of felt) add(`${d} ${f}`);
+  // 세 마디: '언제 + 해 본 것 + 느낌'(일부만)
+  let t = 0;
+  for (const w of when)
+    for (const d of did)
+      for (const f of felt) if (t++ % ENGINE.threePartEvery === 0) add(`${w} ${d} ${f}`);
+  return [...new Set(pool)];
+}
+
+/**
+ * 둥지의 n번째 글(n은 0부터, 둥지마다 다른 순서). 글감 × 앞말 × 끝말 칸을 둥지 씨앗의 순열로 돌아서,
+ * n이 칸 수보다 작으면 서로 다른 n은 서로 다른 글이에요.
+ */
+export function chatAt(nestId: number, pool: readonly string[], book: EngineBook, n: number): string | null {
+  if (pool.length === 0) return null;
+  const openers = book.openers && book.openers.length > 0 ? book.openers : [""];
+  const tails = book.tails && book.tails.length > 0 ? book.tails : [""];
+  // 앞말 · 끝말 짝: 덜 꾸민 짝부터 세워서 하루치에 필요한 만큼만 써요(꾸민 글이 너무 많지 않게).
+  const pairs: [string, string][] = [];
+  for (const o of openers) for (const tl of tails) pairs.push([o, tl]);
+  pairs.sort((a, b) => (a[0] ? 1 : 0) + (a[1] ? 1 : 0) - ((b[0] ? 1 : 0) + (b[1] ? 1 : 0)));
+  const need = Math.ceil((1440 * ENGINE.chatSlots) / pool.length);
+  const decos = pairs.slice(0, Math.min(pairs.length, Math.max(1, need)));
+  const size = pool.length * decos.length;
+  const rand = seeded(seedOf(`order:${nestId}`));
+  let step = 1 + Math.floor(rand() * (size - 1 || 1));
+  while (gcd(step, size) !== 1) step = (step % size) + 1;
+  const shift = Math.floor(rand() * size);
+  const idx = (((n % size) * step) % size + shift) % size;
+  const core = pool[idx % pool.length];
+  const [opener, tail] = decos[Math.floor(idx / pool.length)];
+  // 웃음으로 끝난 글에 웃음 끝말이면 띄우지 않고 이어요(ㅋㅋ + ㅋㅋ → ㅋㅋㅋㅋ).
+  const laugh = /[ㅋㅎ]$/.test(core) && /^ [ㅋㅎ]+$/.test(tail);
+  return `${opener}${core}${laugh ? tail.trim() : tail}`;
+}
+
+/** 가상 채팅 하나를 쓴 사람이 나중에 고칠지 · 지울지(글 번호가 씨앗). 고칠 글은 고친 글까지 정해요 */
+export function changeFor(
+  chat: RecentChat,
+  book: EngineBook,
+): { kind: "edit"; at: number; body: string } | { kind: "delete"; at: number } | null {
+  const rand = seeded(seedOf(`change:${chat.id}`));
+  const r = rand();
+  const posted = Date.parse(chat.at);
+  if (r < ENGINE.deleteShare)
+    return { kind: "delete", at: Math.floor(posted + between(rand, ENGINE.deleteDelayMs[0], ENGINE.deleteDelayMs[1])) };
+  const addons = book.editAddons ?? [];
+  if (r < ENGINE.deleteShare + ENGINE.editShare && chat.body && addons.length > 0) {
+    const body = `${chat.body}${addons[Math.floor(rand() * addons.length)]}`;
+    if (!book.isShown(body)) return null;
+    return { kind: "edit", at: Math.floor(posted + between(rand, ENGINE.editDelayMs[0], ENGINE.editDelayMs[1])), body };
+  }
+  return null;
 }
 
 // 둥지 하나의 채팅 글 만들기(보통 글 · 섹터 이름 · 종목 이름). 규칙을 통과하지 못하면 다른 글을 골라요.
@@ -243,16 +395,29 @@ export function planTick(input: TickInput): EngineAction[] {
     const span = (hi - lo) / ENGINE.windowMs;
     const pace = nestPace(openedAt, now) * scale * span;
     const at = () => Math.floor(between(rand, lo, hi));
-    const who = shuffled(users, rand);
+    const roster = rosterOf(nest.id, users);
+    const present = presenceOf(nest.id, roster, minute);
+    // 말하는 사람은 들어와 있는 사람에서 먼저(모자라면 무리에서)
+    const who = shuffled(present.length >= 2 ? present : roster, rand);
     let w = 0;
     const nextUser = () => who[w++ % who.length];
 
-    // 채팅
-    const write = chatWriter(nest, book, rand);
-    const chats = countOf(rand, between(rand, ENGINE.chatPerMin[0], ENGINE.chatPerMin[1]) * pace);
+    // 채팅: 둥지가 열린 뒤 몇 번째 분 · 그 분의 몇 번째 글인지로 글을 골라 같은 글이 다시 나오지 않게(chatAt)
+    const chats = Math.min(
+      ENGINE.chatSlots,
+      countOf(rand, between(rand, ENGINE.chatPerMin[0], ENGINE.chatPerMin[1]) * pace),
+    );
+    const useCompose = (book.when?.length ?? 0) > 0;
+    const pool = useCompose ? chatPoolOf(nest, book) : [];
+    const write = useCompose ? null : chatWriter(nest, book, rand);
+    const minuteNo = Math.max(0, minute - Math.floor(openedAt / MINUTE));
+    const spoke: string[] = [];
     for (let i = 0; i < chats; i++) {
-      const body = write();
-      if (body) actions.push({ kind: "chat", at: at(), nestId: nest.id, userId: nextUser(), body });
+      const body = write ? write() : chatAt(nest.id, pool, book, minuteNo * ENGINE.chatSlots + i);
+      if (!body || !book.isShown(body)) continue;
+      const userId = nextUser();
+      spoke.push(userId);
+      actions.push({ kind: "chat", at: at(), nestId: nest.id, userId, body });
     }
 
     // 투표: 시가총액 위쪽 종목일수록 많이. 오른다 비율은 둥지 · 종목마다 무작위(신호를 읽지 않음)
@@ -298,15 +463,48 @@ export function planTick(input: TickInput): EngineAction[] {
     for (let i = 0; i < hearts; i++) actions.push({ kind: "like", at: at(), nestId: nest.id, userId: nextUser() });
     const scraps = countOf(rand, ENGINE.scrapPerMin * pace);
     for (let i = 0; i < scraps; i++) actions.push({ kind: "scrap", at: at(), nestId: nest.id, userId: nextUser() });
+    const unhearts = countOf(rand, ENGINE.unheartPerMin * pace);
+    for (let i = 0; i < unhearts; i++) actions.push({ kind: "unlike", at: at(), nestId: nest.id, count: 1 });
+
+    // 들어와 있음: 이 분에 들어와 있는 사람과 이 바퀴에 활동하는 사람(바퀴 처음에 한 번)
+    const acting = actions.filter((a) => a.nestId === nest.id && "userId" in a).map((a) => (a as { userId: string }).userId);
+    actions.push({ kind: "seen", at: lo, nestId: nest.id, userIds: [...new Set([...present, ...spoke, ...acting])] });
   }
 
-  // 모이: 지난 바퀴들에 보낸 가상 채팅마다 받을지 · 몇 개 · 언제를 글 번호로 정해 두고, 이 바퀴 안에 오는 것만 줘요.
+  // 닫힌 둥지: 바퀴마다 몇 개를 골라 하트를 더하거나 거둬요(아무 가상 이용자나, DB가 한 사람 1번을 지켜요).
+  const closed = input.closedNestIds ?? [];
+  if (closed.length > 0) {
+    const rand = seeded(seedOf(`closed-hearts:${minute}`));
+    const picks = shuffled(closed, rand).slice(0, Math.max(0, Math.round(ENGINE.closedHeartNests * scale)));
+    for (const nestId of picks) {
+      const t = Math.floor(between(rand, start, windowEnd));
+      if (rand() < ENGINE.closedHeartUp)
+        actions.push({ kind: "like", at: t, nestId, userId: users[Math.floor(rand() * users.length)] });
+      else actions.push({ kind: "unlike", at: t, nestId, count: 1 });
+    }
+  }
+
+  // 모이 · 고치기 · 지우기: 지난 바퀴들에 보낸 가상 채팅마다 글 번호로 정해 두고, 이 바퀴 안에 오는 것만 해요.
   const open = new Map(input.nests.map((n) => [n.id, Date.parse(n.closesAt)]));
+  const rosters = new Map<number, string[]>();
+  const rosterFor = (id: number) => {
+    if (!rosters.has(id)) rosters.set(id, rosterOf(id, users));
+    return rosters.get(id)!;
+  };
+  const inTick = (t: number, closesAt: number) => t >= start && t < windowEnd && t < closesAt - 1_000;
   for (const c of input.recent) {
     const closesAt = open.get(c.nestId);
     if (closesAt === undefined) continue;
-    for (const f of feedsFor(c, users)) {
-      if (f.at >= start && f.at < windowEnd && f.at < closesAt - 1_000)
+    const change = changeFor(c, book);
+    if (change && inTick(change.at, closesAt)) {
+      if (change.kind === "edit")
+        actions.push({ kind: "edit", at: change.at, nestId: c.nestId, messageId: c.id, userId: c.userId, body: change.body });
+      else actions.push({ kind: "delete", at: change.at, nestId: c.nestId, messageId: c.id, userId: c.userId });
+    }
+    // 지울 글에는 모이를 주지 않아요.
+    if (change?.kind === "delete") continue;
+    for (const f of feedsFor(c, rosterFor(c.nestId))) {
+      if (inTick(f.at, closesAt))
         actions.push({ kind: "feed", at: f.at, nestId: c.nestId, messageId: c.id, userId: f.userId });
     }
   }
@@ -351,7 +549,7 @@ export function planBurst(input: BurstInput): Extract<EngineAction, { kind: "cha
   const end = Math.min(now + BURST.ms, closesAt - 1_000);
   if (!(end > now)) return [];
 
-  const people = shuffled(input.users, rand).slice(0, intBetween(rand, BURST.users[0], BURST.users[1]));
+  const people = shuffled(rosterOf(nest.id, input.users), rand).slice(0, intBetween(rand, BURST.users[0], BURST.users[1]));
   const total = intBetween(rand, BURST.lines[0], BURST.lines[1]);
   const bodies: string[] = [];
   if (input.repeatLines.length > 0) {
