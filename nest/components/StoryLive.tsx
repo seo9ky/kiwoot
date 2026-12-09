@@ -9,6 +9,8 @@ import { getSupabaseBrowser } from "@/lib/supabase-browser";
 // 새 둥지는 맨 왼쪽에 '뿅' 생기고, 있던 스토리는 오른쪽으로 밀려나요(StoryRowMotion).
 
 const POLL_MS = 10_000;
+/** 마우스로 이만큼(px) 옆으로 움직여야 스토리 줄 끌기로 봐요(그 아래는 누르기). */
+const DRAG_MIN = 8;
 
 // 바뀜을 알아보는 표: 최근에 열린 10개의 번호 · 닫힘, 그 둥지들의 섹터 줄 수, 그림이 있는 둥지 수.
 // 둥지는 열린 뒤 섹터 · 그림이 조금 늦게 채워져서(watch.py: 열기 → 채우기 → 그림), 그것도 같이 봐요.
@@ -116,8 +118,62 @@ export function StoryRowMotion({
     if (added && el.scrollLeft > 0) el.scrollTo({ left: 0, behavior: "smooth" });
   });
 
+  // 마우스로 잡아 옆으로 끌기(12/9 동동 요청). 손가락 · 트랙패드는 브라우저의 가로 스크롤 그대로예요.
+  // 8px 넘게 움직여야 끌기로 보고, 끈 뒤에는 그 스토리의 링크가 눌리지 않게 막아요.
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    let startX = 0;
+    let startLeft = 0;
+    let down = false;
+    let dragged = false;
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      down = true;
+      dragged = false;
+      startX = e.clientX;
+      startLeft = el.scrollLeft;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down) return;
+      const dx = e.clientX - startX;
+      if (!dragged && Math.abs(dx) < DRAG_MIN) return;
+      dragged = true;
+      el.style.cursor = "grabbing";
+      el.scrollLeft = startLeft - dx;
+    };
+    const onUp = () => {
+      down = false;
+      el.style.cursor = "";
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!dragged) return;
+      dragged = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    // 링크 · 그림을 잡으면 브라우저가 '끌어다 놓기'를 시작해 끌기가 끊겨요.
+    const onDragStart = (e: DragEvent) => e.preventDefault();
+
+    el.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    el.addEventListener("click", onClick, true);
+    el.addEventListener("dragstart", onDragStart);
+    return () => {
+      el.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("click", onClick, true);
+      el.removeEventListener("dragstart", onDragStart);
+    };
+  }, []);
+
   return (
-    <div ref={row} className={className}>
+    <div ref={row} className={`${className} select-none [@media(hover:hover)]:cursor-grab`}>
       {children}
     </div>
   );

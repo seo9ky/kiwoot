@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BottomMenu } from "@/components/community/HostChrome";
-import { RankMore } from "@/components/community/HostLists";
+import { HomeEditButton, RankMore } from "@/components/community/HostLists";
+import { ModePill } from "@/components/community/HostMenuScreens";
 import { KrBadge } from "@/components/community/Flags";
 import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
@@ -189,14 +190,7 @@ function Header() {
         <Img src={`${A}/icon-back.svg`} width={30} height={30} className="block size-[30px]" />
       </Link>
       <div className="flex shrink-0 items-center gap-[20px]">
-        <div aria-hidden className="flex shrink-0 items-center overflow-clip rounded-[18px] border border-solid border-[#dfe0e5] bg-white p-[3px]">
-          <span className="flex items-center rounded-[15px] bg-linear-to-r from-[#6e5cff] to-[#c643fe] px-[8px] py-[4px] text-[14px] font-bold leading-[20px] tracking-[-0.28px] text-white">
-            일반
-          </span>
-          <span className="flex items-center px-[8px] py-[4px] text-[14px] font-medium leading-[20px] tracking-[-0.28px] text-[#383b40]">
-            간편
-          </span>
-        </div>
+        <ModePill />
         <BellButton />
         <MoreMenu />
       </div>
@@ -464,10 +458,7 @@ function Body() {
         }
       />
 
-      <div className="flex h-[56px] w-full items-center justify-center gap-[6px]">
-        <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">홈 화면 편집</span>
-        <Img src={`${A}/icon-home-edit.svg`} width={18} height={18} className="block size-[18px]" />
-      </div>
+      <HomeEditButton />
     </div>
   );
 }

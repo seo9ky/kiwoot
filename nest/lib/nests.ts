@@ -249,6 +249,58 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
   };
 }
 
+// 둥지의 발언 원문(12/9 동동 요청, app/nest/[id]/source). 원문과 번역은 DB 글 그대로 돌려줘요.
+export type NestSource = {
+  title: string;
+  original: string;
+  korean: string | null;
+  publishedAt: string | null;
+  source: string;
+  url: string | null;
+  country: "KR" | "US" | null;
+  isDemo: boolean;
+};
+
+export async function getNestSource(id: number): Promise<Result<NestSource | null>> {
+  await connection();
+  const db = getSupabase();
+  if (!db) return { ok: false, reason: "no-config" };
+  const { data, error } = await db
+    .from("nests")
+    .select(
+      "id, title, statements!nests_statement_id_fkey(source, source_ref, url, actor, published_at, original_text, korean_text)",
+    )
+    .eq("id", id)
+    .maybeSingle<{
+      title: string;
+      statements: {
+        source: string;
+        source_ref: string;
+        url: string | null;
+        actor: string | null;
+        published_at: string | null;
+        original_text: string | null;
+        korean_text: string | null;
+      } | null;
+    }>();
+  if (error) return { ok: false, reason: "error" };
+  const st = data?.statements;
+  if (!data || !st || !st.original_text) return { ok: true, data: null };
+  return {
+    ok: true,
+    data: {
+      title: data.title,
+      original: st.original_text,
+      korean: st.korean_text?.trim() ? st.korean_text : null,
+      publishedAt: st.published_at,
+      source: st.source,
+      url: safeUrl(st.url),
+      country: ACTOR_COUNTRY[st.actor ?? ""] ?? null,
+      isDemo: st.source_ref.startsWith("demo-"),
+    },
+  };
+}
+
 // 원문 주소는 https 주소만 링크로 걸어요(그 밖의 값은 링크를 만들지 않아요).
 function safeUrl(url: string | null): string | null {
   if (!url) return null;

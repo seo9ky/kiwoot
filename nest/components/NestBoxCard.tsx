@@ -27,8 +27,10 @@ export function NestBoxCard({
   ring,
   tally,
   likes,
+  open = false,
 }: {
   nest: NestBoardItem;
+  open?: boolean; // 스크랩해 둔 열린 둥지(12/9). 투표 결과 자리에 '투표 진행 중'만 보여요.
   when: string; // 둥지가 열린 시각 "12/06 19:03"(서울)
   ring: StoryRing;
   tally: TallyRow[] | null; // 닫힌 둥지의 투표 결과(종목마다). 못 읽으면 null
@@ -53,7 +55,7 @@ export function NestBoxCard({
   return (
     <Link
       href={`/nest/${nest.id}`}
-      aria-label={cardLabel(nest, when, people, likes, stocks, tallyOf)}
+      aria-label={cardLabel(nest, when, people, likes, stocks, tallyOf, open)}
       className="flex h-full w-full flex-col rounded-[20px] bg-white px-[11px] pt-[12px] pb-[10px] tracking-[-0.02em]"
     >
       <div className="flex items-center gap-[8px]">
@@ -69,15 +71,22 @@ export function NestBoxCard({
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-[2px]">
-          <span className="flex items-center gap-[3px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#999]">
-            <Img
-              src="/figma/06/icon-clock.svg"
-              width={12}
-              height={12}
-              className="size-[12px] shrink-0"
-            />
-            닫힌 둥지
-          </span>
+          {open ? (
+            <span className="flex items-center gap-[4px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#6a42de]">
+              <span aria-hidden className="size-[6px] shrink-0 rounded-full bg-[#6a42de]" />
+              열린 둥지
+            </span>
+          ) : (
+            <span className="flex items-center gap-[3px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#999]">
+              <Img
+                src="/figma/06/icon-clock.svg"
+                width={12}
+                height={12}
+                className="size-[12px] shrink-0"
+              />
+              닫힌 둥지
+            </span>
+          )}
           <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#aaa]">
             {nest.isDemo ? (
               <span className="font-bold text-[#8a8a8e]">시연용</span>
@@ -145,6 +154,7 @@ export function NestBoxCard({
               key={s.stockId}
               stock={s}
               tally={tallyOf(s.stockId)}
+              open={open}
               first={i === 0}
             />
           ))
@@ -187,10 +197,12 @@ function StockBlock({
   stock,
   tally,
   first,
+  open = false,
 }: {
   stock: BoardStock;
   tally: TallyRow | null;
   first: boolean;
+  open?: boolean;
 }) {
   const logo = stockLogo(stock.stockId);
   const pct = tally ? votePercent(tally.up, tally.down) : null;
@@ -232,8 +244,10 @@ function StockBlock({
           </span>
         )}
       </Line>
-      <Line label="투표 결과">
-        {pct ? (
+      <Line label={open ? "투표 중" : "투표 결과"}>
+        {open ? (
+          <span className="text-[9px] text-[#999]">둥지에서 투표해요</span>
+        ) : pct ? (
           <>
             <Num color={BLUE} align="right">
               {pct.down}%
@@ -317,6 +331,7 @@ function cardLabel(
   likes: number | null,
   stocks: BoardStock[],
   tallyOf: (id: string) => TallyRow | null,
+  open = false,
 ): string {
   const country =
     nest.country === "KR" ? "한국" : nest.country === "US" ? "미국" : null;
@@ -327,10 +342,11 @@ function cardLabel(
         : `${s.cases}건, 근거 부족`;
     const t = tallyOf(s.stockId);
     const pct = t ? votePercent(t.up, t.down) : null;
+    if (open) return `${s.name} ${sig}, 투표 진행 중`;
     return `${s.name} ${sig}, 투표 결과 ${pct ? `내린다 ${pct.down}% · 오른다 ${pct.up}%` : "없음"}`;
   });
   return [
-    `닫힌 둥지 ${nest.title}`,
+    `${open ? "열린" : "닫힌"} 둥지 ${nest.title}`,
     nest.isDemo ? "시연용" : country,
     `${when} 열림`,
     people !== null ? `참여 ${people}명` : null,

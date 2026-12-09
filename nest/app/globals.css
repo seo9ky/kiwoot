@@ -40,3 +40,26 @@ body {
     animation: none;
   }
 }
+
+/* 공유하기 → 카카오톡 '열기': 01 홈 화면의 카카오톡 아이콘 자리에서 화면이 커지며 열려요(12/9 동동 요청, HostMenuScreens.tsx). 움직임을 줄인 기기에서는 바로 다 보여요. */
+@keyframes host-app-open {
+  from {
+    transform: scale(0.16);
+    border-radius: 96px;
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(1);
+    border-radius: 0;
+    opacity: 1;
+  }
+}
+.host-app-open {
+  transform-origin: 16% 56%;
+  animation: host-app-open 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-app-open {
+    animation: none;
+  }
+}

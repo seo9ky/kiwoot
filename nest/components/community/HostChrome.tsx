@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BellButton, MoreMenu } from "./HostControls";
+import { ModePill } from "./HostMenuScreens";
 import { Img } from "./Img";
 
 // 영웅문S# 앱의 틀(피그마 04 '헤더' · '탭' · '기존 · 한 줄 띠' · '기존 · 하단 메뉴' · '기존 · 글쓰기 버튼').
@@ -14,18 +15,7 @@ export function AppHeader() {
         <Img src="/figma/04/icon-back.svg" width={30} height={30} className="block size-[30px]" />
       </span>
       <div className="flex shrink-0 items-center gap-[20px]">
-        <div className="flex shrink-0 items-center overflow-clip rounded-[18px] border border-solid border-[#dfe0e5] bg-white p-[3px]">
-          <span className="flex shrink-0 items-center overflow-clip rounded-[15px] bg-linear-to-r from-[#6e5cff] to-[#c643fe] px-[8px] py-[4px]">
-            <span className="whitespace-nowrap text-[14px] font-bold leading-[20px] tracking-[-0.28px] text-white">
-              일반
-            </span>
-          </span>
-          <span className="flex shrink-0 items-center overflow-clip px-[8px] py-[4px]">
-            <span className="whitespace-nowrap text-[14px] font-medium leading-[20px] tracking-[-0.28px] text-[#383b40]">
-              간편
-            </span>
-          </span>
-        </div>
+        <ModePill />
         <BellButton />
         <MoreMenu />
       </div>

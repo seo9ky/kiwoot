@@ -399,3 +399,199 @@ export function RankMore() {
     </>
   );
 }
+
+// ── 03 맨 아래 '홈 화면 편집' → 홈 설정(12/9 동동 요청, 석이 확인 필요) ─────────────
+// 실제 앱 화면의 짜임을 코드로 그렸어요. 국내 · 해외 탭, 항목 체크, 초기화는 눌렀다는 표시만 해요.
+// 순서 바꾸기: 오른쪽 줄 세 개를 누른 채 위아래로 끌면 그 줄이 따라오고 다른 줄이 자리를 비켜요(12/9 동동 요청).
+// 순서 · 체크는 이 화면을 보는 동안만 기억하고, '저장'을 눌러도 03 화면은 바뀌지 않아요(닫히기만 해요).
+// 국내 항목은 03 국내 화면의 카드 제목, 해외 항목은 실제 앱 화면의 항목 이름이에요.
+const HOME_ITEMS = {
+  국내: ["지금 이 순간", "즐겨보는 종목", "오늘의 시장", "서비스 바로가기", "신규 상장 종목", "랭킹", "서비스 둘러보기"],
+  해외: ["서비스 둘러보기", "지금 이 순간", "즐겨보는 종목", "오늘의 시장", "대표ETF 종목", "서비스 바로가기", "랭킹"],
+} as const;
+type HomeTab = keyof typeof HOME_ITEMS;
+/** 홈 설정 한 줄의 높이(px). 끌어서 순서를 바꿀 때 몇 칸 움직였는지 이 값으로 세요. */
+const HOME_ROW = 58;
+const homeOrder = () => ({ 국내: [...HOME_ITEMS.국내], 해외: [...HOME_ITEMS.해외] }) as Record<HomeTab, string[]>;
+
+function HomeSettings({ onClosed }: { onClosed: () => void }) {
+  const [pushed, setPushed] = useState(false);
+  const [tab, setTab] = useState<HomeTab>("국내");
+  const [off, setOff] = useState<Record<string, boolean>>({});
+  const [order, setOrder] = useState(homeOrder);
+  // 끄는 줄: 이름 · 처음 누른 높이 · 처음 자리 · 지금까지 움직인 거리
+  const [drag, setDrag] = useState<{ name: string; startY: number; from: number; dy: number } | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    window.history.pushState(null, "", window.location.href);
+    window.addEventListener("popstate", onClosed);
+    const t = setTimeout(() => setPushed(true), 0);
+    closeRef.current?.focus();
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("popstate", onClosed);
+    };
+  }, [onClosed]);
+
+  const close = () => (pushed ? window.history.back() : onClosed());
+  const items = order[tab];
+
+  const dragStart = (e: React.PointerEvent<HTMLButtonElement>, name: string) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ name, startY: e.clientY, from: items.indexOf(name), dy: 0 });
+  };
+  const dragMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.startY;
+    const to = Math.max(0, Math.min(items.length - 1, drag.from + Math.round(dy / HOME_ROW)));
+    const at = items.indexOf(drag.name);
+    if (to !== at) {
+      const next = items.filter((n) => n !== drag.name);
+      next.splice(to, 0, drag.name);
+      setOrder((o) => ({ ...o, [tab]: next }));
+    }
+    setDrag({ ...drag, dy });
+  };
+  const dragEnd = () => setDrag(null);
+  // 키보드: 줄 세 개에 초점을 두고 위 · 아래 화살표로 한 칸씩 옮겨요.
+  const moveBy = (name: string, step: number) => {
+    const at = items.indexOf(name);
+    const to = at + step;
+    if (to < 0 || to >= items.length) return;
+    const next = [...items];
+    [next[at], next[to]] = [next[to], next[at]];
+    setOrder((o) => ({ ...o, [tab]: next }));
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="홈 설정"
+      className="fixed inset-0 z-[60] mx-auto flex w-full max-w-[440px] flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)]"
+    >
+      <div className="flex h-[52px] w-full shrink-0 items-center justify-end px-[20px]">
+        <button ref={closeRef} type="button" onClick={close} aria-label="닫기" className="flex size-[40px] items-center justify-center active:opacity-70">
+          <svg aria-hidden viewBox="0 0 24 24" className="block size-[24px]" fill="none">
+            <path d="M5 5l14 14M19 5 5 19" stroke="#222" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <h2 className="shrink-0 px-[24px] pb-[38px] text-[26px] font-bold leading-[1.2] tracking-[-0.52px] text-[#222]">홈 설정</h2>
+      <div className="flex w-full shrink-0 items-end justify-between border-b border-solid border-[#e6e6ec] pr-[24px] pl-[18px]">
+        <div role="tablist" className="flex items-end gap-[10px]">
+          {(Object.keys(HOME_ITEMS) as HomeTab[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`-mb-px border-b-2 border-solid px-[8px] pb-[10px] text-[19px] leading-[1.2] tracking-[-0.38px] ${
+                tab === t ? "border-[#222] font-bold text-[#222]" : "border-transparent text-[#999]"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setOff({});
+            setOrder(homeOrder());
+          }}
+          className="flex items-center gap-[6px] pb-[12px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#444] active:opacity-70">
+          <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
+            <path d="M13.5 8A5.5 5.5 0 1 1 11 3.400M11 1v3H8" stroke="#666" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          초기화
+        </button>
+      </div>
+      <p className="shrink-0 px-[20px] pt-[26px] pb-[14px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999]">순서 편집</p>
+      <ul className="min-h-0 w-full flex-1 overflow-y-auto px-[24px]">
+        {items.map((name, i) => {
+          const key = `${tab}:${name}`;
+          const on = !off[key];
+          const held = drag?.name === name;
+          // 끄는 줄은 손가락을 따라오게, 이미 바뀐 자리만큼은 빼고 옮겨요.
+          const shift = held ? drag.dy - (i - drag.from) * HOME_ROW : 0;
+          return (
+            <li
+              key={key}
+              className={`relative flex h-[58px] items-center gap-[12px] rounded-[12px] ${
+                held ? "z-[1] bg-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.14)]" : drag ? "transition-transform duration-150" : ""
+              }`}
+              style={held ? { transform: `translateY(${shift}px)` } : undefined}
+            >
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                aria-label={name}
+                onClick={() => setOff((o) => ({ ...o, [key]: on }))}
+                className={`flex size-[28px] shrink-0 items-center justify-center rounded-full border-solid ${
+                  on ? "border-0 bg-[#333]" : "border border-[#cfcfd6] bg-white"
+                }`}
+              >
+                <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
+                  <path d="m3.5 8.5 3 3 6-6.5" stroke={on ? "#fff" : "#cfcfd6"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <span className="min-w-0 flex-1 truncate text-[17px] leading-[1.2] tracking-[-0.34px] text-[#333] select-none">{name}</span>
+              <button
+                type="button"
+                aria-label={`${name} 순서 바꾸기 · 누른 채 위아래로 끌어요`}
+                onPointerDown={(e) => dragStart(e, name)}
+                onPointerMove={dragMove}
+                onPointerUp={dragEnd}
+                onPointerCancel={dragEnd}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowUp") moveBy(name, -1);
+                  else if (e.key === "ArrowDown") moveBy(name, 1);
+                  else return;
+                  e.preventDefault();
+                }}
+                className={`-mr-[10px] flex h-[52px] w-[40px] shrink-0 touch-none flex-col items-center justify-center gap-[4px] select-none ${
+                  held ? "cursor-grabbing" : "cursor-grab"
+                }`}
+              >
+                {[0, 1, 2].map((n) => (
+                  <span key={n} className={`h-[1.5px] w-[16px] ${held ? "bg-[#666]" : "bg-[#c4c4cc]"}`} />
+                ))}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex w-full shrink-0 gap-[10px] px-[24px] pt-[12px] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+        <button type="button" onClick={close} className="h-[66px] w-[36%] shrink-0 rounded-[18px] bg-[#e6e6ea] text-[19px] font-bold tracking-[-0.38px] text-[#333] active:opacity-80">
+          취소
+        </button>
+        <button type="button" onClick={close} className="h-[66px] min-w-0 flex-1 rounded-[18px] bg-[#23225c] text-[19px] font-bold tracking-[-0.38px] text-white active:opacity-80">
+          저장
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// 03 맨 아래의 '홈 화면 편집'(모양은 피그마 그대로)
+export function HomeEditButton() {
+  const [open, setOpen] = useState(false);
+  const [close] = useState(() => () => setOpen(false));
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex h-[56px] w-full items-center justify-center gap-[6px] active:opacity-70"
+      >
+        <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">홈 화면 편집</span>
+        <Img src="/figma/03/icon-home-edit.svg" width={18} height={18} className="block size-[18px]" />
+      </button>
+      {open && <HomeSettings onClosed={close} />}
+    </>
+  );
+}

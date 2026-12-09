@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Img } from "@/components/community/Img";
 import { BottomLayer, IOS_FONT, MiddleLayer, Stage, u } from "./Stage";
 
@@ -77,17 +77,24 @@ const ROW_TEXT: CSSProperties = {
   fontFamily: `"Apple SD Gothic Neo", ${IOS_FONT}`,
 };
 
-export function HeroesLoading() {
+// onDone을 주면 다 찼을 때 03으로 가지 않고 그 함수를 불러요(12/9 동동 요청: 일반 · 간편 모드를 바꿀 때
+// 이 화면을 잠깐 덮어 띄워요, components/community/HostMenuScreens.tsx).
+export function HeroesLoading({ onDone }: { onDone?: () => void } = {}) {
   const router = useRouter();
+  const doneRef = useRef(onDone);
+  useEffect(() => {
+    doneRef.current = onDone;
+  });
   const [percent, setPercent] = useState(0);
 
   useEffect(() => {
-    router.prefetch(NEXT);
+    const finish = () => (doneRef.current ? doneRef.current() : router.replace(NEXT));
+    if (!doneRef.current) router.prefetch(NEXT);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
       // 움직임을 줄인 기기: 막대를 바로 채우고 조금 빨리 넘어가요
       const f = requestAnimationFrame(() => setPercent(100));
-      const t = window.setTimeout(() => router.replace(NEXT), 600);
+      const t = window.setTimeout(finish, 600);
       return () => {
         cancelAnimationFrame(f);
         window.clearTimeout(t);
@@ -101,7 +108,7 @@ export function HeroesLoading() {
       // 처음은 빠르고 끝은 천천히(앱 로딩처럼)
       setPercent(Math.round((1 - (1 - p) ** 2) * 100));
       if (p < 1) frame = requestAnimationFrame(tick);
-      else done = window.setTimeout(() => router.replace(NEXT), 250);
+      else done = window.setTimeout(finish, 250);
     };
     frame = requestAnimationFrame(tick);
     return () => {

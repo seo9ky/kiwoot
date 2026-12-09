@@ -105,7 +105,7 @@ function Discussions() {
               ))}
             </div>
             <div className="min-h-px w-px flex-[1_0_0]" />
-            <DiscussionActions likes={d.likes} comments={d.comments} />
+            <DiscussionActions likes={d.likes} comments={d.comments} post={d} />
           </article>
         ))}
       </div>

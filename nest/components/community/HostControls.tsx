@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { markPost, parseHostPosts } from "@/lib/host-posts";
 import { storageGet, storageSet } from "@/lib/safe-storage";
+import { AlertCenter, CommentSheet, ShareSheet, type DiscussionPost, type MyComment } from "./HostMenuScreens";
 import { Img } from "./Img";
 
 // 영웅문S# 기존 영역(03 주식 탭 · 04 커뮤니티 탭)에서 누르면 반응하는 곳들(12/8 동동 요청, 석이 확인).
@@ -118,13 +120,38 @@ export function RefreshButton() {
 
 // ── '팔로워 급상승 TOP3' · 프로필 카드의 팔로우 버튼 ─────────────
 // 누르면 파란 '팔로우'가 회색 테두리의 '팔로잉'으로 바뀌고, 다시 누르면 돌아와요(12/9 동동 요청, 실제 앱 모양).
-// 이 화면을 보는 동안만 기억해요. 실제로 팔로우하지 않고 팔로워 수도 바뀌지 않아요(시연용 값).
+// 누른 닉네임을 이 브라우저(localStorage `kiwoot-host-follows`)에 남겨요(12/9 동동 요청: 다른 화면에 다녀오거나 목록을 열면
+// 풀려 있던 것을 고침). 04 카드와 목록 화면의 같은 닉네임은 같이 바뀌어요. 저장소가 막힌 환경에서는 이 탭에서만 기억해요.
+// 실제로 팔로우하지 않고 팔로워 수도 바뀌지 않아요(시연용 값). 01 설정 창의 '새 이용자로'에서 같이 지워요.
+const FOLLOW_KEY = "kiwoot-host-follows";
+const FOLLOW_EVENT = "kiwoot:host-follows";
+let followMemory: string | null = null;
+
+function subscribeFollow(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(FOLLOW_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(FOLLOW_EVENT, onChange);
+  };
+}
+// 닉네임들을 줄바꿈으로 이은 글 하나로 남겨요(닉네임에는 줄바꿈이 없어요).
+const followRaw = () => followMemory ?? storageGet(FOLLOW_KEY) ?? "";
+
 export function FollowToggle({ name }: { name: string }) {
-  const [on, setOn] = useState(false);
+  // 서버에서는 모르니 '팔로우'로 그려요.
+  const raw = useSyncExternalStore(subscribeFollow, followRaw, () => "");
+  const on = raw.split("\n").includes(name);
+  const toggle = () => {
+    const rest = followRaw().split("\n").filter((n) => n && n !== name);
+    const next = (on ? rest : [...rest, name]).join("\n");
+    followMemory = storageSet(FOLLOW_KEY, next) ? null : next;
+    window.dispatchEvent(new Event(FOLLOW_EVENT));
+  };
   return (
     <button
       type="button"
-      onClick={() => setOn((v) => !v)}
+      onClick={toggle}
       aria-pressed={on}
       aria-label={on ? `${name} 팔로잉 · 누르면 취소` : `${name} 팔로우`}
       className={`relative flex h-[38px] w-[68px] shrink-0 items-center justify-center rounded-[19px] border border-solid bg-white after:absolute after:-inset-[4px] after:content-[''] active:opacity-70 ${
@@ -144,10 +171,40 @@ export function FollowToggle({ name }: { name: string }) {
 
 // ── '지금 주목받고 있는 토론' 카드 아래 줄 ──────────────────────
 // 하트는 빨갛게 차고(수 +1), 스크랩은 보라색이 돼요. 색은 둥지 게시물(components/PostActions.tsx)과 같아요.
-// 이 화면을 보는 동안만 기억해요(시연용 값이라 DB · 브라우저에 남기지 않아요).
-export function DiscussionActions({ likes, comments }: { likes: string; comments: string }) {
-  const [liked, setLiked] = useState(false);
-  const [scrapped, setScrapped] = useState(false);
+// 누른 좋아요 · 스크랩과 내 댓글은 이 브라우저(localStorage `kiwoot-host-posts`, 계산은 lib/host-posts.ts)에 남겨요
+// (12/9 동동 요청: 프로필 홈의 '최근활동' · '투자정보' 탭에 보이게). 서버 · DB에는 쓰지 않아요.
+// 저장소가 막힌 환경에서는 이 탭에서만 기억해요. 01 설정 창의 '새 이용자로'에서 같이 지워요.
+const POSTS_KEY = "kiwoot-host-posts";
+const POSTS_EVENT = "kiwoot:host-posts";
+let postsMemory: string | null = null;
+
+function subscribePosts(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(POSTS_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(POSTS_EVENT, onChange);
+  };
+}
+const postsRaw = () => postsMemory ?? storageGet(POSTS_KEY) ?? "";
+
+export function DiscussionActions({ likes, comments, post }: { likes: string; comments: string; post: DiscussionPost }) {
+  // 서버에서는 모르니 아무것도 안 누른 모양으로 그려요.
+  const raw = useSyncExternalStore(subscribePosts, postsRaw, () => "");
+  const mark = useMemo(() => parseHostPosts(raw)[post.title], [raw, post.title]);
+  const liked = Boolean(mark?.liked);
+  const scrapped = Boolean(mark?.scrapped);
+  const mine: MyComment[] = mark?.comments ?? [];
+  const change = (c: { liked?: boolean; scrapped?: boolean; comment?: string }) => {
+    const next = JSON.stringify(markPost(parseHostPosts(postsRaw()), post, c, new Date().toISOString()));
+    postsMemory = storageSet(POSTS_KEY, next) ? null : next;
+    window.dispatchEvent(new Event(POSTS_EVENT));
+  };
+  // 댓글 화면(12/9 동동 요청): 댓글 아이콘을 누르면 원문과 댓글이 있는 화면이 열려요. 내가 쓴 글은 수에 더해요.
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [closeComments] = useState(() => () => setCommentsOpen(false));
+  const commentBase = Number(comments.replace(/,/g, ""));
+  const commentShown = Number.isFinite(commentBase) ? (commentBase + mine.length).toLocaleString("ko-KR") : comments;
   const base = Number(likes.replace(/,/g, ""));
   const shown = Number.isFinite(base) ? (base + (liked ? 1 : 0)).toLocaleString("ko-KR") : likes;
   const sub = "whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px]";
@@ -156,7 +213,7 @@ export function DiscussionActions({ likes, comments }: { likes: string; comments
     <div className="flex w-full shrink-0 items-center gap-[6px]">
       <button
         type="button"
-        onClick={() => setLiked((v) => !v)}
+        onClick={() => change({ liked: !liked })}
         aria-pressed={liked}
         aria-label={`하트 ${shown}`}
         className="relative flex shrink-0 items-center gap-[6px] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
@@ -176,12 +233,25 @@ export function DiscussionActions({ likes, comments }: { likes: string; comments
         </span>
       </button>
       <span className="h-px w-[12px] shrink-0" />
-      <Img src="/figma/04/icon-comment.svg" width={20} height={20} className="block size-[20px] shrink-0" />
-      <span className={`${sub} text-[#b6b6b6]`}>{comments}</span>
+      <button
+        type="button"
+        onClick={() => setCommentsOpen(true)}
+        aria-label={`댓글 ${commentShown} · 누르면 원문과 댓글`}
+        aria-haspopup="dialog"
+        className="relative flex shrink-0 items-center gap-[6px] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
+      >
+        <Img src="/figma/04/icon-comment.svg" width={20} height={20} className="block size-[20px] shrink-0" />
+        <span aria-hidden className={`${sub} text-[#b6b6b6]`}>
+          {commentShown}
+        </span>
+      </button>
+      {commentsOpen && (
+        <CommentSheet post={post} count={commentShown} mine={mine} onAdd={(text) => change({ comment: text })} onClosed={closeComments} />
+      )}
       <span className="h-px min-w-px flex-[1_0_0]" />
       <button
         type="button"
-        onClick={() => setScrapped((v) => !v)}
+        onClick={() => change({ scrapped: !scrapped })}
         aria-pressed={scrapped}
         aria-label="스크랩"
         className="relative block shrink-0 after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
@@ -211,6 +281,9 @@ const ACCOUNT_NO = "1234-5678";
 export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
   const [hidden, setHidden] = useState(false);
   const [copied, setCopied] = useState(0);
+  // 펼침은 국내 · 해외가 따로 기억해요(12/9 동동 요청): 국내에서 펼쳐도 해외는 접힌 채예요.
+  const [open, setOpen] = useState({ kr: false, us: false });
+  const expanded = open[market];
   const amount = hidden ? "-원" : "0원";
 
   useEffect(() => {
@@ -261,10 +334,40 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
         <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">총 평가손익</span>
         <span className="text-[19px] font-bold leading-[23px] tracking-[-0.38px] text-[#222]">{amount}</span>
       </div>
-      <div className="flex w-full items-center justify-center gap-[6px] pt-[10px]">
-        <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">펼치기</span>
-        <Img src={`${A3}/icon-expand.svg`} width={21} height={21} className="block size-[20.8px]" />
-      </div>
+      {/* 펼치면 보유종목 현황이 나와요(12/9 동동 요청, 국내 · 해외 같은 모양). 시연용 계좌라 보유 종목은 없어요. 실제 앱의 도구 줄(종목진단 · 계산기 · 알림 · 감시주문)은 동동 요청으로 뺐어요. */}
+      {expanded && (
+        <div className="flex w-full flex-col gap-[16px] pt-[14px]">
+          <div className="flex w-full items-center justify-between whitespace-nowrap">
+            <span className="text-[19px] font-medium leading-[1.2] tracking-[-0.38px] text-[#222]">보유종목 현황</span>
+            <span className="flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999]">
+              더보기
+              <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
+                <path d="m6 3 5 5-5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </div>
+          <div className="flex h-[146px] w-full flex-col items-center justify-center gap-[14px] rounded-[20px] bg-[#fafafc]">
+            <span aria-hidden className="flex size-[38px] items-center justify-center rounded-full border-2 border-solid border-[#b6b6bd] text-[22px] font-bold leading-none text-[#b6b6bd]">
+              !
+            </span>
+            <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#666]">보유 중인 종목이 없어요</span>
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => ({ ...o, [market]: !o[market] }))}
+        aria-expanded={expanded}
+        className="flex w-full items-center justify-center gap-[6px] pt-[10px] active:opacity-70"
+      >
+        <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">{expanded ? "접기" : "펼치기"}</span>
+        <Img
+          src={`${A3}/icon-expand.svg`}
+          width={21}
+          height={21}
+          className={`block size-[20.8px] transition-transform duration-200 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
+        />
+      </button>
       {/* 실제 앱처럼 화면 아래(한 줄 띠 바로 위)에 뜨는 어두운 안내 */}
       {copied > 0 && (
         <p
@@ -370,18 +473,30 @@ export function AssetTabs() {
 // 어두운 곳을 누르면 닫혀요.
 const HOMES = ["AI 홈", "국내 홈", "해외 홈"] as const;
 
-function Help() {
-  return (
-    <span aria-hidden className="flex size-[16px] shrink-0 items-center justify-center rounded-full bg-[#b9b9c2] text-[11px] font-bold leading-none text-white">
-      ?
-    </span>
-  );
-}
-
 export function MoreMenu() {
   const [open, setOpen] = useState(false);
   const [home, setHome] = useState<(typeof HOMES)[number]>("AI 홈");
   const [bottom, setBottom] = useState(false);
+  // MY알림 · 화면 공유를 누르면 메뉴가 닫히고 그 화면이 떠요(HostMenuScreens.tsx).
+  const [screen, setScreen] = useState<"alerts" | "share" | null>(null);
+  const [closeScreen] = useState(() => () => setScreen(null));
+  const go = (to: "alerts" | "share") => {
+    setOpen(false);
+    setScreen(to);
+  };
+  // 초기 홈 화면을 고르면 화면 아래에 안내가 2초 떠요(12/9 동동 요청, 실제 앱 문구). 실제로 설정이 바뀌지는 않아요.
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const pick = (h: (typeof HOMES)[number]) => {
+    setHome(h);
+    setToast(`${h}이 초기 홈화면으로 설정되었습니다.`);
+  };
   const row = "flex h-[52px] w-full items-center justify-between text-[18px] leading-[1.2] tracking-[-0.36px] text-[#222]";
   return (
     <>
@@ -407,7 +522,7 @@ export function MoreMenu() {
                   type="button"
                   role="radio"
                   aria-checked={home === h}
-                  onClick={() => setHome(h)}
+                  onClick={() => pick(h)}
                   className="flex h-[46px] items-center gap-[10px] text-[18px] leading-[1.2] tracking-[-0.36px] text-[#222]"
                 >
                   <span
@@ -416,15 +531,11 @@ export function MoreMenu() {
                     }`}
                   />
                   {h}
-                  {h === "AI 홈" && <Help />}
                 </button>
               ))}
             </div>
             <div className={row}>
-              <span className="flex items-center gap-[6px]">
-                하단 메뉴 변경
-                <Help />
-              </span>
+              하단 메뉴 변경
               <button
                 type="button"
                 role="switch"
@@ -448,23 +559,33 @@ export function MoreMenu() {
               <span className="font-medium text-[#6a42de]">[통합]</span>
             </div>
             <span className="my-[10px] h-px w-full bg-[#e2e2e2]" />
-            <div className={`${row} justify-start gap-[10px]`}>
+            <button type="button" onClick={() => go("alerts")} className={`${row} justify-start gap-[10px] active:opacity-70`}>
               <svg aria-hidden viewBox="0 0 28 28" className="block size-[28px] shrink-0">
                 <path d="M14 4a7 7 0 0 0-7 7v5l-2 4h18l-2-4v-5a7 7 0 0 0-7-7Z" fill="#ffc21a" />
                 <circle cx="14" cy="22.5" r="2.5" fill="#f2702c" />
               </svg>
               MY알림
-            </div>
-            <div className={`${row} justify-start gap-[10px]`}>
+            </button>
+            <button type="button" onClick={() => go("share")} className={`${row} justify-start gap-[10px] active:opacity-70`}>
               <svg aria-hidden viewBox="0 0 28 28" className="block size-[28px] shrink-0">
                 <circle cx="14" cy="14" r="13" fill="#3f8dfb" />
                 <path d="M15 8.5 21 14l-6 5.5V16c-3.5 0-6 1-8 3.5C7.5 15 10 12 15 11.5V8.5Z" fill="#fff" />
               </svg>
               화면 공유
-            </div>
+            </button>
           </div>
+          {toast && (
+            <p
+              role="status"
+              className="absolute bottom-[calc(env(safe-area-inset-bottom)+96px)] left-1/2 w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-[10px] bg-[#333]/95 px-[14px] py-[9px] text-center text-[15px] leading-[20px] tracking-[-0.3px] whitespace-nowrap text-white max-[400px]:text-[13.5px]"
+            >
+              {toast}
+            </p>
+          )}
         </div>
       )}
+      {screen === "alerts" && <AlertCenter onClosed={closeScreen} />}
+      {screen === "share" && <ShareSheet onClosed={closeScreen} />}
     </>
   );
 }
