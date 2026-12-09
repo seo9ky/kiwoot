@@ -51,6 +51,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 31. `migrations/20261208210000_closed_nest_chat_private.sql` — 닫힌 둥지의 채팅 비공개(12/8 석이가 정함): `chat_page()` · `recent_chat()` · `chat_line_info()`는 닫힌 둥지에 빈 목록, `stock_room_brief()`는 종가 · %만 주고 말한 사람 0 · 최근 채팅 없음, `my_profile_home()`은 닫힌 둥지의 내 채팅 글을 비우고 `closed: true`(수는 그대로). 닫힘은 `post_chat()`과 같은 기준(`closed_at` 있음 또는 `closes_at` 지남). 채팅 줄은 지우지 않아요(운영자 화면 · 회사 안 보관은 그대로). 모두 `create or replace`라 돌려주는 모양은 같아요. 지우는 SQL 없음
 32. `migrations/20261208230000_closed_nest_likes.sql` — 닫힌 둥지에도 게시물 하트(12/8 석이 요청): `set_nest_like()`에서 닫힌 둥지 확인만 빼요(로그인 · 1분에 30번 · 한 사람 1번은 그대로). `create or replace`, 지우는 SQL 없음(취소는 본인 하트 한 줄만 지움, 22번과 같음). 적용 전에는 닫힌 둥지에서 하트를 누르면 '닫힌 둥지에는 하트를 누를 수 없어요'가 떠요
 33. `migrations/20261209100000_past_nests.sql` — 지난 발언의 닫힌 둥지 · 08 묶어 읽기(12/9 석이 요청): `open_past_nest()`(service_role만)는 이미 지난 발언으로 '그때 열렸다 닫힌' 둥지를 만들어요(연 시각 = 게시 시각, 닫힌 시각 = 게시 + 24시간, 게시한 지 24시간이 안 지났거나 섹터 없거나 둥지가 있으면 막음). `report/past_nests.py`가 불러요. `vote_tally_many()` · `nest_like_many()`는 08 둥지 보관함이 둥지마다 따로 부르던 `vote_tally()` · `nest_like_info()`를 한 번에 읽어요(표 · 하트가 있는 줄만, 줄 한도 1,000에 안 잘리게). 지우는 SQL 없음. 적용 전에는 웹이 예전처럼 둥지마다 읽어요
+34. `migrations/20261209120000_stock_disclosures_all.sql` — 종목 시트 '관련 공시'를 60일 안 공시 모두로(12/9 석이 요청): `stock_disclosures()`의 한도를 10에서 1,000(PostgREST 한 번 응답 한도)으로 올려요. 모양 · 권한 · 기본값은 그대로, `create or replace`, 지우는 SQL 없음. 적용 전에는 화면이 10개까지만 보여요
 
 그때그때 쓰는 파일:
 
