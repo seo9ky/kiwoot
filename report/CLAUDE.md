@@ -273,7 +273,7 @@ uv run python -m report.backtest --csv report/data/cache/backtest.csv
 
 - 키는 루트 `.env`에 석이가 넣어요: `KIWOOM_APP_KEY`, `KIWOOM_SECRET_KEY`, `KIWOOM_MOCK`(1이면 모의투자 주소). DB 적재에는 `SUPABASE_URL`(또는 `NEXT_PUBLIC_SUPABASE_URL`), `SUPABASE_SECRET_KEY`도 써요.
 - 실행은 석이가 IP를 등록한 컴퓨터에서만 해요. Claude는 부르지 않아요.
-- 파일: `client.py`(토큰, 이어받기 `cont-yn`·`next-key`, 429 다시 시도, 초당 4번 이하), `daily.py`(일봉 모양), `probe.py`(응답 모양만 보기), `load_daily.py`(DB 넣기). 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
+- 파일: `client.py`(토큰, 이어받기 `cont-yn`·`next-key`, 429 · 한도 초과 다시 시도, 0.4초 간격으로 초당 2.5번 이하. 키움 시세 · 차트 TR 한도가 12/9부터 임시로 초당 3번이라서예요. 키움을 부르는 명령은 한 번에 하나만 돌려요), `daily.py`(일봉 모양), `probe.py`(응답 모양만 보기), `load_daily.py`(DB 넣기). 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
 - 확인된 것: 토큰 발급 au10001, 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`). 12/6 키움 공식 저장소(Kiwoom-REST-API `9234fda`)의 예제·스펙과 대조해 같았어요.
 - 지수 일봉 ka20006(목록 `inds_dt_pole_qry`): 12/6 석이가 probe로 응답 모양을 확인해서 풀었어요. 공식 스펙에서 코드 001=종합(KOSPI)·101=종합(KOSDAQ), 지수 값은 소수점을 뗀 100배 값인 것을 확인했어요(수익률에는 영향 없음).
 - 확인 안 된 것: 현재가, 미국 종목. 미국 일봉은 공식 예제에 '미국주식 일 차트'(usa06012, `examples/미국주식/차트/get_overseas_stock_daily_chart.py`)가 있어요. 기준일 규칙이 정해지면 그것부터 봐요.

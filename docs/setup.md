@@ -130,7 +130,7 @@ uv run python -m report.schedule --install
 | `… 값이 없어요. 관리자가 저장소 맨 위 .env에 넣어요` | `.env`에 그 값이 없어요. 관리자가 3단계대로 채워요 |
 | Supabase `404` · `PGRST125` | `NEXT_PUBLIC_SUPABASE_URL`에는 프로젝트 주소만 적어요. 끝의 `/rest/v1/`는 코드가 정리해요 |
 | Supabase `403` · `42501` | 필요한 DB 변경 파일이 아직 적용되지 않았어요. [`supabase/CLAUDE.md`](../supabase/CLAUDE.md)의 순서를 보고 관리자가 적용해요 |
-| 키움 `429` · `TimeoutError`가 5번 이어져요 | 5번 다시 시도한 뒤 멈춘 거예요. 잠시 뒤 같은 명령을 다시 돌리면 빠진 날짜만 이어서 받아요 |
+| 키움 `429` · 한도 초과 · `TimeoutError`가 5번 이어져요 | 5번 다시 시도한 뒤 멈춘 거예요. 잠시 뒤 같은 명령을 다시 돌리면 빠진 날짜만 이어서 받아요 |
 
 ## 지킬 것
 

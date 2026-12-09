@@ -17,7 +17,12 @@ Claude는 이 코드를 쓰기만 하고 실행하지 않아요(루트 CLAUDE.md
     - 키움 공식 저장소(Kiwoom-REST-API 9234fda(2026-12-03 판), 12/6 대조): 토큰 au10001의 몸통·응답 칸이 위와 같고,
       TR 호출 머리글 authorization: Bearer <token>·api-id, 연속조회는 응답 머리글 cont-yn='Y'와
       next-key를 다음 요청 머리글로 다시 보냄(공식 런타임 kiwoom/core/client.py와 같음)
-    - 확인하지 못함: TR 전체의 초당 한도. 그래서 기본 간격을 넉넉히(0.25초) 두고, 429를 받으면 기다려요.
+    - 키움 공지(12/9 석이가 받음): 2026-12-09부터 국내주식 시세 · 차트 TR(ka10081 일봉, ka20006 지수 일봉,
+      ka10001 기본정보 등)이 임시로 초당 3회까지예요. 그래서 기본 간격을 0.4초(초당 2.5회)로 둬요.
+      한 컴퓨터에서 키움을 부르는 명령을 두 개 같이 돌리면 합쳐서 한도를 넘으니 하나씩 돌려요.
+    - 한도를 넘으면 HTTP 429로 오거나, HTTP 200에 return_msg로 '허용된 요청 개수를 초과' 같은 글이 와요
+      (키움은 업무 오류도 200으로 보내요). 둘 다 잠깐 쉬고 다시 해요. 한도 초과의 return_code 값은
+      확인하지 못해서 글로만 가려요(추정).
 
 값 (저장소 맨 위 .env. 값은 석이만 넣어요. 이 코드는 값을 화면에 찍지 않아요)
     KIWOOM_APP_KEY, KIWOOM_SECRET_KEY, KIWOOM_MOCK(=1이면 모의투자 주소)
@@ -65,6 +70,30 @@ class KiwoomError(RuntimeError):
     pass
 
 
+# 키움 시세 · 차트 TR 한도 초당 3회(12/9 공지, 임시)보다 조금 느리게
+MIN_INTERVAL = 0.4
+# 한도를 넘었다는 return_msg의 낱말(추정. 키움 공식 문구를 확인하면 고쳐요)
+LIMIT_WORDS = ("허용된 요청", "1700")
+
+
+def over_limit(reply: Reply) -> bool:
+    """키움이 '요청 한도를 넘었다'고 답했는지 봐요.
+
+    Args:
+        reply: 키움 응답.
+
+    Returns:
+        HTTP 429이거나, 응답 글(return_msg)에 한도 초과 낱말이 있으면 True.
+    """
+    if reply.status == 429:
+        return True
+    body = reply.body if isinstance(reply.body, dict) else {}
+    if body.get("return_code") in (None, 0, "0"):
+        return False
+    msg = str(body.get("return_msg", ""))
+    return any(w in msg for w in LIMIT_WORDS) or ("요청" in msg and "초과" in msg)
+
+
 class Kiwoom:
     def __init__(
         self,
@@ -72,7 +101,7 @@ class Kiwoom:
         secret_key: str,
         mock: bool = False,
         transport: Transport = urllib_transport,
-        min_interval: float = 0.25,
+        min_interval: float = MIN_INTERVAL,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ):
@@ -103,7 +132,7 @@ class Kiwoom:
     def _post(self, path: str, headers: Dict[str, str], body: dict) -> Reply:
         data = json.dumps(body).encode("utf-8")
         headers = {"content-type": "application/json;charset=UTF-8", **headers}
-        last = "한도 초과(429)"
+        last = "한도 초과"
         for attempt in range(5):
             self._wait_turn()
             try:
@@ -114,9 +143,10 @@ class Kiwoom:
                 self._sleep(min(30.0, 2.0 * 2**attempt))
                 continue
             self.calls += 1
-            if reply.status == 429:
-                last = "한도 초과(429)"
-                self._sleep(min(30.0, 1.0 * 2**attempt))
+            if over_limit(reply):
+                # 한도는 초 단위라 조금만 쉬어도 풀리지만, 다른 명령이 같이 부르고 있을 수 있어 점점 길게 쉬어요
+                last = "한도 초과"
+                self._sleep(min(30.0, 2.0 * 2**attempt))
                 continue
             return reply
         raise KiwoomError(f"키움 {last}가 5번 계속돼요. 잠시 뒤 다시 돌리면 빈 날짜만 이어 받아요.")
@@ -156,7 +186,7 @@ class Kiwoom:
             (응답 몸통, 다음 쪽 next-key). 다음 쪽이 없으면 next-key는 None이에요.
 
         Raises:
-            KiwoomError: 상태가 200이 아니거나 return_code가 0이 아닐 때, 429·네트워크 오류가 5번 계속될 때.
+            KiwoomError: 상태가 200이 아니거나 return_code가 0이 아닐 때, 한도 초과·네트워크 오류가 5번 계속될 때.
         """
         headers = {"authorization": f"Bearer {self.token()}", "api-id": api_id}
         if next_key:
