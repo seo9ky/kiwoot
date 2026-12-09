@@ -208,7 +208,7 @@ GitHub 검사는 `npm ci` → `lint` → `typecheck` → `test`를 돌려요.
 ### 화면의 '시연용' 표시 (12/9 석이가 정함)
 
 - 화면에 보이거나 화면 읽기 프로그램이 읽는 '시연용' 글은 모두 뺐어요(03 · 04 영웅문S# 기존 영역의 태그, 05 · 07의 확인용 둥지 태그, 보유 정렬 안내 줄, 가입 3의 계좌 이름은 '위탁종합 계좌'). 값이 지어낸 것이라는 사실은 코드 주석 · `lib/demo-community.ts` · `lib/demo-holdings.ts` · `docs/decisions.md`에 남겨요.
-- 확인용 1번 둥지('화면 확인용 둥지', `source_ref`가 `demo-`)의 '시연용' 분기도 화면에서 뺐어요. 둥지 자체는 관리자가 지우기 전까지 DB에 남아 있어요(`lib/nests.ts`의 `isDemo`는 그대로).
+- 화면 확인용 가짜 1번 둥지(`source_ref`가 `demo-`)는 12/9 석이가 DB에서 지웠어요. 그 둥지를 가르던 `lib/nests.ts`의 `isDemo`도 뺐고, 둥지를 만들고 비우던 `supabase/seed/demo_nest.sql` · `clear_demo_chat.sql`도 지웠어요.
 - 가상 이용자의 채팅 · 투표 · 모이 · 하트 · 스크랩은 '시연 커뮤니티 채우기 기획서'(노션 · Claude 문서)대로 DB에 실제 줄로 넣어요. 화면은 지금처럼 DB가 센 값을 읽어요.
 
 ## 지킬 것
