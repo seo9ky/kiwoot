@@ -85,6 +85,18 @@ class CheckAnswerTest(unittest.TestCase):
             self.assertEqual(why, want)
 
 
+class LongTextTest(unittest.TestCase):
+    LONG = {**US, "original_text": "x " * 3000}
+
+    def test_long_document_needs_no_translation(self):
+        label, why = check_answer(self.LONG, good(korean_text="모델이 낸 번역"), IDS)
+        self.assertEqual((why, label.korean_text, label.topic), ("", "", "trade"))
+
+    def test_message_says_skip_translation_only_when_long(self):
+        self.assertIn("번역은 받지 않아", user_message(self.LONG))
+        self.assertNotIn("번역은 받지 않아", user_message(US))
+
+
 class FakeClaude:
     def __init__(self, answers):
         self.answers, self.calls = answers, []

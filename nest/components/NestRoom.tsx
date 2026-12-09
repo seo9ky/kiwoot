@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { draftNickname, savedNickname } from "@/lib/nickname";
 import {
   ChatSheet,
   SHEET_HEIGHT,
   type SheetMode,
 } from "@/components/ChatSheet";
 import { SignalBoard, type StockRow } from "@/components/SignalBoard";
+import { InputBar, type Blocked } from "@/components/chat/InputBar";
 import { goBack } from "@/lib/nav-history";
 import type { TallyRow } from "@/lib/tally";
 
 // 05 열린 둥지의 몸통: 게시물과 관련 종목 카드, 아래의 실시간 채팅 시트.
 // 시트 높이(05 반쯤 · 06 펼침 · 05-5 내림)를 여기서 들고 있어요.
+// 07 닫힌 둥지는 채팅 시트를 그리지 않아요(12/8 석이: 닫힌 둥지의 채팅은 누구에게도 보이지 않음).
+// 리포트(게시물 · 신호 · 공시)와 투표 결과만 보이고, 화면 맨 아래에 열린 둥지와 같은 입력 줄을 잠가 둬요
+// (12/8 석이 요청. 키무새 안내 줄과 '투표 마감 · N명 참여'는 뺐어요).
 export function NestRoom({
   nestId,
   open,
@@ -21,7 +26,6 @@ export function NestRoom({
   closedNote,
   stocks,
   minCases,
-  voters,
   initialTally,
   isDemo,
   post,
@@ -32,44 +36,88 @@ export function NestRoom({
   closedNote: string;
   stocks: StockRow[];
   minCases: number;
-  voters: number | null; // 닫힌 둥지에서 결과에 센 표를 낸 사람 수(없으면 null)
   initialTally: TallyRow[] | null; // 닫힌 둥지의 투표 결과(서버가 미리 읽음, 못 읽었으면 null)
   isDemo: boolean;
   post: ReactNode;
 }) {
-  // 닫힌 둥지는 채팅 기록을 바로 읽게 시트를 펼친 채로 시작해요(12/7 석이 요청).
-  const [mode, setMode] = useState<SheetMode>(open ? "half" : "full");
-  const bottom = mode === "mini" ? SHEET_HEIGHT.mini : SHEET_HEIGHT.half;
+  const [mode, setMode] = useState<SheetMode>("half");
+  const bottom = !open
+    ? CLOSED_BAR_HEIGHT
+    : mode === "mini"
+      ? SHEET_HEIGHT.mini
+      : SHEET_HEIGHT.half;
 
   return (
     <>
+      {/* 07 닫힌 둥지는 화면을 고정하고 관련 종목 목록만 스크롤해요(12/8 석이 요청).
+          data-fixed-room이 있으면 둥지 화면의 main이 화면 높이로 묶여요(page.tsx). 창이 아주 낮아
+          카드가 최소 높이(280px)도 못 받으면 이 칸이 대신 스크롤돼요. */}
       <div
-        className="flex flex-col gap-[8px] px-[19px] pt-[12px] max-[400px]:px-[12px]"
+        data-fixed-room={open ? undefined : ""}
+        className={`flex flex-col gap-[8px] px-[19px] pt-[12px] max-[400px]:px-[12px] ${
+          open ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+        }`}
         style={{
           paddingBottom: `calc(${bottom + 8}px + env(safe-area-inset-bottom))`,
         }}
       >
-        {post}
+        <div className="shrink-0">{post}</div>
         <SignalBoard
           nestId={nestId}
           open={open}
           stocks={stocks}
           minCases={minCases}
-          voters={voters}
           initialTally={initialTally}
-          expanded={mode === "mini"}
+          expanded={!open || mode === "mini"}
           isDemo={isDemo}
         />
       </div>
-      <ChatSheet
-        nestId={nestId}
-        open={open}
-        closesAt={closesAt}
-        closedNote={closedNote}
-        mode={mode}
-        onMode={setMode}
-      />
+      {!open && <ClosedInputBar />}
+      {open && (
+        <ChatSheet
+          nestId={nestId}
+          open={open}
+          closesAt={closesAt}
+          closedNote={closedNote}
+          mode={mode}
+          onMode={setMode}
+        />
+      )}
     </>
+  );
+}
+
+// 07 닫힌 둥지의 잠긴 입력창: 열린 둥지의 입력 줄(InputBar)을 그대로 쓰고, 막힌 모양(자물쇠 + 안내)으로 둬요(12/8 석이 요청).
+// 입력 줄 높이는 54px(위 선 1 + 위아래 8 + 38)예요.
+const CLOSED_BAR_HEIGHT = 54;
+const CLOSED: Blocked = { kind: "closed" };
+const noop = () => {};
+
+function ClosedInputBar() {
+  // 내 프로필 그림: 열린 둥지 입력창과 같은 닉네임(정해졌으면 그것, 아니면 이 브라우저의 임시 닉네임)으로 골라요.
+  const [nickname, setNickname] = useState("");
+  useEffect(() => {
+    const t = setTimeout(
+      () => setNickname(savedNickname() ?? draftNickname()),
+      0,
+    );
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px] bg-white pb-[env(safe-area-inset-bottom)]">
+      <InputBar
+        nickname={nickname}
+        locked
+        editorOpen={false}
+        onToggleEditor={noop}
+        onNickname={noop}
+        text=""
+        onText={noop}
+        blocked={CLOSED}
+        pending={false}
+        onSubmit={noop}
+      />
+    </div>
   );
 }
 

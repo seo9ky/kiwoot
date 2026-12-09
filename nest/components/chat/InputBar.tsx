@@ -12,6 +12,7 @@ export type Blocked =
   | { kind: "freeze"; endsAt: string }
   | { kind: "mute"; endsAt: string }
   | { kind: "stop" }
+  | { kind: "closed" } // 07 닫힌 둥지(12/8 석이 요청: 열린 둥지와 같은 입력 줄을 잠가 둠)
   | { kind: "wait"; text: string }; // 로그인 전·로그인 실패 등
 
 function BlockedText({ blocked }: { blocked: Blocked }) {
@@ -29,6 +30,8 @@ function BlockedText({ blocked }: { blocked: Blocked }) {
     );
   if (blocked.kind === "stop")
     return <>채팅 정지 중이에요 · 둥지가 닫힐 때까지</>;
+  if (blocked.kind === "closed")
+    return <>둥지가 닫혀 이제는 채팅할 수 없어요</>;
   return <>{blocked.text}</>;
 }
 
@@ -127,9 +130,18 @@ export function InputBar({
         </button>
         {blocked ? (
           <p
-            className="flex min-h-[38px] min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f3f4f8] py-[6px] pr-[12px] pl-[10px] text-[14px] leading-[20px] text-[#001e5a]"
+            className={`flex min-h-[38px] min-w-0 flex-1 items-center gap-[8px] rounded-[19px] bg-[#f3f4f8] py-[6px] pr-[12px] text-[14px] leading-[20px] text-[#001e5a] ${
+              blocked.kind === "closed" ? "pl-[6px]" : "pl-[10px]"
+            }`}
             aria-live="polite"
           >
+            {/* 07 닫힌 둥지: 열린 둥지 입력칸처럼 맨 왼쪽에 내 프로필 그림(12/8 석이 요청) */}
+            {blocked.kind === "closed" && nickname && (
+              <Avatar
+                nickname={nickname}
+                className="size-[26px] shrink-0 rounded-full object-cover"
+              />
+            )}
             {blocked.kind !== "wait" && (
               <img
                 src={

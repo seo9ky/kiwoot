@@ -18,7 +18,7 @@ test("SEC: 요약이 없으면 항목 이름, 9.01은 다른 항목이 있으면
   const [d] = toDisclosures([sec]);
   assert.equal(d.headline, "실적 발표");
   assert.equal(d.form, "8-K");
-  assert.equal(disclosureMeta(d), "8-K · Item 2.02, 9.01 · 2026.11.17 접수");
+  assert.deepEqual(disclosureMeta(d), { date: "2026.11.17 접수", form: "8-K · Item 2.02, 9.01" });
   assert.deepEqual(secItemNames(["9.01"]), ["재무제표 · 첨부 서류"]);
   assert.deepEqual(secItemNames(["9.99"]), ["항목 9.99"]);
 });
@@ -34,7 +34,7 @@ test("DART: 보고서명이 제목 대신, 작은 줄에도 보고서명", () =>
     { ...sec, source: "dart", title: "주요사항보고서(자기주식취득결정)", items: null, filed_at: "2026-11-16T15:00:00Z", url: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=1" },
   ]);
   assert.equal(d.headline, "주요사항보고서(자기주식취득결정)");
-  assert.equal(disclosureMeta(d), "주요사항보고서(자기주식취득결정) · 2026.11.17 접수");
+  assert.deepEqual(disclosureMeta(d), { date: "2026.11.17 접수", form: "주요사항보고서(자기주식취득결정)" });
 });
 
 test("이상한 줄은 빼요", () => {

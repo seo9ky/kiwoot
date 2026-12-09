@@ -4,6 +4,7 @@ import { CardActions } from "@/components/community/CardActions";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
 import { StoryRingSvg } from "@/components/MarkSeen";
+import { StoryRefresh, StoryRowMotion } from "@/components/StoryLive";
 import { remainingText, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
 import { parseSeen, SEEN_COOKIE } from "@/lib/seen";
@@ -18,7 +19,7 @@ import {
 } from "@/lib/stories";
 
 // 04 커뮤니티 탭의 '키웃키웃' 카드(피그마 04 '키무새 둥지 줄'). 영웅문S# 커뮤니티 탭에서 우리가 바꾸는 곳은 이 카드뿐이에요.
-// 규칙(피그마 04 메모): 열린 둥지 전부 | 닫힌 둥지 최근 5개. 안 들어가 본 둥지는 색 테두리 한 바퀴,
+// 규칙: 열린 둥지와 닫힌 둥지를 합쳐 최근에 열린 10개(12/8), 열린 둥지 | 닫힌 둥지 순. 안 들어가 본 둥지는 색 테두리 한 바퀴,
 // 들어가 본 둥지는 연회색 테두리. 열린 둥지에는 OPEN 뱃지가 붙어요.
 
 // 피그마의 '자동' 줄 높이는 Noto Sans KR에서 글자 크기의 1.2배예요. 브라우저의 normal(약 1.45배)을
@@ -146,13 +147,16 @@ export function KiwootCardView({
             지난 둥지 보기
           </Link>
         </RowMessage>
+        <StoryRefresh />
       </CardShell>
     );
   }
 
   return (
     <CardShell>
-      <div className={ROW}>
+      {/* 새 둥지가 열리면 10초 안에 맨 왼쪽에 '뿅' 생기고 나머지는 오른쪽으로 밀려요(12/8 석이, StoryLive.tsx) */}
+      <StoryRefresh />
+      <StoryRowMotion className={ROW}>
         {open.map((n) => (
           <Story key={n.id} nest={n} open now={now} seen={seen.has(n.id)} />
         ))}
@@ -166,7 +170,7 @@ export function KiwootCardView({
             seen={seen.has(n.id)}
           />
         ))}
-      </div>
+      </StoryRowMotion>
     </CardShell>
   );
 }
@@ -174,7 +178,11 @@ export function KiwootCardView({
 // 열린 둥지 | 닫힌 둥지 사이 세로선(원 가운데 높이)
 function Divider() {
   return (
-    <div className="flex flex-row items-end self-stretch" aria-hidden>
+    <div
+      data-story="divider"
+      className="flex flex-row items-end self-stretch"
+      aria-hidden
+    >
       <div className="relative h-full w-[2px] shrink-0">
         <div className="absolute bottom-[56px] left-0 h-[30px] w-[2px] rounded-[1px] bg-[#e0e0e8]" />
       </div>
@@ -217,6 +225,7 @@ function Story({
     <Link
       href={`/nest/${nest.id}`}
       aria-label={storyLabel(nest, open, now)}
+      data-story={nest.id}
       className="relative isolate flex w-[86px] shrink-0 flex-col items-center"
     >
       {/* 말풍선: 섹터 이름. 폭은 피그마와 같은 계산(bubbleBoxWidth)으로 정하고, 띄어쓰기·가운뎃점은

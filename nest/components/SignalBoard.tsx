@@ -92,7 +92,6 @@ export function SignalBoard({
   open,
   stocks,
   minCases,
-  voters,
   initialTally,
   expanded,
   isDemo,
@@ -101,7 +100,6 @@ export function SignalBoard({
   open: boolean;
   stocks: StockRow[];
   minCases: number;
-  voters: number | null; // 닫힌 둥지에서 투표한 사람 수(nest_people). 없으면 표 수로 대신해요
   initialTally: TallyRow[] | null; // 닫힌 둥지는 서버가 미리 읽어 와요
   expanded: boolean; // 채팅을 내린 상태(05-5): 종목 박스가 커져요
   isDemo: boolean;
@@ -217,26 +215,13 @@ export function SignalBoard({
 
   // 05-4·05-5: 보유순이면 시연용 보유 종목을 위로(나머지는 시가총액순 그대로).
   // 05-6: 이름에 검색어가 들어간 종목만 남겨요.
-  const sorted = open ? sortByHolding(stocks, sort) : stocks;
+  const sorted = sortByHolding(stocks, sort);
   const q = query.trim();
   const shown = q
     ? sorted.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()))
     : sorted;
-  const showHeld = open && sort !== "cap";
+  const showHeld = sort !== "cap";
   const anyHeld = showHeld && stocks.some((r) => isDemoHeld(r.name));
-  const votesTotal = Object.values(tally).reduce(
-    (s, t) => s + t.up + t.down,
-    0,
-  );
-  const footer =
-    voters != null
-      ? `${voters.toLocaleString("ko-KR")}명 참여`
-      : load === "loading"
-        ? "표를 세는 중…"
-        : load === "error"
-          ? "표를 불러오지 못했어요"
-          : `${votesTotal.toLocaleString("ko-KR")}표`;
-
   function closeSheet() {
     setSelected(null);
     rowRef.current?.focus();
@@ -244,7 +229,9 @@ export function SignalBoard({
 
   return (
     <>
-      <section className="relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px]">
+      <section
+        className={`relative flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] pt-[22px] pb-[14px] tracking-[-0.02em] max-[400px]:px-[16px] ${open ? "" : "min-h-[280px] flex-1"}`}
+      >
         <div className="flex flex-col gap-[6px]">
           <div className="flex min-h-[30px] flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] max-[400px]:gap-x-[6px]">
             {/* 12/8 석이 요청(설문 시안): 검색 · 필터 아이콘은 제목 줄 맨 오른쪽에, 하락 · 무반응 · 상승 머리글은 뺐어요. */}
@@ -287,8 +274,9 @@ export function SignalBoard({
                     />
                   </button>
                 ))}
-              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요. */}
-              {open && !(searching || q) && (
+              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요.
+                  닫힌 둥지에도 둬요(12/8 석이 요청). */}
+              {!(searching || q) && (
                 <SortMenu value={sort} onChange={setSort} />
               )}
             </div>
@@ -316,9 +304,17 @@ export function SignalBoard({
             이름에 &quot;{q}&quot;가 들어간 종목이 없어요.
           </p>
         ) : (
+          // 목록 스크롤(12/8 석이 요청):
+          // - 07 닫힌 둥지: 화면은 고정되고, 이 목록만 카드에 남은 높이 안에서 스크롤해요.
+          // - 채팅 시트를 반쯤 올린 05: 212px 상자 안에서 스크롤해요.
+          // - 채팅을 내린 05-5 · 검색 중: 상자 없이 화면 전체가 스크롤돼요.
           <ul
-            className={`flex flex-col overflow-y-auto overscroll-contain ${
-              expanded || q ? "" : "max-h-[212px]"
+            className={`flex flex-col ${
+              !open
+                ? "min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain"
+                : expanded || q
+                  ? ""
+                  : "max-h-[212px] touch-pan-y overflow-y-auto overscroll-y-contain"
             }`}
           >
             {shown.map((r, i) => {
@@ -382,12 +378,6 @@ export function SignalBoard({
               );
             })}
           </ul>
-        )}
-
-        {!open && (
-          <span className="text-[14px] leading-[19px] text-[#666]">
-            투표 마감 · {footer}
-          </span>
         )}
       </section>
 
@@ -601,14 +591,15 @@ function StockSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-40px)] w-full max-w-[440px] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-white pb-[calc(env(safe-area-inset-bottom)+12px)] tracking-[-0.02em] shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
+        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-40px)] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[28px] bg-white pb-[calc(env(safe-area-inset-bottom)+12px)] tracking-[-0.02em] shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex h-[16px] shrink-0 items-center justify-center">
           <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
         </div>
-        <div className="flex flex-col gap-[14px] px-[19px] pt-[4px] max-[400px]:px-[16px]">
-          <div className="flex items-center justify-between gap-[8px]">
+        {/* 시트는 화면에 고정하고, 모자라면 관련 공시 칸이 먼저 줄어요(12/9 석이 요청). 그래도 모자란 아주 낮은 화면만 이 칸이 스크롤해요. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-[14px] overflow-y-auto overscroll-contain px-[19px] pt-[4px] max-[400px]:px-[16px]">
+          <div className="flex shrink-0 items-center justify-between gap-[8px]">
             <div className="flex min-w-0 items-center gap-[8px]">
               <StockMark
                 stockId={row.stockId}
@@ -671,7 +662,12 @@ function StockSheet({
           />
 
           {/* 05-3: 영웅문S#에 원래 있는 종목방 자리 표시로 가요. */}
-          <StockRoomCard nestId={nestId} row={row} onOpen={onOpenRoom} />
+          <StockRoomCard
+            nestId={nestId}
+            row={row}
+            open={open}
+            onOpen={onOpenRoom}
+          />
 
           {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
           <p className="text-[14px] leading-[1.45] text-[#666]">
@@ -703,10 +699,12 @@ type RoomBrief = {
 function StockRoomCard({
   nestId,
   row,
+  open,
   onOpen,
 }: {
   nestId: number;
   row: StockRow;
+  open: boolean; // 닫힌 둥지는 채팅을 보여 주지 않아요(12/8, DB 변경 31번도 글을 주지 않음)
   onOpen: () => void;
 }) {
   const [brief, setBrief] = useState<RoomBrief | null>(null);
@@ -802,7 +800,7 @@ function StockRoomCard({
           <span className="truncate text-[18px] leading-[24px] font-semibold tracking-[-0.3px] text-[#222]">
             {row.name}
           </span>
-          {brief && (
+          {brief && open && (
             <span className="text-[15px] leading-[20px] text-[#999]">
               {brief.people.toLocaleString("ko-KR")}명 참여중
             </span>
@@ -827,7 +825,11 @@ function StockRoomCard({
       </span>
       {brief && (
         <span className="flex w-full items-center gap-[12px] rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
-          {brief.last ? (
+          {!open ? (
+            <span className="text-[14px] leading-[20px] text-[#999]">
+              닫힌 둥지의 대화는 볼 수 없어요
+            </span>
+          ) : brief.last ? (
             <>
               <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
                 {brief.last.nickname}

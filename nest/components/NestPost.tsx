@@ -78,28 +78,8 @@ export function NestPost({
         <FollowButton />
       </div>
 
-      {/* 'AI 요약' 표시는 '원문 보기' 링크처럼 제목 마지막 낱말 뒤에 이어 붙고, 넘치면 통째로 다음 줄로 가요(12/7 석이 요청).
-          영웅문S# 'AI says' 카드의 회색 느낌표 모양을 작게 줄였어요.
-          제목과의 틈(약 16px)은 여백이 아니라 넓힌 띄어쓰기라서, 다음 줄로 내려가면 앞 줄 끝에 남고 들여쓰기가 생기지 않아요. */}
       <h1 className="text-[20px] leading-[28px] font-bold break-keep text-[#222]">
         {country ? `${COUNTRY_NAME[country]}, ${title}` : title}
-        <span className="[word-spacing:11px]"> </span>
-        <span className="inline-flex translate-y-[-1px] items-center gap-[2px] align-middle text-[11px] leading-[14px] font-normal tracking-normal whitespace-nowrap text-[#999]">
-          <svg
-            aria-hidden
-            viewBox="0 0 16 16"
-            className="size-[11px]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <circle cx="8" cy="8" r="6.6" />
-            <path d="M8 4.6v4.2" />
-            <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
-          </svg>
-          AI 요약
-        </span>
       </h1>
 
       {bullets.map((b, i) => (
@@ -119,8 +99,8 @@ export function NestPost({
 
       {sourceUrl && bullets.length === 0 && <SourceLink href={sourceUrl} />}
 
-      {sectors.length > 0 && (
-        <ul className="flex flex-wrap gap-[6px]">
+      <div className="flex items-start justify-between gap-[8px]">
+        <ul className="flex min-w-0 flex-wrap gap-[6px]">
           {sectors.map((s) => (
             <li
               key={s}
@@ -140,9 +120,10 @@ export function NestPost({
             </li>
           ))}
         </ul>
-      )}
+        <AiBadge />
+      </div>
 
-      <PostActions nestId={nestId} open={open} />
+      <PostActions nestId={nestId} />
     </article>
   );
 }
@@ -187,5 +168,28 @@ function SourceLink({ href }: { href: string }) {
     >
       {SOURCE_TEXT}
     </a>
+  );
+}
+
+// 'AI 요약' 표시: 섹터 알약 줄의 맨 오른쪽, 첫 줄 알약 높이(29px)에 맞춰 둬요(12/8 석이 요청. 전에는 제목 끝에 이어 붙음).
+// 영웅문S# 'AI says' 카드의 회색 느낌표 모양을 작게 줄였어요.
+function AiBadge() {
+  return (
+    <span className="flex h-[29px] shrink-0 items-center gap-[2px] text-[11px] leading-[14px] whitespace-nowrap text-[#999]">
+      <svg
+        aria-hidden
+        viewBox="0 0 16 16"
+        className="size-[11px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      >
+        <circle cx="8" cy="8" r="6.6" />
+        <path d="M8 4.6v4.2" />
+        <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
+      </svg>
+      AI 요약
+    </span>
   );
 }
