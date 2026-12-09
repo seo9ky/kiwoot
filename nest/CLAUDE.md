@@ -7,7 +7,7 @@
 ## 앱 (12/6 뼈대)
 
 - Next.js 16.5(App Router) + TypeScript + Tailwind CSS 4. 패키지 이름 `kiwoot-nest`.
-- Vercel 프로젝트 `kiwoot-nest`, Root Directory는 `nest`, 함수 지역은 서울(`vercel.json`의 `icn1`). 배포는 석이가 해요.
+- Vercel 프로젝트 `kiwoot-nest`, Root Directory는 `nest`, 함수 지역은 서울(`vercel.json`의 `icn1`). `main`에 합쳐지면 Vercel이 대표 주소에 저절로 배포해요. 12/9부터 팀원의 PR은 검사가 통과하면 저절로 합쳐져요(루트 `CLAUDE.md` 3절 3번).
 - `report/`, `keeper/` 가지의 push로는 웹을 배포하지 않아요(`vercel.json`의 `git.deploymentEnabled`). 웹을 고치는 일은 `nest/` 가지에서 해요. Vercel은 12/6 19:30쯤 Pro(팀 `seo9ky-team`)로 바꿨어요. 그 전 무료 요금제의 하루 100번 한도에 12/6 여러 번 걸렸어요.
 - 로그인·DB·실시간은 Supabase(가안). 실시간 채팅은 Supabase Realtime의 Broadcast.
 - 05 · 07 · 08 · 14 화면의 머리 줄(뒤로 · 제목 · 더보기)은 높이 44px이에요(12/7 석이 요청, 애플 HIG 내비게이션 막대 기본 높이 · 누를 곳 최소 44pt). 피그마는 38px이에요. 03 · 04는 실제 영웅문S# 앱 모양에 맞춘 화면이라 38px 그대로 둬요. 03 · 04 · 05 · 07 · 08 · 14는 머리 줄 위에 8px을 더 비워요(12/7 석이 요청, 브라우저에서 화면 맨 위에 붙어 보여서. 높이 규격은 그대로이고 애플의 8pt 간격 단위에 맞춤). 그 위 상태 표시줄 자리는 전처럼 `env(safe-area-inset-top)`이에요.
