@@ -82,6 +82,7 @@ import {
   type MyPenalty,
   type MySanction,
 } from "@/components/chat/StatusCards";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바, 06-2 얼리기, 06-3 내 조치, 06-4 이의제기).
 // 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로, 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
@@ -1766,7 +1767,7 @@ export function ChatSheet({
                 <Empty text="채팅 서버 설정 전이에요." />
               )}
               {load === "loading" && lines.length === 0 && (
-                <Empty text="채팅을 불러오는 중…" />
+                <KimusaeLoading scene="chat" size={72} full={false} />
               )}
               {load === "error" && lines.length === 0 && (
                 <p className="px-[25px] py-[10px] text-[14px] text-[#999]">

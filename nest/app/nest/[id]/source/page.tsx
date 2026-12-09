@@ -4,6 +4,7 @@ import { DbNotice } from "@/components/Notice";
 import { NestHeader } from "@/components/NestRoom";
 import { getNestSource } from "@/lib/nests";
 import { parseNestId, postTime } from "@/lib/room";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 둥지 게시물의 '원문 보기'를 누르면 오는 화면(12/9 동동 요청, 석이 확인 필요 · 준법 검토 필요).
 // 전에는 바로 바깥 사이트(X 등)로 나갔는데, 이제 키웃키웃 안에서 원문을 읽기 좋은 줄 글로 보여요.
@@ -17,7 +18,7 @@ export default function NestSourcePage({ params }: PageProps<"/nest/[id]/source"
   return (
     <main className="flex min-h-dvh flex-1 flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+32px)]">
       <NestHeader />
-      <Suspense fallback={<p className="px-[24px] py-6 text-sm text-zinc-400">원문을 불러오는 중…</p>}>
+      <Suspense fallback={<KimusaeLoading scene="source" />}>
         <Body params={params} />
       </Suspense>
     </main>

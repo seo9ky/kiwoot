@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { loadNestSource } from "@/app/nest/[id]/source-actions";
 import type { NestSource } from "@/lib/nests";
 import { postTime } from "@/lib/room";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 게시물의 '원문 보기'(12/9 동동 요청, 석이 확인 필요 · 준법 검토 필요).
 // 누르면 바깥 사이트(X 등)로 나가지 않고, 둥지 위에 원문 화면이 겹쳐 떠요(주소는 그대로, 뒤로 누르면 둥지로).
@@ -216,9 +217,9 @@ function SourceScreen({
         )}
 
         {status === "loading" && (
-          <p className="mt-[26px] text-[15px] leading-[22px] text-[#999]">
-            원문을 불러오는 중…
-          </p>
+          <div className="mt-[18px]">
+            <KimusaeLoading scene="source" size={110} full={false} />
+          </div>
         )}
         {status === "failed" && (
           <p className="mt-[26px] text-[15px] leading-[22px] text-[#999]">

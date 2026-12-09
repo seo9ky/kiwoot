@@ -63,3 +63,54 @@ body {
     animation: none;
   }
 }
+
+/* 키무새 로딩 화면(12/10 석이 요청, components/KimusaeLoading.tsx). 움직임을 줄인 기기에서는 모두 멈춰요. */
+@keyframes kimu-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4%); }
+}
+@keyframes kimu-head {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-7deg); }
+  60% { transform: rotate(4deg); }
+}
+@keyframes kimu-wing {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes kimu-rise {
+  0% { transform: translateY(30%); opacity: 0; }
+  25%, 70% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-40%); opacity: 0; }
+}
+@keyframes kimu-pop {
+  0%, 100% { transform: scale(0.6); opacity: 0; }
+  20%, 75% { transform: scale(1); opacity: 1; }
+}
+@keyframes kimu-grow {
+  0% { transform: scaleX(0); }
+  40%, 85% { transform: scaleX(1); }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes kimu-flip {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  40%, 60% { transform: translate(-18%, -26%) rotate(-10deg); }
+}
+@keyframes kimu-dot {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.kimu-anim {
+  animation-duration: var(--kimu-d, 1.6s);
+  animation-delay: var(--kimu-delay, 0s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kimu-anim {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

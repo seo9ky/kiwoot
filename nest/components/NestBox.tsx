@@ -53,7 +53,11 @@ export function NestBox({
         </p>
       )}
 
-      <div className="flex flex-col gap-[8px] px-[16px] pt-[10px] pb-[12px]">
+      {/* 카드 칸은 남은 높이를 모두 쓰고, 페이지 번호는 맨 아래에 붙어요(12/10 석이 요청).
+          한 쪽은 언제나 두 칸 × 두 줄이고 두 줄 높이가 같아서 모든 카드 크기가 같아요(카드가 1~3장인 쪽도 같은 크기).
+          카드 내용이 한 줄 높이보다 길면 두 줄이 함께 그만큼 커지고, 그때는 화면이 스크롤돼요.
+          앞 · 지금 · 다음 쪽은 한 줄에 나란히 놓여 높이도 같아요(SwipePages의 items-stretch). */}
+      <div className="flex flex-1 flex-col gap-[8px] px-[16px] pt-[10px] pb-[4px]">
         {slice.length === 0 ? (
           <p className="px-[4px] py-[16px] text-[14px] text-[#999]">
             {emptyText(board, "닫힌", "아직 닫힌 둥지가 없어요.")}
@@ -64,7 +68,7 @@ export function NestBox({
             pages={pages}
             onPage={(p) => setPage(p)}
             renderPage={(p) => (
-              <div className="grid grid-cols-2 gap-[10px]">
+              <div className="grid flex-1 grid-cols-2 grid-rows-[1fr_1fr] gap-[10px]">
                 {shown.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE).map((e) => (
                   <BoxCard key={e.id} entry={e} board={board} />
                 ))}
@@ -238,7 +242,7 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
   const liked = board.liked(entry.id);
   const likes = board.likeCount(entry);
   return (
-    <div className="relative min-w-0">
+    <div className="relative h-full min-w-0">
       {entry.card}
       <button
         type="button"
@@ -391,7 +395,7 @@ function SwipePages({
   return (
     <div
       ref={box}
-      className="touch-pan-y overflow-hidden select-none"
+      className="flex flex-1 touch-pan-y flex-col overflow-hidden select-none"
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         if (sliding !== null) return;
@@ -451,7 +455,7 @@ function SwipePages({
       }}
     >
       <div
-        className="flex items-start"
+        className="flex flex-1 items-stretch"
         style={{
           gap: PAGE_GAP,
           transform: `translateX(calc(${-goal} * (100% + ${PAGE_GAP}px) + ${dx}px))`,
@@ -462,7 +466,7 @@ function SwipePages({
         {shown.map((p) => (
           <div
             key={p}
-            className="w-full shrink-0"
+            className="flex w-full shrink-0 flex-col"
             aria-hidden={p !== current || undefined}
             inert={p !== current || undefined}
           >
