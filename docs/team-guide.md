@@ -334,17 +334,18 @@ kiwoot/
 ### DB (`supabase/`)
 
 - 프로젝트 `kiwoot`(서울, Postgres 17, 무료 요금제: DB 0.5GB, 실시간 동시 접속 200)
-- DB 변경 1~34번을 적용했어요(12/9 저녁 확인). 번호는 `supabase/CLAUDE.md`의 적용 순서예요(migration 파일 32개와 seed 파일 2개). 마지막 34번은 `20261209120000_stock_disclosures_all.sql`(12/9 12:42 적용)이에요.
+- DB 변경 1~36번을 적용했어요(12/9 21:24 확인). 번호는 `supabase/CLAUDE.md`의 적용 순서예요(migration 파일 34개와 seed 파일 1개, 6번은 지운 seed 파일). 마지막 36번은 `20261209230000_crowd_activity.sql`(12/9 21:24 적용)이에요.
 
 | 묶음 | 테이블 |
 | - | - |
 | 기준 | `sectors`, `markets`, `stocks` |
 | 발언 | `statements`, `statement_sectors` |
 | 주가 · 반응 | `prices_daily`, `index_daily`, `reactions` |
-| 둥지 | `nests`, `nest_sectors`, `nest_similar`, `nest_signals`, `nest_likes` |
+| 둥지 | `nests`, `nest_sectors`, `nest_similar`, `nest_signals`, `nest_likes`, `nest_scraps` |
 | 참여 | `profiles`, `holdings`(시연용), `votes`, `chat_messages`, `chat_message_edits`, `chat_reports`, `chat_feeds`, `chat_feed_cancels` |
 | 관리 · 감독 | `penalties`, `sanctions`, `nest_freezes` |
 | 공시 | `disclosures` |
+| 가상 이용자 · 설정 | `crowd_users`(가상 이용자 명단), `stock_room_lines`(가상 종목방 채팅), `app_settings`(서버만) |
 
 - 화면은 채팅 · 벌점 · 조치 테이블을 직접 읽지 않고 DB 함수로만 다뤄요(`post_chat()`, `chat_page()`, `cast_vote()`, `vote_tally()`, `stock_room_brief()`, `stock_disclosures()` 등).
 - 신호에는 건수 칸만 있어요(점수 · 확률 칸 없음). 투표와 신호는 서로 읽지 않아요. 이용자의 성향을 담는 칸을 만들지 않아요.
