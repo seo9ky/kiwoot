@@ -308,6 +308,7 @@ export function ChatSheet({
   closedNote,
   mode,
   onMode,
+  halfHeight = null,
 }: {
   nestId: number;
   open: boolean;
@@ -315,6 +316,8 @@ export function ChatSheet({
   closedNote: string;
   mode: SheetMode;
   onMode: (m: SheetMode) => void;
+  // 반쯤 올린 높이(px, 홈 막대 자리 포함). NestRoom이 관련 종목 2종목 아래에 맞춰 재요(12/10). 없으면 SHEET_HEIGHT.half.
+  halfHeight?: number | null;
 }) {
   const router = useRouter();
   const [load, setLoad] = useState<"loading" | "ready" | "error" | "no_config">(
@@ -1551,7 +1554,7 @@ export function ChatSheet({
       start: sheet.getBoundingClientRect().height,
       heights: {
         mini: SHEET_HEIGHT.mini + pad,
-        half: SHEET_HEIGHT.half + pad,
+        half: halfHeight ?? SHEET_HEIGHT.half + pad,
         full: window.innerHeight,
       },
     };
@@ -1649,7 +1652,9 @@ export function ChatSheet({
   const sheetHeight =
     mode === "full"
       ? "calc(100dvh - env(safe-area-inset-top))"
-      : `calc(${SHEET_HEIGHT[mode]}px + env(safe-area-inset-bottom))`;
+      : mode === "half" && halfHeight !== null
+        ? `${halfHeight}px`
+        : `calc(${SHEET_HEIGHT[mode]}px + env(safe-area-inset-bottom))`;
 
   return (
     <section
