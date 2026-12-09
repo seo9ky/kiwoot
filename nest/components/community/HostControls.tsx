@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { markPost, parseHostPosts } from "@/lib/host-posts";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { AlertCenter, CommentSheet, ShareSheet, type DiscussionPost, type MyComment } from "./HostMenuScreens";
 import { Img } from "./Img";
@@ -170,16 +171,40 @@ export function FollowToggle({ name }: { name: string }) {
 
 // ── '지금 주목받고 있는 토론' 카드 아래 줄 ──────────────────────
 // 하트는 빨갛게 차고(수 +1), 스크랩은 보라색이 돼요. 색은 둥지 게시물(components/PostActions.tsx)과 같아요.
-// 이 화면을 보는 동안만 기억해요(시연용 값이라 DB · 브라우저에 남기지 않아요).
+// 누른 좋아요 · 스크랩과 내 댓글은 이 브라우저(localStorage `kiwoot-host-posts`, 계산은 lib/host-posts.ts)에 남겨요
+// (12/9 동동 요청: 프로필 홈의 '최근활동' · '투자정보' 탭에 보이게). 서버 · DB에는 쓰지 않아요.
+// 저장소가 막힌 환경에서는 이 탭에서만 기억해요. 01 설정 창의 '새 이용자로'에서 같이 지워요.
+const POSTS_KEY = "kiwoot-host-posts";
+const POSTS_EVENT = "kiwoot:host-posts";
+let postsMemory: string | null = null;
+
+function subscribePosts(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(POSTS_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(POSTS_EVENT, onChange);
+  };
+}
+const postsRaw = () => postsMemory ?? storageGet(POSTS_KEY) ?? "";
+
 export function DiscussionActions({ likes, comments, post }: { likes: string; comments: string; post: DiscussionPost }) {
-  const [liked, setLiked] = useState(false);
-  // 댓글 화면(12/9 동동 요청): 댓글 아이콘을 누르면 원문과 댓글이 있는 화면이 열려요. 내가 쓴 글은 이 카드가 화면에 있는 동안만 기억하고 수에 더해요.
+  // 서버에서는 모르니 아무것도 안 누른 모양으로 그려요.
+  const raw = useSyncExternalStore(subscribePosts, postsRaw, () => "");
+  const mark = useMemo(() => parseHostPosts(raw)[post.title], [raw, post.title]);
+  const liked = Boolean(mark?.liked);
+  const scrapped = Boolean(mark?.scrapped);
+  const mine: MyComment[] = mark?.comments ?? [];
+  const change = (c: { liked?: boolean; scrapped?: boolean; comment?: string }) => {
+    const next = JSON.stringify(markPost(parseHostPosts(postsRaw()), post, c, new Date().toISOString()));
+    postsMemory = storageSet(POSTS_KEY, next) ? null : next;
+    window.dispatchEvent(new Event(POSTS_EVENT));
+  };
+  // 댓글 화면(12/9 동동 요청): 댓글 아이콘을 누르면 원문과 댓글이 있는 화면이 열려요. 내가 쓴 글은 수에 더해요.
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [mine, setMine] = useState<MyComment[]>([]);
   const [closeComments] = useState(() => () => setCommentsOpen(false));
   const commentBase = Number(comments.replace(/,/g, ""));
   const commentShown = Number.isFinite(commentBase) ? (commentBase + mine.length).toLocaleString("ko-KR") : comments;
-  const [scrapped, setScrapped] = useState(false);
   const base = Number(likes.replace(/,/g, ""));
   const shown = Number.isFinite(base) ? (base + (liked ? 1 : 0)).toLocaleString("ko-KR") : likes;
   const sub = "whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px]";
@@ -188,7 +213,7 @@ export function DiscussionActions({ likes, comments, post }: { likes: string; co
     <div className="flex w-full shrink-0 items-center gap-[6px]">
       <button
         type="button"
-        onClick={() => setLiked((v) => !v)}
+        onClick={() => change({ liked: !liked })}
         aria-pressed={liked}
         aria-label={`하트 ${shown}`}
         className="relative flex shrink-0 items-center gap-[6px] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
@@ -221,12 +246,12 @@ export function DiscussionActions({ likes, comments, post }: { likes: string; co
         </span>
       </button>
       {commentsOpen && (
-        <CommentSheet post={post} count={commentShown} mine={mine} onAdd={(text) => setMine((m) => [...m, { text }])} onClosed={closeComments} />
+        <CommentSheet post={post} count={commentShown} mine={mine} onAdd={(text) => change({ comment: text })} onClosed={closeComments} />
       )}
       <span className="h-px min-w-px flex-[1_0_0]" />
       <button
         type="button"
-        onClick={() => setScrapped((v) => !v)}
+        onClick={() => change({ scrapped: !scrapped })}
         aria-pressed={scrapped}
         aria-label="스크랩"
         className="relative block shrink-0 after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"

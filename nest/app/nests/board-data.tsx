@@ -18,6 +18,7 @@ import { readTallies } from "@/lib/votes";
 import { storyRing } from "@/lib/stories";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안): 닫힌 둥지만, 최근에 닫힌 순서. 열린 둥지는 04 스토리 줄에서 들어가요.
+// 다만 스크랩해 둔 열린 둥지는 '스크랩한 둥지만'을 켰을 때 맨 앞에 같이 보여요(12/9 동동 요청, 석이 확인 필요).
 // 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_info)를 서버에서 미리 읽어요.
 export async function loadBox(): Promise<
   Result<{ entries: BoardEntry[]; sectors: string[]; today: string }>
@@ -35,13 +36,44 @@ export async function loadBox(): Promise<
   const closed = res.data
     .filter((n) => !isOpen(n.closesAt, n.closedAt, now))
     .sort(byClosed);
+  // 열린 둥지는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 것만 보여요(12/9 동동 요청, BoardParts.tsx).
+  // 열린 둥지의 투표 결과는 읽지 않아요(투표하기 전에 남의 표를 보여 주지 않는 원칙).
+  const open = res.data
+    .filter((n) => isOpen(n.closesAt, n.closedAt, now))
+    .sort(byOpened);
   const ids = closed.map((n) => n.id);
   const [tallies, likes] = await Promise.all([
     readTallies(ids),
-    nestLikes(ids),
+    nestLikes([...open.map((n) => n.id), ...ids]),
   ]);
 
-  const entries: BoardEntry[] = closed.map((n, i) => ({
+  const openEntries: BoardEntry[] = open.map((n) => ({
+    id: n.id,
+    open: true,
+    recent: true,
+    sectorNames: n.sectorNames,
+    day: seoulDay(n.openedAt),
+    keys: [
+      n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
+      n.isDemo ? "시연용" : "",
+      ...n.sectorNames,
+      n.title,
+      "열린",
+    ]
+      .join(" ")
+      .toLowerCase(),
+    card: (
+      <NestBoxCard
+        nest={n}
+        open
+        when={postTime(n.openedAt)}
+        ring={storyRing(true, seen.has(n.id))}
+        tally={null}
+        likes={likes.get(n.id) ?? null}
+      />
+    ),
+  }));
+  const closedEntries: BoardEntry[] = closed.map((n, i) => ({
     id: n.id,
     open: false,
     recent: true,
@@ -66,6 +98,8 @@ export async function loadBox(): Promise<
       />
     ),
   }));
+
+  const entries = [...openEntries, ...closedEntries];
 
   const sectors = sortSectors(
     sectorNames.length > 0

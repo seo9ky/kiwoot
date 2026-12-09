@@ -58,7 +58,10 @@ export function useBoard(entries: BoardEntry[]) {
   const terms = useMemo(() => parseSearch(query), [query]);
   const shown = entries.filter(
     (e) =>
-      matchesSearch(e, terms) && passesFilter(e, filter, { scraps, joined }),
+      // 열린 둥지는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 것만 보여요(12/9 동동 요청). 그 밖에는 닫힌 둥지만이에요.
+      (!e.open || (filter.scrapOnly && scraps.has(e.id))) &&
+      matchesSearch(e, terms) &&
+      passesFilter(e, filter, { scraps, joined }),
   );
   const active = filterCount(filter);
 
@@ -83,7 +86,7 @@ export function useBoard(entries: BoardEntry[]) {
 
 export type Board = ReturnType<typeof useBoard>;
 
-// 빈 목록 문구. 스크랩만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
+// 빈 목록 문구. 스크랩만 켜면 열린 · 닫힌 둥지가 함께 나와서 '닫힌'을 빼요(12/9 동동 요청). 스크랩만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
 export function emptyText(
   board: Board,
   kind: "열린" | "닫힌",
@@ -93,8 +96,8 @@ export function emptyText(
   const others = terms.length > 0 || active - Number(filter.scrapOnly) > 0;
   if (filter.scrapOnly)
     return others
-      ? `조건에 맞는 스크랩한 ${kind} 둥지가 없어요.`
-      : `스크랩한 ${kind} 둥지가 없어요.`;
+      ? "조건에 맞는 스크랩한 둥지가 없어요."
+      : "스크랩한 둥지가 없어요.";
   return others ? `조건에 맞는 ${kind} 둥지가 없어요.` : plain;
 }
 

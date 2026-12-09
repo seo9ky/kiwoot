@@ -90,14 +90,14 @@ export function NestPost({
             {sourceUrl && i === bullets.length - 1 && (
               <>
                 {" "}
-                <SourceLink href={sourceUrl} />
+                <SourceLink nestId={nestId} />
               </>
             )}
           </span>
         </p>
       ))}
 
-      {sourceUrl && bullets.length === 0 && <SourceLink href={sourceUrl} />}
+      {sourceUrl && bullets.length === 0 && <SourceLink nestId={nestId} />}
 
       <div className="flex items-start justify-between gap-[8px]">
         <ul className="flex min-w-0 flex-wrap gap-[6px]">
@@ -157,17 +157,17 @@ const SOURCE_TEXT = Array.from("원문 보기 >")
   .map((c) => (c === " " ? "\u00a0" : c))
   .join("\u2060");
 
-function SourceLink({ href }: { href: string }) {
+// 누르면 바깥 사이트로 나가지 않고 키웃키웃 안의 원문 화면(/nest/<id>/source)으로 가요(12/9 동동 요청, 석이 확인 필요).
+// 그 화면 맨 아래에 실제 게시물로 가는 링크가 있어요. 원문 주소가 있는 둥지에만 보여요(전과 같음).
+function SourceLink({ nestId }: { nestId: number }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Link
+      href={`/nest/${nestId}/source`}
       aria-label="원문 보기"
       className="relative text-[14px] leading-[19px] font-medium whitespace-nowrap text-[#6a42de] after:absolute after:inset-x-0 after:-inset-y-[12px] after:content-['']"
     >
       {SOURCE_TEXT}
-    </a>
+    </Link>
   );
 }
 
