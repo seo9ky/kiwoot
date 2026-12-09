@@ -513,7 +513,7 @@ export function MoreMenu() {
       {open && (
         <div role="dialog" aria-modal="true" aria-label="초기 홈 화면 설정" className="fixed inset-0 z-[80] mx-auto w-full max-w-[440px]">
           <button type="button" aria-label="닫기" onClick={() => setOpen(false)} className="absolute inset-0 block size-full bg-black/35" />
-          <div className="absolute top-[calc(env(safe-area-inset-top)+50px)] right-[16px] flex w-[270px] max-w-[calc(100%-32px)] flex-col rounded-[18px] bg-white px-[24px] pt-[24px] pb-[14px] shadow-[0px_6px_24px_0px_rgba(0,0,0,0.18)]">
+          <div className="absolute top-[calc(env(safe-area-inset-top)+56px)] right-[16px] flex w-[270px] max-w-[calc(100%-32px)] flex-col rounded-[18px] bg-white px-[24px] pt-[24px] pb-[14px] shadow-[0px_6px_24px_0px_rgba(0,0,0,0.18)]">
             <h2 className="pb-[10px] text-[20px] font-bold leading-[1.3] tracking-[-0.4px] text-[#222]">초기 홈 화면 설정</h2>
             <div role="radiogroup" aria-label="초기 홈 화면" className="flex flex-col pb-[8px]">
               {HOMES.map((h) => (

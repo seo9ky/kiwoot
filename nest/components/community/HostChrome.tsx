@@ -11,7 +11,7 @@ import { Img } from "./Img";
 
 export function AppHeader() {
   return (
-    <div className="flex h-[38px] w-full shrink-0 items-center justify-between pl-[15px] pr-[18.5px]">
+    <div className="flex h-[44px] w-full shrink-0 items-center justify-between pl-[15px] pr-[18.5px]">
       <Link
         href="/"
         aria-label="휴대폰 홈 화면으로"
