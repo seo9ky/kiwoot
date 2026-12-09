@@ -2,7 +2,6 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { serviceNow } from "./clock";
-import { nestPeople, type NestPeople } from "./people";
 import { splitStories } from "./stories";
 import { getSupabase } from "./supabase";
 
@@ -319,7 +318,7 @@ function safeUrl(url: string | null): string | null {
   }
 }
 
-// 08 · 14 둥지 카드: 둥지 + 시가총액 상위 3종목의 과거 신호 + 참여 인원 · 모이 · 채팅 수
+// 08 둥지 카드: 둥지 + 시가총액 상위 3종목의 과거 신호(참여 인원 · 모이 수는 12/10 석이 요청으로 카드에서 빼고 읽지도 않아요)
 export type BoardStock = {
   stockId: string; // 종목 로고(lib/stock-logos.ts)와 투표 결과(vote_tally)를 맞춰요
   name: string;
@@ -332,40 +331,9 @@ export type BoardStock = {
 export type NestBoardItem = NestCard & {
   topStocks: BoardStock[];
   stockCount: number; // 관련 종목 수(nest_signals 줄 수, 05 '관련 종목 N'과 같아요)
-  // 참여 인원(nest_people, DB 변경 20번). people은 투표 · 채팅 · 모이 가운데 하나라도 한 사람 수,
-  // voters는 닫힌 둥지에서 결과에 센 표를 낸 사람 수(열린 둥지는 null). 함수가 아직 없으면 null.
-  people: NestPeople | null;
-  // 20번 전의 DB에서만 써요: 닫힌 둥지에서 종목마다 받은 표를 더한 수('N표'). 그 밖에는 null.
-  votes: number | null;
-  // 모이 수 · 채팅 수(nest_activity, DB 변경 19번). 함수가 아직 없으면 null이라 카드에서 빼요.
-  activity: NestActivity | null;
 };
 
 export const BOARD_STOCKS = 3;
-
-export type NestActivity = { feeds: number; chats: number };
-
-// 둥지마다 모이 수와 채팅 수. 못 읽으면 빈 Map(화면은 수를 빼요).
-export async function nestActivity(
-  ids: number[],
-): Promise<Map<number, NestActivity>> {
-  const map = new Map<number, NestActivity>();
-  const db = getSupabase();
-  if (!db || ids.length === 0) return map;
-  const { data, error } = await db.rpc("nest_activity", { p_nest_ids: ids });
-  if (error) return map;
-  for (const r of (data ?? []) as {
-    nest_id: number;
-    feeds: number;
-    chats: number;
-  }[]) {
-    map.set(Number(r.nest_id), {
-      feeds: Number(r.feeds),
-      chats: Number(r.chats),
-    });
-  }
-  return map;
-}
 
 type BoardSignalRow = {
   nest_id: number;
@@ -414,31 +382,7 @@ async function readBoardSignals(
   return rows;
 }
 
-// 20번 전의 DB(nest_people 없음)에서만: 닫힌 둥지마다 vote_tally로 표를 더해요.
-async function closedVotes(
-  db: SupabaseClient,
-  ids: number[],
-): Promise<Map<number, number>> {
-  const tallies = await Promise.all(
-    ids.map((id) => db.rpc("vote_tally", { p_nest_id: id })),
-  );
-  const map = new Map<number, number>();
-  tallies.forEach((t, i) => {
-    if (t.error) return;
-    map.set(
-      ids[i],
-      ((t.data ?? []) as { up: number; down: number }[]).reduce(
-        (s, r) => s + Number(r.up) + Number(r.down),
-        0,
-      ),
-    );
-  });
-  return map;
-}
-
-export async function listNestBoard(
-  isClosed: (n: NestCard) => boolean,
-): Promise<Result<NestBoardItem[]>> {
+export async function listNestBoard(): Promise<Result<NestBoardItem[]>> {
   const base = await listNests("all");
   if (!base.ok) return base;
   const db = getSupabase();
@@ -446,18 +390,8 @@ export async function listNestBoard(
   const ids = base.data.map((n) => n.id);
   if (ids.length === 0) return { ok: true, data: [] };
 
-  const [signals, activity, people] = await Promise.all([
-    readBoardSignals(db, ids),
-    nestActivity(ids),
-    nestPeople(ids),
-  ]);
+  const signals = await readBoardSignals(db, ids);
   if (!signals) return { ok: false, reason: "error" };
-  // nest_people은 둥지마다 한 줄을 돌려줘요. 비어 있으면 함수가 없는 것(20번 전)이라 'N표'로 대신해요.
-  const closedIds = base.data.filter(isClosed).map((n) => n.id);
-  const votes =
-    people.size === 0 && closedIds.length > 0
-      ? await closedVotes(db, closedIds)
-      : new Map<number, number>();
 
   // 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목
   const byNest = new Map<number, BoardSignalRow[]>();
@@ -492,9 +426,6 @@ export async function listNestBoard(
           none: r.none_count,
         })),
         stockCount: rows.length,
-        people: people.get(n.id) ?? null,
-        votes: votes.get(n.id) ?? null,
-        activity: activity.get(n.id) ?? null,
       };
     }),
   };

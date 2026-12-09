@@ -20,7 +20,8 @@ import { storyRing } from "@/lib/stories";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안): 닫힌 둥지만, 최근에 닫힌 순서. 열린 둥지는 04 스토리 줄에서 들어가요.
 // 다만 스크랩해 둔 열린 둥지는 '스크랩한 둥지만'을 켰을 때 맨 앞에 같이 보여요(12/9 동동 요청, 석이 확인 필요).
-// 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_info), 스크랩 수(nest_scrap_many)를 서버에서 미리 읽어요.
+// 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_many), 스크랩 수(nest_scrap_many)를 서버에서 미리 읽어요.
+// 참여자 · 모이 수는 12/10 석이 요청으로 카드에서 빼서 읽지 않아요. '내가 누른 하트'는 브라우저가 읽어요(BoardParts의 useMyLikes).
 export async function loadBox(): Promise<
   Result<{ entries: BoardEntry[]; sectors: string[]; today: string }>
 > {
@@ -28,7 +29,7 @@ export async function loadBox(): Promise<
   await connection();
   const now = serviceNow();
   const [res, sectorNames] = await Promise.all([
-    listNestBoard((n) => !isOpen(n.closesAt, n.closedAt, now)),
+    listNestBoard(),
     listSectorNames(),
   ]);
   if (!res.ok) return res;
@@ -57,6 +58,7 @@ export async function loadBox(): Promise<
     sectorNames: n.sectorNames,
     day: seoulDay(n.openedAt),
     scraps: scraps.get(n.id) ?? null,
+    likes: likes.get(n.id) ?? null,
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
       ...n.sectorNames,
@@ -83,6 +85,7 @@ export async function loadBox(): Promise<
     sectorNames: n.sectorNames,
     day: seoulDay(n.openedAt),
     scraps: scraps.get(n.id) ?? null,
+    likes: likes.get(n.id) ?? null,
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
       ...n.sectorNames,

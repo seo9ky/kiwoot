@@ -10,12 +10,15 @@ import type { StoryRing } from "@/lib/stories";
 import type { TallyRow } from "@/lib/tally";
 
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
-// 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 참여자 · 모이 · 채팅 수 → 섹터 칩(둘 + '+N')
+// 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 섹터 칩(모두, 여러 줄로 감김)
 //       → 관련 종목 칸(시가총액 위 2종목, 종목마다 과거 시그널 · 투표 결과) → 하트 수.
+// 참여자 · 모이 수는 12/10 석이 요청으로 뺐어요(닫힌 둥지의 채팅은 보이지 않아서 12/8에 채팅 수를 먼저 뺐어요).
+// 섹터는 '+N'으로 줄이지 않고 모두 보여요(12/10 석이 요청). 칩이 많아 카드가 길어지면 같은 줄의 카드는
+// 격자 줄 높이에 맞춰 늘고(NestBox의 grid, 카드는 h-full), 늘어난 만큼은 관련 종목 칸(flex-1)이 받아요.
 // 스크랩(책갈피)은 카드 링크 밖의 버튼이라 NestBox가 카드 오른쪽 아래에 얹어요. 그 옆 스크랩 수(nest_scrap_many)도 NestBox가 그려요.
-// 수는 모두 DB가 센 값이에요: 참여자 nest_people, 모이 nest_activity, 하트 nest_like_info, 투표 vote_tally.
-// 닫힌 둥지의 채팅은 보이지 않아서(12/8 석이) 채팅 수도 보여 주지 않아요.
-// 못 읽은 수는 빼요(지어낸 숫자 금지).
+// 수는 모두 DB가 센 값이에요: 하트 nest_like_many, 투표 vote_tally. 못 읽은 수는 빼요(지어낸 숫자 금지).
+// 하트도 카드 링크 밖의 버튼이라 NestBox가 왼쪽 아래에 얹어요(12/10 석이: 하트만 눌러도 둥지로 들어가던 것을 고침).
+// 내가 누른 둥지만 빨갛게 채워요(12/10 석이: 둥지 게시물과 다르게 보이던 것을 고침).
 
 const BLUE = "#1c4fde";
 const PINK = "#e22d72";
@@ -37,9 +40,6 @@ export function NestBoxCard({
   likes: number | null;
 }) {
   const stocks = nest.topStocks.slice(0, BOX_STOCKS);
-  const shownSectors = nest.sectorNames.slice(0, 2);
-  const moreSectors = nest.sectorNames.length - shownSectors.length;
-  const people = nest.people?.people ?? null;
   // 닫힌 둥지의 결과에 그 종목 줄이 없으면 표가 없는 것이에요(vote_tally_many는 표가 있는 줄만 줘요).
   const tallyOf = (id: string): TallyRow | null =>
     tally
@@ -55,7 +55,7 @@ export function NestBoxCard({
   return (
     <Link
       href={`/nest/${nest.id}`}
-      aria-label={cardLabel(nest, when, people, likes, stocks, tallyOf, open)}
+      aria-label={cardLabel(nest, when, likes, stocks, tallyOf, open)}
       className="flex h-full w-full flex-col rounded-[20px] bg-white px-[11px] pt-[12px] pb-[10px] tracking-[-0.02em]"
     >
       <div className="flex items-center gap-[8px]">
@@ -98,40 +98,28 @@ export function NestBoxCard({
         {nest.title}
       </p>
 
-      <div className="mt-[6px] flex items-center gap-[8px] text-[11px] leading-[14px] whitespace-nowrap text-[#777]">
-        {people !== null && (
-          <Count icon="/figma/06/icon-people.svg" n={people} />
-        )}
-        {nest.activity && (
-          <Count icon="/figma/06/icon-moi.svg" n={nest.activity.feeds} />
-        )}
-      </div>
-
-      <div className="mt-[7px] flex gap-[4px] overflow-hidden">
-        {shownSectors.map((s) => (
-          <span
-            key={s}
-            className="flex h-[22px] shrink-0 items-center gap-[2px] rounded-[11px] bg-[#f0ebfc] pr-[7px] pl-[5px] text-[11px] font-medium whitespace-nowrap text-[#5b3fd6]"
-          >
-            {sectorIcon(s) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={sectorIcon(s)!}
-                alt=""
-                width={14}
-                height={14}
-                className="size-[14px] shrink-0"
-              />
-            )}
-            {s}
-          </span>
-        ))}
-        {moreSectors > 0 && (
-          <span className="flex h-[22px] shrink-0 items-center rounded-[11px] bg-[#f0ebfc] px-[7px] text-[11px] font-medium text-[#8a76d6]">
-            +{moreSectors}
-          </span>
-        )}
-      </div>
+      {nest.sectorNames.length > 0 && (
+        <div className="mt-[7px] flex flex-wrap gap-[4px]">
+          {nest.sectorNames.map((s) => (
+            <span
+              key={s}
+              className="flex h-[22px] max-w-full min-w-0 items-center gap-[2px] rounded-[11px] bg-[#f0ebfc] pr-[7px] pl-[5px] text-[11px] font-medium whitespace-nowrap text-[#5b3fd6]"
+            >
+              {sectorIcon(s) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={sectorIcon(s)!}
+                  alt=""
+                  width={14}
+                  height={14}
+                  className="size-[14px] shrink-0"
+                />
+              )}
+              <span className="min-w-0 truncate">{s}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="mt-[8px] flex flex-1 flex-col rounded-[12px] bg-[#f8f7fc] px-[8px] pt-[7px] pb-[3px]">
         <span className="text-[11.5px] leading-[16px] font-bold text-[#222]">
@@ -157,33 +145,9 @@ export function NestBoxCard({
         )}
       </div>
 
-      {/* 아래 줄: 하트 수(읽기만). 오른쪽 책갈피 자리는 NestBox의 스크랩 버튼이 차지해요. */}
-      <div className="mt-[8px] flex h-[22px] items-center gap-[3px] px-[2px] text-[12px] text-[#666]">
-        {likes !== null && (
-          <>
-            <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
-              <path
-                d="M12 20.3s-7.6-4.6-8.9-9.6C2.3 7.5 4.3 4.6 7.4 4.6c1.9 0 3.5 1 4.6 2.6 1.1-1.6 2.7-2.6 4.6-2.6 3.1 0 5.1 2.9 4.3 6.1-1.3 5-8.9 9.6-8.9 9.6Z"
-                fill={likes > 0 ? "#ff4d6d" : "none"}
-                stroke={likes > 0 ? "#ff4d6d" : "#999"}
-                strokeWidth="1.7"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {likes.toLocaleString("ko-KR")}
-          </>
-        )}
-      </div>
+      {/* 아래 줄 자리: 하트(왼쪽) · 책갈피(오른쪽)는 카드 링크 밖의 버튼이라 NestBox가 이 자리에 얹어요. */}
+      <div aria-hidden className="mt-[8px] h-[22px]" />
     </Link>
-  );
-}
-
-function Count({ icon, n }: { icon: string; n: number }) {
-  return (
-    <span className="flex items-center gap-[3px]">
-      <Img src={icon} width={12} height={12} className="size-[12px] shrink-0" />
-      {n.toLocaleString("ko-KR")}
-    </span>
   );
 }
 
@@ -323,7 +287,6 @@ function Bar({ parts }: { parts: [number, string][] }) {
 function cardLabel(
   nest: NestBoardItem,
   when: string,
-  people: number | null,
   likes: number | null,
   stocks: BoardStock[],
   tallyOf: (id: string) => TallyRow | null,
@@ -345,10 +308,6 @@ function cardLabel(
     `${open ? "열린" : "닫힌"} 둥지 ${nest.title}`,
     country,
     `${when} 열림`,
-    people !== null ? `참여 ${people}명` : null,
-    nest.activity
-      ? `모이 ${nest.activity.feeds}`
-      : null,
     nest.sectorNames.length > 0 ? `섹터 ${nest.sectorNames.join(", ")}` : null,
     `관련 종목 ${nest.stockCount}`,
     ...stockText,

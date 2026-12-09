@@ -6,7 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import {
   BoardFilterSheet,
@@ -22,6 +24,7 @@ import {
 } from "@/lib/board-filter";
 import { readJoined, readScraps, setScrap } from "@/lib/marks";
 import { saveScrap } from "@/lib/scrap-db";
+import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 08 둥지 보관함이 쓰는 것: 검색 · 조회 조건 · 스크랩(표시는 이 브라우저에, 12/10부터 DB에도 남기고 수는 DB가 세요).
 export type BoardEntry = {
@@ -32,6 +35,7 @@ export type BoardEntry = {
   sectorNames: string[];
   day: string; // 둥지가 열린 날(서울 날짜 "2026-12-06")
   scraps?: number | null; // DB가 센 스크랩 수(nest_scrap_many). 못 읽으면 null이라 빼요
+  likes?: number | null; // DB가 센 하트 수(nest_like_many). 못 읽으면 null이라 빼요
   card: ReactNode;
 };
 
@@ -45,6 +49,8 @@ export function useBoard(entries: BoardEntry[]) {
   const [scrapCounts, setScrapCounts] = useState<Record<number, number>>({});
   const scrapSeq = useRef<Record<number, number>>({});
   const filterButton = useRef<HTMLButtonElement>(null);
+  const [myLikes, setMyLikes] = useMyLikes(entries);
+  const likeBusy = useRef<Set<number>>(new Set());
 
   // 스크랩 · 참여 표시는 이 브라우저에만 있어요(lib/marks.ts).
   useEffect(() => {
@@ -97,7 +103,97 @@ export function useBoard(entries: BoardEntry[]) {
     shown,
     active,
     searching: terms.length > 0 || active > 0,
+    liked: (id: number): boolean => myLikes?.mine.has(id) ?? false,
+    likeCount: (entry: BoardEntry): number | null =>
+      myLikes?.counts.get(entry.id) ?? entry.likes ?? null,
+    // 카드 왼쪽 아래 하트(12/10 석이: 하트만 누르면 둥지로 들어가지 않고 공감 · 취소만 해요).
+    // 둥지 게시물(PostActions)과 같은 set_nest_like를 불러요. 처음 누를 때 익명 로그인을 만들어요(게시물 하트와 같음).
+    // 수와 채움은 DB가 돌려준 값만 써요. 못 남기면 그대로예요.
+    toggleLike: (id: number) => {
+      if (likeBusy.current.has(id)) return;
+      const db = getSupabaseBrowser();
+      if (!db) return;
+      likeBusy.current.add(id);
+      const next = !(myLikes?.mine.has(id) ?? false);
+      void (async () => {
+        try {
+          const token = await ensureSignedIn(db);
+          if (!token) return;
+          const { data, error } = await db.rpc("set_nest_like", {
+            p_nest_id: id,
+            p_on: next,
+          });
+          const res = data as {
+            ok: boolean;
+            liked?: boolean;
+            likes?: number | string;
+          } | null;
+          if (error || !res?.ok) return;
+          const likes = Number(res.likes);
+          setMyLikes((prev) => {
+            const mine = new Set(prev?.mine ?? []);
+            const counts = new Map(prev?.counts ?? []);
+            if (res.liked) mine.add(id);
+            else mine.delete(id);
+            if (Number.isFinite(likes)) counts.set(id, likes);
+            return { mine, counts };
+          });
+        } catch {
+          // 못 남기면 그대로예요.
+        } finally {
+          likeBusy.current.delete(id);
+        }
+      })();
+    },
   };
+}
+
+// 이 브라우저 이용자가 하트를 누른 둥지(08 카드의 하트, 12/10 석이: 카드는 누구든 하트가 있으면 빨갛게 채워서
+// 둥지 게시물(PostActions, 내가 눌렀을 때만 채움)과 다르게 보였어요).
+// 카드는 서버가 로그인 없이 그려서 '내가 눌렀는지'를 몰라요. 그래서 이 브라우저에 로그인(익명 계정)이 이미 있을 때만
+// nest_like_many(DB 변경 33번)를 한 번 불러 mine과 하트 수를 받아요. 보기만으로 익명 계정을 만들지 않아요(ensureSignedIn을 부르지 않음).
+// 로그인이 없거나 못 읽으면 null이라 카드는 빈 하트 + 서버가 읽은 수 그대로예요.
+export type MyLikes = { mine: Set<number>; counts: Map<number, number> };
+
+function useMyLikes(
+  entries: BoardEntry[],
+): [MyLikes | null, Dispatch<SetStateAction<MyLikes | null>>] {
+  const [myLikes, setMyLikes] = useState<MyLikes | null>(null);
+  const idKey = entries.map((e) => e.id).join(",");
+  useEffect(() => {
+    const db = getSupabaseBrowser();
+    const ids = idKey ? idKey.split(",").map(Number) : [];
+    if (!db || ids.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: auth } = await db.auth.getSession();
+        if (cancelled || !auth.session) return;
+        const { data, error } = await db.rpc("nest_like_many", {
+          p_nest_ids: ids,
+        });
+        if (cancelled || error) return;
+        // 하트가 있는 둥지만 와요. 나머지는 0하트 · 안 누름이에요.
+        const mine = new Set<number>();
+        const counts = new Map<number, number>(ids.map((id) => [id, 0]));
+        for (const r of (data ?? []) as {
+          nest_id: number;
+          likes: number;
+          mine: boolean | null;
+        }[]) {
+          counts.set(Number(r.nest_id), Number(r.likes));
+          if (r.mine) mine.add(Number(r.nest_id));
+        }
+        setMyLikes({ mine, counts });
+      } catch {
+        // 못 읽으면 빈 하트 + 서버가 읽은 수 그대로예요.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [idKey]);
+  return [myLikes, setMyLikes];
 }
 
 export type Board = ReturnType<typeof useBoard>;
