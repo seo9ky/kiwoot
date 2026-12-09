@@ -7,9 +7,12 @@
 //   npm run crowd:backfill                    모두
 //   npm run crowd:backfill -- --engine-from 2026-12-09T16:35:00Z
 //                                             활동 엔진이 돌던 때 열려 있던 둥지는 엔진을 켠 시각 전까지만 채워요(아래)
+//   npm run crowd:backfill -- --top-up-votes --dry-run
+//                                             표 채우기: 닫힌 둥지에서 표가 거의 없는 종목에만 가상 표를 더해요(아래, 12/10)
 //
 // 하는 일
 //   1. 저장소 맨 위 .env의 NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SECRET_KEY를 node가 읽어요(npm 명령의 --env-file-if-exists).
+//      --top-up-votes는 투표 결과를 화면처럼 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY로 읽어요(비밀 키에는 읽기 권한이 없어요).
 //      값은 화면에 찍지 않아요.
 //   2. 가상 이용자(crowd_users), 둥지, 둥지의 종목(nest_signals의 둥지 · 종목 id만. 신호 건수는 읽지 않아요), 둥지의 섹터,
 //      섹터 이름, 종목 이름 · 시가총액을 읽어요. 종목 이름 · 섹터는 섹터 DB 파일로 채운 DB 표에서 와요.
@@ -20,6 +23,10 @@
 //   --engine-from: 활동 엔진(lib/crowd/run.ts)은 열린 둥지에 가상 채팅을 바로 넣어요. 그 둥지가 닫힌 뒤에는 가상 채팅이 있어
 //   보통은 '이미 채운 둥지'로 건너뛰어요. 이 옵션을 주면 그 시각에 열려 있던 둥지는 연 때부터 엔진을 켠 시각 전까지만 계획하고,
 //   계획의 첫 채팅 시각에 채팅이 있는지로 채웠는지 봐요(엔진이 넣은 줄은 그대로 둬요). 엔진을 처음 켠 시각은 docs/admin-guide.md.
+//   --top-up-votes(12/10 석이 요청): 처음 계획은 종목마다 0~60표라 아래쪽 종목에 '표 없음'이 남았어요. 이 옵션은 둥지 · 종목방
+//   채우기 대신 표 채우기만 해요. 닫힌 둥지의 종목마다 보이는 표 수(vote_tally_many, DB 변경 33번)를 읽고, 적은 종목에만
+//   lib/crowd/backfill.ts planVoteTopUp의 계획을 crowd_vote로 넣어요. 넣은 뒤 아직 0표인 종목 수를 다시 세요.
+//   --dry-run · --limit(둥지 수)과 같이 써요. 다시 돌려도 이미 채운 종목은 건너뛰어요. 보통 채우기를 먼저 돌린 뒤에 돌려요.
 //   다시 돌려도 돼요: 가상 채팅이 있는 닫힌 둥지와 가상 글이 있는 종목방은 건너뛰어요. 새로 닫힌 둥지가 생기면 한 번 더 돌려요.
 //   처음 실패에서 멈춰요. 다시 돌리면 멈춘 둥지부터 이어서 채워요(투표 · 하트 · 스크랩 · 모이는 같은 줄을 두 번 넣지 않고,
 //   채팅은 둥지마다 한 번에 넣어서 반만 들어가지 않아요).
@@ -27,7 +34,7 @@
 // 실제 이용자의 줄은 건드리지 않고, 아무것도 지우지 않아요(루트 CLAUDE.md 3절 4번 '가상 이용자 데이터').
 // 화면에는 가상이라는 표시를 두지 않아요. 가상 이용자는 DB의 crowd_users 표로 가려내요.
 import { createClient } from "@supabase/supabase-js";
-import { BACKFILL, planNest, planPeople, planRoom } from "../lib/crowd/backfill.ts";
+import { BACKFILL, planNest, planPeople, planRoom, planVoteTopUp } from "../lib/crowd/backfill.ts";
 import {
   NEST_LINES,
   NEST_SECTOR_LINES,
@@ -40,6 +47,7 @@ import { applyRules } from "../lib/keeper/rules.ts";
 
 const PAGE = 1000; // PostgREST 한 번 응답 한도
 const ROOM_INFO_MAX = 200; // stock_room_info() 한 번에 받는 종목 수
+const TALLY_NESTS = 100; // vote_tally_many() 한 번에 넘기는 둥지 수
 const ZERO = { votes: 0, chats: 0, feeds: 0, likes: 0, scraps: 0 };
 const KINDS = [
   ["votes", "투표"],
@@ -65,10 +73,11 @@ function stop(message) {
 }
 
 function parseArgs(argv) {
-  const opts = { dryRun: false, only: null, limit: Infinity, engineFrom: null };
+  const opts = { dryRun: false, only: null, limit: Infinity, engineFrom: null, topUpVotes: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--dry-run") opts.dryRun = true;
+    else if (arg === "--top-up-votes") opts.topUpVotes = true;
     else if (arg === "--only") {
       const value = argv[++i];
       if (value !== "nests" && value !== "rooms") stop("--only 뒤에는 nests나 rooms를 써요");
@@ -86,12 +95,15 @@ function parseArgs(argv) {
   return opts;
 }
 
-function connect() {
-  // 저장소의 .env에는 주소 끝에 /rest/v1/이 붙어 있을 수 있어요. 앞부분만 써요.
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")
+// 저장소의 .env에는 주소 끝에 /rest/v1/이 붙어 있을 수 있어요. 앞부분만 써요.
+const supabaseUrl = () =>
+  (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")
     .trim()
     .replace(/\/rest\/v1\/?$/, "")
     .replace(/\/+$/, "");
+
+function connect() {
+  const url = supabaseUrl();
   const key = (process.env.SUPABASE_SECRET_KEY ?? "").trim();
   const missing = [
     url ? null : "NEXT_PUBLIC_SUPABASE_URL",
@@ -102,6 +114,15 @@ function connect() {
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+// 투표 결과 읽기용: 화면과 같은 공개용 키(publishable key). 비밀 키(service_role)에는 votes 표와 vote_tally()
+// 권한이 없어요(12/10 확인, 'permission denied'). 공개용 키로는 닫힌 둥지의 결과만 보여요(열린 둥지는 투표 전에 안 보임).
+function connectPublic() {
+  const url = supabaseUrl();
+  const key = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "").trim();
+  if (!url || !key) stop("저장소 맨 위 .env에 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY 값이 없어요(--top-up-votes에 필요)");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 // 표 하나를 1,000줄씩 끝까지 읽어요. query는 순서가 정해진 select를 돌려주는 함수예요.
@@ -382,6 +403,121 @@ async function fillNests(supabase, world, opts, now) {
   }
 }
 
+// ── 표 채우기(--top-up-votes) ────────────────────────────────
+
+// 닫힌 둥지의 종목마다 보이는 표 수(오른다 + 내린다). 떼어 둔 표(held)는 화면에 나오지 않아 세지 않아요.
+// reader는 공개용 키의 연결이에요(connectPublic).
+// vote_tally_many는 표가 있는 줄만 돌려줘요(줄이 없는 종목 = 0표). 한 번 응답 한도(1,000줄)를 넘으면
+// 첫 쪽에서 전체 줄 수를 받고 이어 읽어요(lib/votes.ts readTallies와 같은 방법). 결과는 둥지 id → (종목 id → 표 수).
+async function readVisibleVotes(reader, ids) {
+  const out = new Map(ids.map((id) => [id, new Map()]));
+  for (let i = 0; i < ids.length; i += TALLY_NESTS) {
+    const chunk = ids.slice(i, i + TALLY_NESTS);
+    const page = (from, count) =>
+      reader
+        .rpc("vote_tally_many", { p_nest_ids: chunk }, count ? { count: "exact" } : undefined)
+        .order("nest_id")
+        .order("stock_id")
+        .range(from, from + PAGE - 1);
+    const rows = [];
+    let total = Infinity;
+    for (let from = 0; from < total; ) {
+      const { data, error, count } = await page(from, from === 0);
+      if (error) stop(`vote_tally_many를 부르지 못했어요(${error.message})`);
+      if (from === 0) {
+        if (count == null) stop("vote_tally_many의 전체 줄 수를 받지 못했어요");
+        total = count;
+      }
+      rows.push(...data);
+      if (data.length === 0) break;
+      from += data.length;
+    }
+    if (rows.length !== total) stop(`투표 결과를 다 읽지 못했어요(${rows.length}/${total}줄)`);
+    for (const r of rows) out.get(Number(r.nest_id))?.set(r.stock_id, Number(r.up) + Number(r.down));
+  }
+  return out;
+}
+
+// 둥지의 종목 줄 수 · 보이는 표가 0인 종목 수 · topUpBelow보다 적은 종목 수
+function zeroStocks(world, ids, visible) {
+  let zero = 0;
+  let low = 0;
+  let stocks = 0;
+  for (const id of ids)
+    for (const s of world.stocksOf.get(id) ?? []) {
+      const n = visible.get(id)?.get(s.id) ?? 0;
+      stocks++;
+      if (n === 0) zero++;
+      if (n < BACKFILL.topUpBelow) low++;
+    }
+  return { zero, low, stocks };
+}
+
+async function topUpVotes(supabase, world, opts, now) {
+  const closed = world.nests
+    .filter((n) => n.closed_at !== null || Date.parse(n.closes_at) <= now)
+    .filter((n) => (world.stocksOf.get(n.id) ?? []).length > 0);
+  const ids = closed.map((n) => n.id);
+  const reader = connectPublic();
+  const visible = await readVisibleVotes(reader, ids);
+  const before = zeroStocks(world, ids, visible);
+  console.log(
+    `종목이 있는 닫힌 둥지 ${closed.length}개 · 종목 줄 ${before.stocks}개: 0표인 종목 ${before.zero}개 · ` +
+      `보이는 표가 ${BACKFILL.topUpBelow}표보다 적은 종목 ${before.low}개`,
+  );
+
+  const itemsAll = closed
+    .map((n) => {
+      const endsAt =
+        n.closed_at !== null && Date.parse(n.closed_at) < Date.parse(n.closes_at) ? n.closed_at : n.closes_at;
+      const votes = planVoteTopUp(
+        { id: n.id, openedAt: n.opened_at, endsAt, stocks: world.stocksOf.get(n.id) ?? [], sectors: [] },
+        world.users,
+        visible.get(n.id) ?? new Map(),
+      );
+      return { nest: n, endsAt, votes, stocks: new Set(votes.map((v) => v.stock_id)).size };
+    })
+    .filter((it) => it.votes.length > 0)
+    .sort((a, b) => Date.parse(b.nest.opened_at) - Date.parse(a.nest.opened_at)); // 최근에 열린 둥지부터
+  const items = itemsAll.slice(0, opts.limit);
+  if (items.length < itemsAll.length) console.log(`이번에는 둥지 ${items.length}/${itemsAll.length}개만 채워요(--limit).`);
+  const planned = items.reduce((acc, it) => acc + it.votes.length, 0);
+  console.log(
+    `표 채우기: 둥지 ${items.length}개 · 종목 ${items.reduce((acc, it) => acc + it.stocks, 0)}개 · 넣을 표 ${planned}` +
+      (items.length > 0
+        ? ` · 둥지마다 종목 ${spread(items.map((it) => it.stocks))}개 · 표 ${spread(items.map((it) => it.votes.length))}`
+        : ""),
+  );
+  if (items.length > 0) {
+    const perStock = items.flatMap((it) => {
+      const per = new Map();
+      for (const v of it.votes) per.set(v.stock_id, (per.get(v.stock_id) ?? 0) + 1);
+      return [...per.values()];
+    });
+    console.log(`종목 하나에 더할 표: ${spread(perStock)} (가안 ${BACKFILL.topUpVotes.join("~")}표)`);
+    const short = items.filter((it) => Date.parse(it.endsAt) - Date.parse(it.nest.opened_at) < BACKFILL.minOpenMs);
+    for (const it of items.slice(0, 3))
+      console.log(`  둥지 ${it.nest.id}(${day(it.nest.opened_at)} 열림): 종목 ${it.stocks}개 · 표 ${it.votes.length}`);
+    if (short.length > 0)
+      console.log(
+        `  짧게 열려 처음 채우기가 비워 둔 둥지: ${short.map((it) => `${it.nest.id}(표 ${it.votes.length})`).join(", ")}`,
+      );
+  }
+  if (opts.dryRun) return;
+
+  const tally = { inserted: 0, skipped: {} };
+  // 둥지 여럿을 묶어 1,000줄씩 넘겨요(crowd_vote는 줄마다 둥지를 봐요).
+  await send(supabase, "crowd_vote", items.flatMap((it) => it.votes), tally, "표 채우기");
+  const skipped = Object.entries(tally.skipped)
+    .map(([code, n]) => `${code} ${n}`)
+    .join(", ");
+  console.log(`표를 넣었어요: 계획 ${planned} · 넣음 ${tally.inserted}${skipped ? ` · 건너뜀: ${skipped}` : ""}`);
+
+  // 넣은 뒤 DB가 센 수로 다시 봐요
+  const after = zeroStocks(world, ids, await readVisibleVotes(reader, ids));
+  console.log(`넣은 뒤 다시 읽었어요: 닫힌 둥지의 종목 줄 ${after.stocks}개 가운데 아직 0표인 종목 ${after.zero}개`);
+}
+
 async function roomPeople(supabase, ids) {
   const people = new Map();
   for (let i = 0; i < ids.length; i += ROOM_INFO_MAX) {
@@ -450,8 +586,11 @@ async function main() {
   const now = Date.now();
   const world = await readWorld(supabase);
   console.log(`가상 이용자 ${world.users.length}명 · 둥지 ${world.nests.length}개를 읽었어요.`);
-  if (opts.only !== "rooms") await fillNests(supabase, world, opts, now);
-  if (opts.only !== "nests") await fillRooms(supabase, world, opts, now);
+  if (opts.topUpVotes) await topUpVotes(supabase, world, opts, now);
+  else {
+    if (opts.only !== "rooms") await fillNests(supabase, world, opts, now);
+    if (opts.only !== "nests") await fillRooms(supabase, world, opts, now);
+  }
   console.log(opts.dryRun ? "보기만 했어요. DB에는 아무것도 넣지 않았어요." : "끝났어요.");
 }
 
