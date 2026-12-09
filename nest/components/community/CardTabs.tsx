@@ -16,50 +16,42 @@ export function CardTabs({ children }: { children: ReactNode }) {
   const [alrimi, setAlrimi] = useState(false);
   return (
     <section aria-label={alrimi ? "키움증권 알리미" : "키웃키웃 둥지"} className="flex w-full shrink-0 flex-col items-start">
+      {/* 두 탭은 어느 쪽이 앞이든 같은 자리 · 같은 크기예요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리거나 줄어들지 않게). 색과 앞뒤만 바뀌어요. */}
       <div className="relative h-[50px] w-full shrink-0">
-        {alrimi ? (
-          <>
-            {/* 뒤로 간 키웃키웃 탭 */}
-            <button
-              type="button"
-              onClick={() => setAlrimi(false)}
-              aria-label="키웃키웃 둥지 보기"
-              className="absolute top-[8px] left-0 flex h-[42px] w-[140px] items-center justify-start overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[22px] active:opacity-80"
-            >
-              <Img src="/figma/04/kiwoot-logo.svg" width={74} height={18} className="block h-[18.398px] w-[73.541px] opacity-55 grayscale" />
-            </button>
-            <h2 className="absolute top-0 left-[112px] flex h-[50px] max-w-[calc(100%-198px)] items-center gap-[6px] overflow-clip rounded-t-[20px] bg-white pt-[8px] pr-[16px] pl-[16px] max-[405px]:pr-[10px] max-[405px]:pl-[12px]">
-              <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
-              <span className="min-w-0 truncate text-[15px] font-bold leading-[1.2] text-[#222] max-[405px]:text-[14px]">키움증권 알리미</span>
-            </h2>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => setAlrimi(true)}
-              aria-label="키움증권 알리미 보기"
-              className="absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[14px] active:opacity-80 max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px]"
-            >
-              <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
-              <span className="min-w-0 truncate text-[15px] font-medium leading-[1.2] text-[#8a86a3] max-[405px]:text-[14px]">키움증권 알리미</span>
-            </button>
-            {/* 앞 탭과 몸통을 잇는 오목한 모서리 */}
-            <Img src="/figma/04/tab-curve.svg" width={16} height={16} className="absolute left-[148px] top-[34px] block size-[16px]" />
-            <h2 className="absolute left-0 top-0 flex h-[50px] w-[148px] items-center justify-center overflow-clip rounded-tl-[24px] rounded-tr-[20px] bg-white pt-[8px]">
-              <Img src="/figma/04/kiwoot-logo.svg" alt="키웃키웃" width={74} height={18} className="block h-[18.398px] w-[73.541px]" />
-            </h2>
-          </>
-        )}
+        <button
+          type="button"
+          onClick={() => setAlrimi(true)}
+          aria-label="키움증권 알리미 보기"
+          aria-pressed={alrimi}
+          className={`absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip rounded-t-[18px] pl-[44px] pr-[14px] active:opacity-80 max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px] ${alrimi ? "z-[2] bg-white" : "bg-[#e6e1f6]"}`}
+        >
+          <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
+          <span className={`min-w-0 truncate text-[15px] font-medium leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "text-[#222]" : "text-[#8a86a3]"}`}>키움증권 알리미</span>
+        </button>
+        {/* 앞 탭과 몸통을 잇는 오목한 모서리(키웃키웃 탭이 앞일 때만) */}
+        {!alrimi && <Img src="/figma/04/tab-curve.svg" width={16} height={16} className="absolute left-[148px] top-[34px] block size-[16px]" />}
+        <button
+          type="button"
+          onClick={() => setAlrimi(false)}
+          aria-label="키웃키웃 둥지 보기"
+          aria-pressed={!alrimi}
+          className={`absolute left-0 top-0 flex h-[50px] w-[148px] items-center justify-center overflow-clip rounded-tl-[24px] rounded-tr-[20px] pt-[8px] active:opacity-80 ${alrimi ? "bg-[#e6e1f6]" : "z-[1] bg-white"}`}
+        >
+          <Img src="/figma/04/kiwoot-logo.svg" alt="키웃키웃" width={74} height={18} className={`block h-[18.398px] w-[73.541px] ${alrimi ? "opacity-55 grayscale" : ""}`} />
+        </button>
         {/* 오른쪽 두 버튼(내 프로필 | 둥지 전체, 12/8 A안). 피그마 목록 아이콘 자리(오른쪽에서 10px)를 오른쪽 기준으로 잡아 좁은 폰에서도 보여요. */}
         <CardActions />
       </div>
-      <div
-        className={`flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pb-[18px] pl-[12px] pt-[10px] ${alrimi ? "hidden" : ""}`}
-      >
-        {children}
+      {/* 몸통: 알리미 카드는 키웃키웃 몸통 위에 같은 크기로 덮어요. 그래서 바꿔도 카드 높이와 아래 화면이 움직이지 않아요. */}
+      <div className="relative w-full shrink-0">
+        <div
+          aria-hidden={alrimi}
+          className={`flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pb-[18px] pl-[12px] pt-[10px] ${alrimi ? "invisible" : ""}`}
+        >
+          {children}
+        </div>
+        {alrimi && <AlrimiBody />}
       </div>
-      {alrimi && <AlrimiBody />}
     </section>
   );
 }
@@ -96,7 +88,7 @@ function AlrimiBody() {
     setTimeout(() => (row.style.scrollSnapType = ""), 400);
   };
   return (
-    <div className="flex h-[173px] w-full shrink-0 flex-col overflow-clip rounded-b-[24px] rounded-tr-[24px] rounded-tl-[18px] bg-white pt-[22px] pb-[18px]">
+    <div className="absolute inset-0 flex flex-col overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pt-[22px] pb-[18px]">
       <div
         ref={rowRef}
         onPointerDown={onDown}
