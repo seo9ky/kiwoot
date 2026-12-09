@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,7 +15,7 @@ import { postTime } from "@/lib/room";
 
 // 게시물의 '원문 보기'(12/9 동동 요청, 석이 확인 필요 · 준법 검토 필요).
 // 누르면 바깥 사이트(X 등)로 나가지 않고, 둥지 위에 원문 화면이 겹쳐 떠요(주소는 그대로, 뒤로 누르면 둥지로).
-// 짜임(동동이 준 기사 화면 캡처): 제목 · 올라온 시각 → 'AI 요약' 칸(두 줄만 보이고 '더 보기'로 모두) → 원문.
+// 짜임(동동이 준 기사 화면 캡처): 제목 · 올라온 시각 → 'AI 요약' 칸(요약 전체, '더 보기' 토글은 12/9 동동 요청으로 뺌) → 원문.
 // 지키는 것(루트 CLAUDE.md 3절 8 · 9번):
 // - 'AI 요약' 칸의 글은 화면에서 만들지 않아요. 둥지 리포트가 받아 둔 긴 요약(statements.summary, DB 변경 35번)을 그대로 옮기고,
 //   없으면 둥지 게시물에 이미 있는 요약(nests.one_line · post_body)을 옮겨요.
@@ -208,7 +207,11 @@ function SourceScreen({
               </svg>
               AI 요약
             </h2>
-            <SummaryText key={lines.join(" ")} lines={lines} />
+            <div className="flex flex-col gap-[6px] text-[15px] leading-[24px] break-keep text-[#666]">
+              {lines.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
           </section>
         )}
 
@@ -312,76 +315,8 @@ function SourceScreen({
             실제 게시물 열기 &gt;
           </a>
         )}
-        {status === "ready" && (
-          <p className="mt-[14px] text-center text-[12px] leading-[17px] text-[#aaa]">
-            원문은 고치지 않고 그대로 옮겼어요.
-          </p>
-        )}
       </article>
     </div>,
     document.body,
-  );
-}
-
-// 'AI 요약' 칸의 글. 접힌 동안은 한 줄만 보이고, '더 보기'를 누르면 요약 전체가 줄마다 나와요.
-// 요약이 한 줄 안에 다 들어가 더 보여 줄 글이 없으면 '더 보기'를 두지 않아요(눌러도 안 바뀌는 버튼이 되지 않게).
-function SummaryText({ lines }: { lines: string[] }) {
-  const [more, setMore] = useState(false);
-  const [cut, setCut] = useState(false);
-  const box = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const check = () => setCut(el.scrollWidth > el.clientWidth + 1);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
-  return (
-    <>
-      {more ? (
-        <div
-          id="source-summary"
-          className="flex flex-col gap-[6px] text-[15px] leading-[24px] break-keep text-[#666]"
-        >
-          {lines.map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
-        </div>
-      ) : (
-        <p
-          id="source-summary"
-          ref={box}
-          className="truncate text-[15px] leading-[24px] text-[#666]"
-        >
-          {lines.join(" ")}
-        </p>
-      )}
-      {(cut || more) && (
-        <button
-          type="button"
-          onClick={() => setMore(!more)}
-          aria-expanded={more}
-          aria-controls="source-summary"
-          className="flex items-center gap-[2px] self-start text-[14px] leading-[20px] text-[#888] active:opacity-60"
-        >
-          {more ? "접기" : "더 보기"}
-          <svg
-            viewBox="0 0 16 16"
-            className={`size-[14px] ${more ? "rotate-180" : ""}`}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M4 6l4 4 4-4" />
-          </svg>
-        </button>
-      )}
-    </>
   );
 }
