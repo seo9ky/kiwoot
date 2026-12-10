@@ -55,6 +55,15 @@ export function NestBox({
   // 카드 하트 · 책갈피는 BoxCard가 카드 링크 밖에 얹어요.
   return (
     <>
+      {/* 카드의 하트 · 책갈피를 눌렀을 때 알림(12/10 석이 요청, 둥지 게시물과 같은 모양) */}
+      {board.toast && (
+        <p
+          role="status"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+104px)] left-1/2 z-[70] flex w-[calc(100%-48px)] max-w-[392px] -translate-x-1/2 items-center justify-center rounded-[24px] bg-[#222]/90 px-[20px] py-[14px] text-center text-[15px] leading-[18px] font-medium tracking-[-0.02em] text-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.12)]"
+        >
+          {board.toast}
+        </p>
+      )}
       <BoxHeader />
       <TitleRow
         board={board}

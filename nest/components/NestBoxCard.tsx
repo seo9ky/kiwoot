@@ -319,14 +319,21 @@ export function NestBoxCard({
               />
             </div>
           </div>
-          {/* 머리 글(12/10 오후 석이 요청): 첫 줄 국기 · 나라, 둘째 줄 연 시각 · 조회수. '닫힌 둥지' 글은 뺐어요
-              (보관함은 닫힌 둥지만이라). 스크랩해 둔 열린 둥지만 둘째 줄 앞에 보라 '열린 둥지'를 붙여요. */}
+          {/* 머리 글: 첫 줄 국기 · 나라 · '열린 둥지' | '닫힌 둥지' 꼬리표, 둘째 줄 연 시각 · 조회수.
+              12/10 밤 석이 요청: 꼬리표를 나라 이름 오른쪽으로 옮겼어요. 전에는 열린 둥지만 둘째 줄 앞에 '열린 둥지 ·'를 붙여
+              조회수가 카드 밖으로 잘렸고, '닫힌 둥지' 글은 없었어요. */}
           <div className="flex min-w-0 flex-col gap-[3px]">
-            <span className="flex h-[15px] items-center">
+            <span className="flex h-[15px] items-center gap-[5px]">
               <CountryLabel country={nest.country} />
+              <span
+                className={`flex h-[15px] shrink-0 items-center rounded-[5px] px-[5px] text-[9.5px] leading-none font-semibold whitespace-nowrap ${
+                  open ? "bg-[#f0ebfc] text-[#6a42de]" : "bg-[#f1f1f4] text-[#888]"
+                }`}
+              >
+                {open ? "열린 둥지" : "닫힌 둥지"}
+              </span>
             </span>
             <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#999]">
-              {open && <span className="font-semibold text-[#6a42de]">열린 둥지 ·</span>}
               <span>{when}</span>
               {views !== null && <span>· 조회수 {views.toLocaleString("ko-KR")}</span>}
             </span>
