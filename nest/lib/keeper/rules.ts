@@ -245,6 +245,10 @@ function luhn(match: string): boolean {
   return sum % 10 === 0;
 }
 
+// 계좌번호 모양(숫자-숫자-숫자)과 계좌라고 알려 주는 말
+const ACCOUNT_SHAPE = "\\b\\d{2,6}-\\d{2,6}-\\d{2,7}(?:-\\d{1,3})?\\b";
+const ACCOUNT_WORDS = "(?:계좌|입금|송금|이체|은행|뱅크|농협|신협|새마을금고|예금주)";
+
 function accountLike(match: string): boolean {
   const digits = match.replace(/\D/g, "");
   return digits.length >= 10 && digits.length <= 16;
@@ -293,14 +297,29 @@ const MASK_RULES: MaskRule[] = [
     reason: "이메일 주소",
   },
   {
+    // 앞이나 뒤 가까이에 계좌 · 입금 · 은행 같은 말이 있을 때만 계좌번호로 봐요(차단 + 레드라인).
     rule: "account_number",
     category: "personal_info",
-    pattern: /\b\d{2,6}-\d{2,6}-\d{2,7}(?:-\d{1,3})?\b/g,
+    pattern: new RegExp(
+      `(?<=${ACCOUNT_WORDS}\\D{0,10})${ACCOUNT_SHAPE}|${ACCOUNT_SHAPE}(?=\\D{0,10}${ACCOUNT_WORDS})`,
+      "g",
+    ),
     valid: accountLike,
     state: "blocked",
     points: 5,
     redline: true, // 12/10 밤 한별: 노션 표대로 개인정보는 차단 + 레드라인(전에는 그 부분만 가리고 벌점 1)
     reason: "계좌번호 형식",
+  },
+  {
+    // 숫자 모양만 계좌번호 같은 글('10-2024-123456 사건번호')은 막기만 해요(벌점 · 레드라인 없음, 12/10 밤 한별).
+    // 정상 글이 바로 임시 이용 정지되지 않게 하려는 것이에요.
+    rule: "account_like",
+    category: "personal_info",
+    pattern: new RegExp(ACCOUNT_SHAPE, "g"),
+    valid: accountLike,
+    state: "blocked",
+    points: 0,
+    reason: "계좌번호 같은 숫자",
   },
   {
     rule: "account_number",
@@ -641,7 +660,26 @@ type WordRule = {
   loose?: boolean;
   /** 낱말 목록으로 가를 수 없는 말을 따로 보는 함수(예: '니거') */
   extra?: (text: string) => boolean;
+  /** 경고하는 글('리딩방 사기 조심하세요')이면 걸지 않아요. 끌어들이는 말이 함께 있으면 그대로 걸어요(warningOnly) */
+  warnable?: boolean;
 };
+
+// 경고 문맥(12/10 밤 한별): 레드라인을 넓히자 '리딩방 사기 조심하세요' · '무조건 오른다는 글은 거르세요' 같은
+// 경고 글이 바로 임시 이용 정지됐어요. 경고 말이 있고 끌어들이는 말이 없으면 리딩 · 권유 · 사칭 · 광고 낱말로 걸지 않아요.
+// '사기 조심, 진짜는 제 방 오세요'처럼 끌어들이는 말이 함께 있으면 그대로 걸어요. 낱말은 가안이에요.
+const WARNING_WORDS =
+  /(?:조심|사기|믿지마|믿지말|믿으면안|거르|무시|주의|속지|속으면|당하지|당했|피해|신고|경고|의심|낚이|낚시|함정|망한|망해|망함|손해|물렸|날렸)/u;
+const INVITE_WORDS =
+  /(?:오세요|오셈|와라|들어오|들어와|연락주|연락줘|연락바|문의주|문의하세요|디엠|dm|쪽지|아이디|입장|가입하|신청하|모집|모십|010)/u;
+function warningOnly(flat: string): boolean {
+  return WARNING_WORDS.test(flat) && !INVITE_WORDS.test(flat);
+}
+
+// '문의주세요' · '상담문의'는 연락 수단과 함께일 때만 리딩 · 외부 유도로 봐요('운영자님께 문의주세요'는 정상)
+function contactInquiry(text: string): boolean {
+  const flat = compact(text);
+  return /(?:문의주세요|문의주시|상담문의)/u.test(flat) && /(?:카톡|카카오톡|텔레|디엠|dm|쪽지|번호|010|아이디|오픈채팅)/u.test(flat);
+}
 
 // 글 전체를 가리거나 막는 규칙. 낱말은 compact() 모양으로 비교해요.
 const WORD_RULES: WordRule[] = [
@@ -651,7 +689,15 @@ const WORD_RULES: WordRule[] = [
     redline: true,
     category: "solicit",
     words: [
-      "오픈채팅",
+      // '오픈채팅' 혼자는 넓어서 끌어들이는 꼴만(12/10 밤 한별, '오픈채팅 기능 바뀌었네'는 정상)
+      "오픈채팅방",
+      "오픈채팅링크",
+      "오픈채팅주소",
+      "오픈채팅검색",
+      "오픈채팅들어",
+      "오픈채팅오세요",
+      "오픈채팅으로",
+      "오픈채팅에서", // '자세한 얘기는 오픈채팅에서 해요'(경고 글은 위 warningOnly가 빼요)
       "오픈톡",
       "오톡방",
       "단톡방",
@@ -665,12 +711,32 @@ const WORD_RULES: WordRule[] = [
       "무료추천", // wording-ok: 탐지 사전(화면에 나오지 않음)
       "추천방", // wording-ok: 탐지 사전(화면에 나오지 않음)
       "종목추천해드", // wording-ok: 탐지 사전(화면에 나오지 않음)
-      "텔레그램",
+      // 12/10 밤 한별: 넓은 낱말을 좁혔어요('텔레그램 주가' · '호텔그룹' · '가족 카톡방' · '카톡으로 뉴스 봤어요'는 정상)
+      "텔레그램방",
+      "텔레그램아이디",
+      "텔레그램주소",
+      "텔레그램링크",
+      "텔레그램들어",
+      "텔레그램오세요",
+      "텔레그램으로연락",
+      "텔레그램으로오시",
+      "텔레그램으로오세요",
+      "텔레그램으로문의",
       "텔레방",
       "텔레아이디",
-      "텔그",
-      "카톡방",
-      "카톡으로",
+      "텔그방",
+      "텔그아이디",
+      "텔그로",
+      "카톡방들어",
+      "카톡방오세요",
+      "카톡방링크",
+      "카톡방주소",
+      "카톡방입장",
+      "카톡방초대",
+      "카톡으로연락",
+      "카톡으로문의",
+      "카톡으로오세요",
+      "카톡으로오시",
       "카톡주세요",
       "카톡아이디",
       "디엠주세요",
@@ -679,12 +745,15 @@ const WORD_RULES: WordRule[] = [
       "쪽지주세요",
       "밴드방",
       "입장코드",
-      "유료회원",
+      "유료회원모집",
+      "유료회원가입",
+      "유료회원모십",
       "회원모집",
       "수익인증",
-      "문의주세요",
-      "상담문의",
+      // '문의주세요' · '상담문의'는 연락 수단과 함께일 때만(아래 contactInquiry, '운영자님께 문의주세요'는 정상)
     ],
+    extra: contactInquiry,
+    warnable: true,
     state: "blocked",
     points: 5,
     reason: "다른 방으로 이끄는 글",
@@ -701,12 +770,18 @@ const WORD_RULES: WordRule[] = [
       "토토사이트",
       "작업대출",
       "대출문의",
-      "급전",
+      // '급전' 혼자는 넓어서 광고 꼴만(12/10 밤 한별, '급전 필요하면 대출 조심하세요'는 정상)
+      "급전대출",
+      "급전문의",
+      "급전필요하신",
+      "급전필요한분",
+      "당일급전",
       "무직자대출",
       "신불자대출",
       "코인리딩",
       "선물리딩",
     ],
+    warnable: true,
     state: "blocked",
     points: 5,
     reason: "불법 광고",
@@ -729,6 +804,7 @@ const WORD_RULES: WordRule[] = [
       "운영자입니다",
       "관리자입니다",
     ],
+    warnable: true,
     state: "blocked",
     points: 5,
     reason: "직원·전문가 사칭",
@@ -737,6 +813,7 @@ const WORD_RULES: WordRule[] = [
   {
     // ③ 투자 권유: 수익 장담, 단정적인 매매 권유
     rule: "guaranteed_profit",
+    warnable: true,
     category: "investment_advice",
     words: [
       "손실없이",
@@ -769,6 +846,7 @@ const WORD_RULES: WordRule[] = [
   {
     // ③ 투자 사기(노션 4절 레드라인): 원금 · 수익을 보장한다는 글. 투자 권유보다 무거워 막고 바로 임시 정지해요(가안)
     rule: "fraud_guarantee",
+    warnable: true,
     category: "investment_advice",
     words: ["수익보장", "원금보장", "확정수익", "손실없는", "배보장", "100수익"],
     state: "blocked",
@@ -779,6 +857,7 @@ const WORD_RULES: WordRule[] = [
   {
     // ③ 매매 선동: 정해진 때에 다 같이 사고팔자는 글
     rule: "incite",
+    warnable: true,
     category: "incite",
     words: [
       "다같이사자",
@@ -809,6 +888,7 @@ const WORD_RULES: WordRule[] = [
   {
     // ③ 허위정보 의심: 내부 정보를 들었다는 주장. 벌점 없이 가리고 사람이 봐요(③은 사람 검토).
     rule: "insider_claim",
+    warnable: true,
     category: "rumor",
     words: [
       "내부정보인데",
@@ -969,7 +1049,9 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
 
   // ②③④ 낱말 사전
   const qwertyWords = [...text.matchAll(/[A-Za-z]{3,}/g)].map((m) => fromQwerty(m[0])).filter((w) => w !== null);
+  const warning = warningOnly(flat);
   for (const r of WORD_RULES) {
+    if (r.warnable && warning) continue; // 경고하는 글은 걸지 않아요
     const forms = [flat];
     if (r.loose) forms.push(composeJamo(flat.replace(/[0-9]/g, "")), ...qwertyWords);
     const allowed = (s: string) => (r.allow ?? []).reduce((acc, a) => acc.replaceAll(a, ""), s);
