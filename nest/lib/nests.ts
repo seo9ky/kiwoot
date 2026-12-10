@@ -30,6 +30,7 @@ export type SignalRow = {
   sectorId: string;
   marketCap: number | null;
   domestic: boolean; // 국내 종목이면 화면에 한국 국기 배지
+  code: string | null; // 종목코드(DB stocks.kiwoom_code, 섹터 DB 파일에서 온 값). 종목방 머리 칸에 써요
   cases: number;
   up: number;
   down: number;
@@ -184,7 +185,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     db
       .from("nest_signals")
       .select(
-        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap, market)",
+        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap, market, kiwoom_code)",
       )
       .eq("nest_id", id)
       .returns<
@@ -199,6 +200,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
             sector_id: string;
             market_cap: number | null;
             market: string;
+            kiwoom_code: string | null;
           } | null;
         }[]
       >(),
@@ -214,6 +216,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     sectorId: r.stocks?.sector_id ?? "",
     marketCap: r.stocks?.market_cap ?? null,
     domestic: r.stocks?.market === "국내",
+    code: r.stocks?.kiwoom_code ?? null,
     cases: r.cases,
     up: r.up_count,
     down: r.down_count,

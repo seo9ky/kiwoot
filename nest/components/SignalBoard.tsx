@@ -1,7 +1,7 @@
 "use client";
 
-import { HEADER_ROW, HEADER_TITLE } from "@/components/KiwootHeader";
 import { MoiReward } from "./MoiReward";
+import { NestStockRoom } from "./NestStockRoom";
 import {
   useEffect,
   useId,
@@ -38,7 +38,7 @@ import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 import { toTallyRows, type TallyRow } from "@/lib/tally";
 
 // 05 '관련 종목' 카드 + 05-4·05-5 정렬(시연용 보유) + 05-6 종목 검색 + 07 닫힌 둥지의 투표 결과 줄
-// + 05-1 · 05-2 종목 시트(과거 신호 · 투표 · 종목방 줄) + 05-3 기존 종목방 자리 표시.
+// + 05-1 · 05-2 종목 시트(과거 신호 · 투표 · 종목방 줄). 05-3 종목방은 NestStockRoom.tsx(12/10부터 04와 같은 종목 채팅방).
 // - 과거 반응 건수(신호)와 투표는 따로예요. 투표는 신호 계산에 쓰이지 않아요.
 // - 막대는 왼쪽부터 하락 · 무반응 · 상승. 하락과 상승 건수를 양 끝에 늘 함께 보여 줘요.
 // - 오른다·내린다를 같은 크기로 나란히 둬요. 한쪽만 강조하지 않아요.
@@ -51,6 +51,7 @@ export type StockRow = {
   name: string;
   sector: string;
   domestic: boolean;
+  code: string | null; // 종목코드(DB stocks.kiwoom_code). 종목방 머리 칸에 써요
   cases: number;
   up: number;
   down: number;
@@ -452,8 +453,12 @@ export function SignalBoard({
         />
       )}
       {room && (
-        <StockRoom
+        <NestStockRoom
+          nestId={nestId}
+          stockId={room.stockId}
           name={room.name}
+          code={room.code}
+          domestic={room.domestic}
           onClosed={() => {
             setRoom(null);
             rowRef.current?.focus();
@@ -710,7 +715,7 @@ function StockSheet({
             onVote={onVote}
           />
 
-          {/* 05-3: 영웅문S#에 원래 있는 종목방 자리 표시로 가요. */}
+          {/* 05-3: 누르면 그 종목의 종목 채팅방이 열려요(NestStockRoom.tsx, 12/10 동동 요청. 전에는 자리 표시 화면). */}
           <StockRoomCard nestId={nestId} row={row} onOpen={onOpenRoom} />
 
           {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
@@ -1097,183 +1102,6 @@ function VoteBox({
           {notice}
         </p>
       )}
-    </div>
-  );
-}
-
-// 05-3 기존 종목방 자리 표시(피그마 305:3220). 영웅문S#에 원래 있는 화면이라 모양만 두고 누를 곳이 없어요.
-// 참여 인원(피그마 129)은 가상 수치라 회색 자리로, 위쪽 알약 줄도 회색 자리로 둬요.
-// 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 둥지에 돌아와요.
-const ROOM_BARS = [
-  96, 150, 70, 188, 120, 84, 210, 132, 60, 174, 110, 146, 92, 200, 128, 76,
-];
-
-export function StockRoom({
-  name,
-  backLabel = "둥지로 돌아가기",
-  onClosed,
-}: {
-  name: string;
-  backLabel?: string;
-  onClosed: () => void;
-}) {
-  const backRef = useRef<HTMLButtonElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const [pushed, setPushed] = useState(false);
-
-  useEffect(() => {
-    window.history.pushState(null, "", window.location.href);
-    const onPop = () => onClosed();
-    window.addEventListener("popstate", onPop);
-    const t = setTimeout(() => setPushed(true), 0);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("popstate", onPop);
-    };
-  }, [onClosed]);
-
-  const back = () => (pushed ? window.history.back() : onClosed());
-  useFocusTrap(boxRef, backRef, back);
-
-  return (
-    <div
-      ref={boxRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-[70] mx-auto flex w-full max-w-[440px] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] tracking-[-0.02em]"
-    >
-      {/* 머리 줄은 05 · 07 · 08과 같은 규격이고 제목은 가운데예요(12/10 석이 요청). */}
-      <header className={`${HEADER_ROW} mt-[8px]`}>
-        <button
-          ref={backRef}
-          type="button"
-          onClick={back}
-          aria-label={backLabel}
-          className="relative size-[30px] shrink-0 after:absolute after:-inset-[7px] after:content-['']"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/figma/04/icon-back.svg" alt="" className="size-[30px]" />
-        </button>
-        <h2 id={titleId} className={HEADER_TITLE}>
-          {name} 종목방
-        </h2>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/04/icon-more.svg"
-          alt=""
-          className="size-[30px] shrink-0"
-        />
-      </header>
-
-      <div
-        aria-hidden
-        className="flex h-[48px] shrink-0 items-center gap-[18px] px-[20px] text-[18px] leading-[1.2]"
-      >
-        <span className="font-bold text-[#222]">채팅</span>
-        <span className="text-[#bbb]">토론</span>
-        <span className="text-[#bbb]">트레이더</span>
-        <span className="text-[#bbb]">팔로우</span>
-      </div>
-
-      <div
-        aria-hidden
-        className="flex h-[44px] shrink-0 items-center gap-[8px] px-[20px]"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/room-search-28.svg"
-          alt=""
-          className="size-[28px]"
-        />
-        <span className="min-w-0 flex-1 truncate text-[16px] leading-[1.2] font-medium text-[#1c4fde]">
-          {name}
-        </span>
-        <span className="flex shrink-0 rounded-[14px] bg-[#f5f5f5] p-[3px] text-[12px] leading-[1.2]">
-          <span className="px-[10px] py-[4px] text-[#666]">국내</span>
-          <span className="rounded-[11px] bg-white px-[10px] py-[4px] font-medium text-[#222]">
-            종목
-          </span>
-        </span>
-      </div>
-      <i aria-hidden className="h-[8px] shrink-0 bg-[#f3f4f8]" />
-
-      <div
-        aria-hidden
-        className="flex h-[40px] shrink-0 items-center justify-between px-[20px]"
-      >
-        <span className="flex items-center gap-[4px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/figma/05/room-people-16.svg"
-            alt=""
-            className="size-[16px]"
-          />
-          <i className="h-[10px] w-[28px] rounded-[5px] bg-[#e3e3e9]" />
-        </span>
-        <i className="h-[24px] w-[120px] rounded-[12px] bg-[#ededf1]" />
-      </div>
-
-      <div className="flex h-[34px] shrink-0 items-center gap-[6px] bg-[#f3f4f8] px-[16px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/room-warning-14.svg"
-          alt=""
-          className="size-[14px] shrink-0"
-        />
-        <span className="min-w-0 flex-1 truncate text-[12px] leading-[1.2] text-[#666]">
-          투자 권유, 리딩 · 허위정보 제공, 개인정보 공유 모두 금지
-        </span>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/room-close-14.svg"
-          alt=""
-          className="size-[14px] shrink-0"
-        />
-      </div>
-
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <ul aria-hidden className="flex flex-col py-[6px]">
-          {ROOM_BARS.map((w, i) => (
-            <li
-              key={i}
-              className="flex h-[36px] items-center gap-[10px] px-[16px]"
-            >
-              <i className="size-[28px] shrink-0 rounded-full bg-[#ECECF0]" />
-              <span className="flex w-[76px] shrink-0">
-                <i className="h-[10px] w-[52px] rounded-[5px] bg-[#e3e3e9]" />
-              </span>
-              <span className="flex min-w-0 flex-1">
-                <i
-                  className="h-[12px] max-w-full rounded-[6px] bg-[#ededf1]"
-                  style={{ width: w }}
-                />
-              </span>
-              <i className="h-[8px] w-[24px] shrink-0 rounded-[4px] bg-[#f0f0f4]" />
-            </li>
-          ))}
-        </ul>
-        <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[15px] bg-[rgba(34,34,34,0.78)] px-[14px] py-[6px] text-[12px] leading-[1.2] font-medium whitespace-nowrap text-white">
-          기존 종목방 화면 · 자리 표시
-        </span>
-      </div>
-
-      <div
-        aria-hidden
-        className="flex h-[56px] shrink-0 items-center gap-[8px] border-t border-[#eeeef2] px-[12px]"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/figma/05/room-plus-24.svg" alt="" className="size-[24px]" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/figma/05/room-me-28.svg" alt="" className="size-[28px]" />
-        <span className="min-w-0 flex-1 rounded-[18px] bg-[#f5f5f5] px-[14px] py-[8px] text-[14px] leading-[1.2] text-[#bbb]">
-          메시지 입력
-        </span>
-        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[8px] bg-[#f7f7f7] text-[18px] text-[#666]">
-          #
-        </span>
-      </div>
     </div>
   );
 }
