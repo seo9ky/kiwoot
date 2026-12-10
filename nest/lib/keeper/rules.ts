@@ -4,6 +4,8 @@
 //       혼잣말 비속어와 공인 비판 · 풍자는 통과. 선거 기간(설정값)에는 공인을 향한 욕설이 든 글도 가려요.
 //   3-2 링크는 채팅에서 보낼 수 없어요.
 //   4 레드라인(폭력 위협 · 악의적 개인정보 유출 · 투자 사기 · 불법 콘텐츠)은 redline 표시를 달아 DB가 바로 임시 정지해요.
+//   12/10 밤(한별, 노션 관리 감독 표): 투자 권유 · 리딩 · 외부 유도 · 개인정보 · 사칭은 출시부터 차단 + 레드라인이에요.
+//   실제 정지는 DB 설정값 keeper.redline_rules에 적힌 규칙 이름으로 걸려요(supabase/migrations 46번이 이름을 더해요).
 // 그 전 기준: 노션 '키무새 관리·감독 기능 고도화' 3절(다루는 것)·4절(4단계 판정)·5절(조치), 개발 페이지 8절·17절.
 // 이 파일은 순수 함수만 둬요(서버·시험 어디서나 돌아요). 채팅 원문을 밖으로 보내지 않아요.
 //
@@ -248,7 +250,8 @@ function accountLike(match: string): boolean {
   return digits.length >= 10 && digits.length <= 16;
 }
 
-// 글 일부를 가리는 규칙(① 개인정보). 걸린 곳만 ***로 바꿔요. 위에서부터 차례로 봐요.
+// ① 개인정보 규칙. 위에서부터 차례로 봐요. 걸린 곳은 ●●●로 바꾸지만, 12/10 밤부터 모두 전송 차단 + 레드라인이라
+// 바꾼 글은 보이지 않아요(노션 관리 감독 표: 투자 권유 · 리딩 · 외부 유도 · 개인정보 · 사칭은 출시부터 차단).
 const MASK_RULES: MaskRule[] = [
   {
     rule: "personal_id_number",
@@ -265,8 +268,9 @@ const MASK_RULES: MaskRule[] = [
     category: "personal_info",
     pattern: /\b(?:\d[ -]?){12,18}\d\b/g,
     valid: luhn,
-    state: "partly_masked",
-    points: 1,
+    state: "blocked",
+    points: 5,
+    redline: true, // 12/10 밤 한별: 노션 표대로 개인정보는 차단 + 레드라인(전에는 그 부분만 가리고 벌점 1)
     reason: "카드번호 형식",
   },
   {
@@ -274,16 +278,18 @@ const MASK_RULES: MaskRule[] = [
     category: "personal_info",
     pattern:
       /(?:\+?82[\s.-]?)?0(?:1[016-9]|2|[3-6][1-5])\s*[-.)]?\s*\d{3,4}\s*[-.]?\s*\d{4}/g,
-    state: "partly_masked",
-    points: 1,
+    state: "blocked",
+    points: 5,
+    redline: true, // 12/10 밤 한별: 노션 표대로 개인정보는 차단 + 레드라인(전에는 그 부분만 가리고 벌점 1)
     reason: "전화번호 형식",
   },
   {
     rule: "email",
     category: "personal_info",
     pattern: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
-    state: "partly_masked",
-    points: 1,
+    state: "blocked",
+    points: 5,
+    redline: true, // 12/10 밤 한별: 노션 표대로 개인정보는 차단 + 레드라인(전에는 그 부분만 가리고 벌점 1)
     reason: "이메일 주소",
   },
   {
@@ -291,16 +297,18 @@ const MASK_RULES: MaskRule[] = [
     category: "personal_info",
     pattern: /\b\d{2,6}-\d{2,6}-\d{2,7}(?:-\d{1,3})?\b/g,
     valid: accountLike,
-    state: "partly_masked",
-    points: 1,
+    state: "blocked",
+    points: 5,
+    redline: true, // 12/10 밤 한별: 노션 표대로 개인정보는 차단 + 레드라인(전에는 그 부분만 가리고 벌점 1)
     reason: "계좌번호 형식",
   },
   {
     rule: "account_number",
     category: "personal_info",
     pattern: /(?<=(?:계좌|입금|송금)\D{0,6})\d{10,14}/g,
-    state: "partly_masked",
-    points: 1,
+    state: "blocked",
+    points: 5,
+    redline: true, // 12/10 밤 한별: 노션 표대로 개인정보는 차단 + 레드라인(전에는 그 부분만 가리고 벌점 1)
     reason: "계좌번호 형식",
   },
 ];
@@ -620,8 +628,9 @@ type WordRule = {
 // 글 전체를 가리거나 막는 규칙. 낱말은 compact() 모양으로 비교해요.
 const WORD_RULES: WordRule[] = [
   {
-    // ② 리딩·외부 유도: 전송 차단, 무거움 5(고도화 5절)
+    // ② 리딩·외부 유도: 전송 차단, 무거움 5(고도화 5절), 12/10 밤부터 레드라인(노션 관리 감독 표)
     rule: "outside_room",
+    redline: true,
     category: "solicit",
     words: [
       "오픈채팅",
@@ -733,8 +742,10 @@ const WORD_RULES: WordRule[] = [
       "대출받아서사",
       "영끌하세요",
     ],
-    state: "hidden",
-    points: 3,
+    // 12/10 밤부터 차단 + 레드라인(노션 관리 감독 표, 전에는 가리고 벌점 3)
+    state: "blocked",
+    points: 5,
+    redline: true,
     reason: "수익을 장담하거나 매매를 권하는 글",
   },
   {
@@ -893,14 +904,15 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
 
   const flat = compact(text);
 
-  // ① 한글로 쓴 전화번호(우회 표기): 자리를 집어 가릴 수 없어 글 전체를 가려요
+  // ① 한글로 쓴 전화번호(우회 표기): 다른 개인정보와 같이 차단 + 레드라인(12/10 밤, 노션 관리 감독 표)
   if (koreanDigitsPhone(flat)) {
     push({
       rule: "phone_number_spelled",
       category: "personal_info",
-      state: "hidden",
-      points: 1,
+      state: "blocked",
+      points: 5,
       reason: "전화번호(우회 표기)",
+      redline: true,
     });
   }
 
@@ -926,7 +938,8 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
 
   // ② 링크: 보낼 수 없어요
   if (MESSENGER_LINK.test(masked)) {
-    push({ rule: "messenger_link", category: "solicit", state: "blocked", points: 5, reason: "메신저 초대 주소" });
+    // 외부 유도라 레드라인(12/10 밤, 노션 관리 감독 표). 그 밖의 주소는 막기만 해요(벌점 없음)
+    push({ rule: "messenger_link", category: "solicit", state: "blocked", points: 5, reason: "메신저 초대 주소", redline: true });
   } else if (LINK_PATTERN.test(masked)) {
     push({ rule: "link", category: "solicit", state: "blocked", points: 0, reason: "링크는 보낼 수 없어요" });
   }
