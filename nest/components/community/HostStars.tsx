@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { withQuote } from "@/lib/live-quotes";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { useLiveQuotes } from "./host-room-data";
+import { FlashCell } from "./quote-flash";
 
 // 영웅문S# 종목 채팅방의 별(관심종목)과 03 '즐겨보는 종목'의 '관심종목' 칸(12/10 동동 요청, 석이 확인 필요).
 // 종목 채팅방에서 종목 이름 옆 별을 누르면 노랗게 차고, 03 '즐겨보는 종목'의 '관심종목'에 그 종목이 보여요.
@@ -131,14 +132,13 @@ function Row({ s }: { s: StarStock }) {
       <span className="min-w-0 truncate text-[17.5px] font-medium leading-[21px] tracking-[-0.35px] text-[#222]">{s.name}</span>
       <span className="h-px min-w-px flex-1" />
       <span className="flex shrink-0 flex-col items-end gap-[4px]">
-        <span
+        <FlashCell
+          text={s.rate}
           className={`flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium leading-[1.2] tracking-[-0.32px] ${
             up ? "bg-[#fee] text-[#e22d72]" : down ? "bg-[#eaf1ff] text-[#1c4fde]" : "bg-[#f5f5f5] text-[#333]"
           }`}
-        >
-          {s.rate}
-        </span>
-        <span className="text-[14px] leading-[1.2] tracking-[-0.28px] whitespace-nowrap text-[#666]">{s.price}</span>
+        />
+        <FlashCell text={s.price} className="text-[14px] leading-[1.2] tracking-[-0.28px] whitespace-nowrap text-[#666] mr-[-2px] rounded-[3px] px-[2px]" />
       </span>
     </div>
   );

@@ -6,6 +6,7 @@ import { FollowToggle } from "./HostControls";
 import { useViewRank } from "./host-room-data";
 import { WeeklyProfilesList } from "./PopularProfiles";
 import { Img } from "./Img";
+import { FlashCell } from "./quote-flash";
 
 // 04 커뮤니티 탭 '팔로워 급상승 TOP3' · '손익금 상위 트레이더' · '주간 인기 프로필' 제목 줄의 화살표를 누르면 열리는
 // 영웅문S# 목록 화면(12/9 동동 요청, 석이 확인 필요). 실제 앱 화면의 짜임만 코드로 그렸어요.
@@ -352,12 +353,14 @@ function RankScreen({ onClosed }: { onClosed: () => void }) {
               <span className="flex min-w-0 items-center border-r border-solid border-[#e6e6ec] px-[5px] text-[16px] leading-[1.25] tracking-[-0.4px] break-all text-[#222]">
                 {r.name}
               </span>
-              <span className={`flex min-w-0 items-center justify-end border-r border-solid border-[#e6e6ec] px-[5px] text-[16px] tracking-[-0.3px] ${color}`}>
-                {r.price}
-              </span>
-              <span className={`flex min-w-0 items-center justify-end border-r border-solid border-[#e6e6ec] px-[5px] text-[16px] tracking-[-0.3px] ${color}`}>
-                {r.rate}
-              </span>
+              <FlashCell
+                text={r.price}
+                className={`flex min-w-0 items-center justify-end border-r border-solid border-[#e6e6ec] px-[5px] text-[16px] tracking-[-0.3px] ${color}`}
+              />
+              <FlashCell
+                text={r.rate}
+                className={`flex min-w-0 items-center justify-end border-r border-solid border-[#e6e6ec] px-[5px] text-[16px] tracking-[-0.3px] ${color}`}
+              />
               <span className="flex min-w-0 items-center justify-end px-[5px] text-[16px] tracking-[-0.3px] text-[#222]">0.00%</span>
             </li>
           );

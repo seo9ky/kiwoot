@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { birdAvatar } from "@/lib/room";
 import { useRoomLines } from "./host-room-data";
 import { StarToggle } from "./HostStars";
+import { FlashCell } from "./quote-flash";
 
 // 04 '실시간 인기 채팅방'의 방을 누르면 뜨는 영웅문S# 종목 채팅방(12/9 동동 요청, 석이 확인).
 // 실제 앱 화면의 짜임(머리 줄 · 종목 칸 · 탭 · 안내 줄 · 채팅 줄 · 입력창 · 아래 메뉴)만 코드로 그렸어요.
@@ -230,10 +231,11 @@ export function HostStockChat({
               </span>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-[3px] whitespace-nowrap" style={{ color }}>
-              <span className="text-[26px] font-bold leading-[1.1] max-[400px]:text-[22px]">{price.replace("원", "")}</span>
-              <span className="flex items-center gap-[6px] text-[13px]">
-                {rate}
-              </span>
+              <FlashCell
+                text={price.replace("원", "")}
+                className="text-[26px] font-bold leading-[1.1] max-[400px]:text-[22px] mr-[-2px] rounded-[3px] px-[2px]"
+              />
+              <FlashCell text={rate} className="flex items-center gap-[6px] text-[13px] mr-[-2px] rounded-[3px] px-[2px]" />
             </div>
           </div>
 

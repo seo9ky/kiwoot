@@ -14,6 +14,8 @@ dependencies = [
     "anthropic>=2.0",
     # 팀원이 모은 X 수집 파일(엑셀) 읽기
     "openpyxl>=3.1",
+    # 키움 실시간 시세(웹소켓). 석이 컴퓨터에서만 붙어요(report/kiwoom/realtime.py)
+    "websockets>=13",
 ]
 
 [tool.uv]
