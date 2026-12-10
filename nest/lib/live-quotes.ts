@@ -50,3 +50,39 @@ export function withQuote<T extends { price: string; rate: string; up?: boolean 
   const rate = rateText(q.pct);
   return "up" in row ? { ...next, rate, up: rate.startsWith("+") } : { ...next, rate };
 }
+
+/**
+ * 10초마다 읽은 값(polled)과 실시간 채널로 받은 값(live)을 합쳐요(12/10 석이 요청).
+ * 종목마다 받은 시각(at, ISO 글)이 늦은 쪽을 써요. ids에 없는 종목은 빼요. 한 종목도 없으면 null.
+ */
+export function newerQuotes(
+  ids: readonly string[],
+  polled: Map<string, Quote> | null,
+  live: Map<string, Quote>,
+): Map<string, Quote> | null {
+  const out = new Map<string, Quote>();
+  for (const id of ids) {
+    const a = polled?.get(id);
+    const b = live.get(id);
+    const pick = a && b ? (Date.parse(b.at) >= Date.parse(a.at) ? b : a) : (b ?? a);
+    if (pick) out.set(id, pick);
+  }
+  return out.size > 0 ? out : null;
+}
+
+/** 칸 글('205,500원' · '+2.24%') → 수. 수가 없으면 null. */
+export function cellNumber(text: string): number | null {
+  const m = text.replace(/,/g, "").match(/[+-]?\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+
+/**
+ * 값이 바뀐 칸을 깜빡일 방향(12/10 석이 요청, 영웅문S#처럼): 커지면 'up'(분홍), 작아지면 'down'(파랑), 그대로거나 모르면 null.
+ * 방향은 칸의 앞뒤 값만 견줘요(오르내림을 판단하는 말이 아니에요).
+ */
+export function flashDir(prev: string, next: string): "up" | "down" | null {
+  const a = cellNumber(prev);
+  const b = cellNumber(next);
+  if (a === null || b === null || a === b) return null;
+  return b > a ? "up" : "down";
+}

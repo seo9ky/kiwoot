@@ -185,3 +185,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .preview-roll { animation: none; }
 }
+
+/* 키움 현재가 칸 깜빡임(12/10 석이 요청, 영웅문S#처럼): 값이 커지면 분홍, 작아지면 파랑 테두리가 0.5초 동안 사라져요.
+   같은 방향으로 이어 바뀌어도 다시 깜빡이게 같은 모양의 이름을 둘(-0 · -1) 번갈아 써요(components/community/quote-flash.ts). */
+@keyframes quote-flash-up-0 { from { box-shadow: inset 0 0 0 1.5px #e22d72; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+@keyframes quote-flash-up-1 { from { box-shadow: inset 0 0 0 1.5px #e22d72; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+@keyframes quote-flash-down-0 { from { box-shadow: inset 0 0 0 1.5px #1c4fde; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+@keyframes quote-flash-down-1 { from { box-shadow: inset 0 0 0 1.5px #1c4fde; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+.quote-flash-up-0 { animation: quote-flash-up-0 0.5s ease-out; }
+.quote-flash-up-1 { animation: quote-flash-up-1 0.5s ease-out; }
+.quote-flash-down-0 { animation: quote-flash-down-0 0.5s ease-out; }
+.quote-flash-down-1 { animation: quote-flash-down-1 0.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .quote-flash-up-0, .quote-flash-up-1, .quote-flash-down-0, .quote-flash-down-1 { animation: none; }
+}
