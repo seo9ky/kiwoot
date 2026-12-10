@@ -31,6 +31,7 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   abuse_group: "abuse",
   violent_threat: "abuse",
   meaningless_repeat: "flood",
+  repeat_post: "flood",
 };
 
 // 모델의 구분(solicit·rumor·incite·abuse)은 규칙의 구분 이름과 같아요.

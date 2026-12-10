@@ -49,7 +49,18 @@ export type RuleHit = {
 export type RuleOptions = {
   /** 선거 기간(노션 3-1): 공인을 향한 욕설이 든 글도 가려요. 운영자 설정값으로 켜고 꺼요 */
   election?: boolean;
+  /**
+   * 같은 사람이 이 둥지에서 최근 1분(`REPEAT_WINDOW_MS`) 안에 같은 글을 보낸 횟수(이번 글 빼고).
+   * 부르는 쪽이 세어 넘겨요(채팅 보내기는 `chat_page()`, 가상 이용자 엔진은 한 바퀴 안의 기록).
+   * `REPEAT_LIMIT`번 넘게 같은 글이면 도배로 가려요(12/10 석이 요청, 가안).
+   */
+  repeats?: number;
 };
+
+/** 같은 글 되풀이를 세는 시간(가안) */
+export const REPEAT_WINDOW_MS = 60_000;
+/** 이만큼 앞서 같은 글을 보냈으면 이번 글은 도배예요(세 번째부터, 가안) */
+export const REPEAT_LIMIT = 2;
 
 export type RuleResult = {
   state: ChatState;
@@ -768,6 +779,15 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
   }
 
   // ⑤ 도배
+  if ((opts.repeats ?? 0) >= REPEAT_LIMIT) {
+    push({
+      rule: "repeat_post",
+      category: "flood",
+      state: "hidden",
+      points: 1,
+      reason: "같은 글 되풀이",
+    });
+  }
   if (meaninglessRepeat(flat)) {
     push({
       rule: "meaningless_repeat",
@@ -912,4 +932,34 @@ export function checkNickname(raw: string): NicknameCheck {
     return { ok: false, code: "nickname_not_allowed" };
   if (nicknameBanned(nickname)) return { ok: false, code: "nickname_not_allowed" };
   return { ok: true, nickname };
+}
+
+// ── 같은 글 되풀이 세기(12/10 석이 요청, 가안) ─────────────────────
+// 채팅 보내기가 `chat_page()`로 읽은 최근 줄에서, 이 사람이 최근 1분 안에 같은 글을 몇 번 보냈는지 세요.
+// 가린 줄은 닉네임이 오지 않아 세지 않아요. 센 값을 `applyRules`의 `repeats`로 넘겨요.
+
+export type RecentPageRow = {
+  nickname: string | null;
+  shown_body: string | null;
+  created_at: string;
+  deleted?: boolean | null;
+};
+
+/** 최근 줄 가운데 같은 사람 · 같은 글(띄어쓰기 · 기호 무시) · 1분 안의 줄 수 */
+export function countRepeats(
+  rows: readonly RecentPageRow[],
+  nickname: string,
+  body: string,
+  now: number,
+): number {
+  const key = compact(body);
+  if (!key || !nickname) return 0;
+  return rows.filter(
+    (r) =>
+      r.nickname === nickname &&
+      !r.deleted &&
+      r.shown_body != null &&
+      now - Date.parse(r.created_at) <= REPEAT_WINDOW_MS &&
+      compact(r.shown_body) === key,
+  ).length;
 }

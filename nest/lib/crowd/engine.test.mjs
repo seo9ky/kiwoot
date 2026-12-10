@@ -33,6 +33,12 @@ import {
   NEST_BANMAL_LINES,
   NEST_SELF_LINES,
   NEST_THREADS,
+  CROWD_SPAM_LINES,
+  CROWD_SPAM_ONE_LINES,
+  CROWD_SPAM_REPLIES,
+  CROWD_TROLL_LINES,
+  CROWD_TROLL_REPLIES,
+  CROWD_FIGHTS,
   FLAGGED_LINES,
   NEST_LINES,
   NEST_SECTOR_LINES,
@@ -572,4 +578,78 @@ test("대본 대화: 서로 다른 사람들이 대본 순서대로 몇 초 간�
   }
   // 600분 × 0.08 ≈ 48(연 지 30분 안은 천천히)
   assert.ok(threads >= 20 && threads <= 90, `대화 ${threads}`);
+});
+
+// ── 12/10 오후: 말썽 장면(도배 · 어그로 · 시비) ────────────────────────────
+
+const SCENES = {
+  ...TALKY,
+  spam: CROWD_SPAM_LINES,
+  spamOne: CROWD_SPAM_ONE_LINES,
+  spamReplies: CROWD_SPAM_REPLIES,
+  troll: CROWD_TROLL_LINES,
+  trollReplies: CROWD_TROLL_REPLIES,
+  fights: CROWD_FIGHTS,
+};
+
+test("말썽 장면: 말썽은 그날의 말썽 계정이, 도배는 같은 글을 1.3초 넘는 간격으로, 신고는 본 사람 셋이 해요", () => {
+  const counts = { spam: 0, troll: 0, fight: 0, reported: 0 };
+  let dropped = 0;
+  let total = 0;
+  for (let m = 0; m < 900; m++) {
+    const now = NOW + m * MIN;
+    const bad = new Set(troublemakersOf(now, USERS));
+    const nests = [nestOf(71), nestOf(72), nestOf(73)];
+    const before = planTick({ now, nests, users: USERS, recent: [], scale: 1, book: TALKY });
+    const acts = planTick({ now, nests, users: USERS, recent: [], scale: 1, book: SCENES });
+    // 다른 활동은 그대로예요(따로 씨앗). 같은 사람 채팅 사이 1.5초 맞추기로 시각이 밀리거나 바퀴 끝을 넘어 빠질 수 있어요.
+    const shape = (list) => list.filter((a) => a.kind !== "seen").map((a) => JSON.stringify({ ...a, at: 0 }));
+    const old = shape(before);
+    const was = new Set(old);
+    const kept = shape(acts.filter((a) => !a.quiet));
+    for (const k of kept) assert.ok(was.has(k), k);
+    dropped += old.length - kept.length;
+    total += old.length;
+    const quiet = acts.filter((a) => a.quiet);
+    for (const a of quiet) {
+      assert.equal(a.kind, "chat");
+      assert.ok(a.at >= now && a.at < now + ENGINE.windowMs, "바퀴 안");
+      if (a.reportBy) {
+        counts.reported += 1;
+        assert.equal(a.reportBy.length, ENGINE.reporters);
+        assert.ok(!a.reportBy.includes(a.userId), "자기 글은 신고하지 않아요");
+        assert.ok(bad.has(a.userId), "신고받는 글은 말썽 계정의 글");
+        for (const u of a.reportBy) assert.ok(!bad.has(u));
+      }
+    }
+    for (const nest of nests) {
+      const mine = quiet.filter((a) => a.nestId === nest.id).sort((x, y) => x.at - y.at);
+      // 도배: 같은 사람 · 같은 글이 이어서
+      const byKey = new Map();
+      for (const a of mine) {
+        const k = `${a.userId}|${a.body}`;
+        byKey.set(k, [...(byKey.get(k) ?? []), a]);
+      }
+      for (const [k, list] of byKey) {
+        if (list.length < 2) continue;
+        counts.spam += 1;
+        assert.ok(bad.has(list[0].userId), k);
+        for (let i = 1; i < list.length; i++) assert.ok(list[i].at - list[i - 1].at >= ENGINE.spamGapMs[0], k);
+        const one = CROWD_SPAM_ONE_LINES.includes(list[0].body);
+        assert.ok(one ? list.length <= 3 : list.length >= ENGINE.spamCount[0] && list.length <= ENGINE.spamCount[1], k);
+      }
+      if (mine.some((a) => CROWD_TROLL_LINES.some((l) => l.text === a.body))) counts.troll += 1;
+      if (mine.some((a) => CROWD_FIGHTS.some((sc) => sc.some((t) => t.who === 0 && !t.text.includes("{") && t.text === a.body)))) counts.fight += 1;
+      // 대본 속 말썽 계정의 마디는 말썽 계정이 해요.
+      for (const a of mine)
+        if (CROWD_FIGHTS.some((sc) => sc.some((t) => t.who === 0 && !t.text.includes("{") && t.text === a.body)))
+          assert.ok(bad.has(a.userId), a.body);
+    }
+  }
+  // 900분 × 둥지 3개 × 빠르기(연 지 3시간 · 시각에 따라 1보다 작음) 어림: 도배 · 시비 10쯤 · 어그로 20쯤
+  assert.ok(counts.spam >= 3 && counts.spam <= 40, JSON.stringify(counts));
+  assert.ok(counts.troll >= 8 && counts.troll <= 60, JSON.stringify(counts));
+  assert.ok(counts.fight >= 3 && counts.fight <= 40, JSON.stringify(counts));
+  assert.ok(counts.reported >= 10, JSON.stringify(counts));
+  assert.ok(dropped / total < 0.01, `빠진 활동 ${dropped}/${total}`);
 });

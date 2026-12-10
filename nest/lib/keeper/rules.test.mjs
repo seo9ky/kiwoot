@@ -3,7 +3,7 @@
 // 전화번호·계좌는 실제로 쓰이지 않는 모양의 숫자예요.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyRules, composeJamo, compact } from "./rules.ts";
+import { applyRules, composeJamo, compact, countRepeats, REPEAT_LIMIT } from "./rules.ts";
 
 const cat = (text) => applyRules(text).hits.map((h) => h.category);
 const rules = (text) => applyRules(text).hits.map((h) => h.rule);
@@ -206,4 +206,26 @@ test("닉네임: 흔한 이름은 그대로 만들 수 있어요", async () => {
   const { checkNickname } = await import("./rules.ts");
   const good = ["행복한개미", "주식초보", "반도체러버", "시발점", "존버왕", "한의원", "연준", "충전왕", "exit_123", "Sun.dance"];
   for (const n of good) assert.equal(checkNickname(n).ok, true, n);
+});
+
+test("⑤ 같은 글 되풀이: 1분 안에 같은 글이 세 번째부터 가려져요(12/10 가안)", () => {
+  assert.equal(REPEAT_LIMIT, 2);
+  assert.equal(applyRules("여기 사람 있어요?", { repeats: 1 }).state, "shown");
+  const third = applyRules("여기 사람 있어요?", { repeats: 2 });
+  assert.equal(third.state, "hidden");
+  assert.deepEqual(third.hits.map((h) => [h.rule, h.category, h.points]), [["repeat_post", "flood", 1]]);
+
+  const now = Date.parse("2026-12-10T05:00:00Z");
+  const ago = (s) => new Date(now - s * 1000).toISOString();
+  const rows = [
+    { nickname: "가나", shown_body: "여기 사람 있어요?", created_at: ago(5) },
+    { nickname: "가나", shown_body: "여기  사람 있어요", created_at: ago(20) }, // 띄어쓰기 · 기호만 다름
+    { nickname: "가나", shown_body: "여기 사람 있어요?", created_at: ago(90) }, // 1분 넘음
+    { nickname: "다라", shown_body: "여기 사람 있어요?", created_at: ago(3) }, // 다른 사람
+    { nickname: null, shown_body: null, created_at: ago(2) }, // 가린 줄
+    { nickname: "가나", shown_body: "여기 사람 있어요?", created_at: ago(8), deleted: true },
+  ];
+  assert.equal(countRepeats(rows, "가나", "여기 사람 있어요?", now), 2);
+  assert.equal(countRepeats(rows, "가나", "다른 글", now), 0);
+  assert.equal(countRepeats(rows, "", "여기 사람 있어요?", now), 0);
 });

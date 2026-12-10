@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { applyRules, CATEGORY_TEXT } from "@/lib/keeper/rules";
+import { applyRules, CATEGORY_TEXT, countRepeats, type RecentPageRow } from "@/lib/keeper/rules";
 import { judgeText, verdict, type Rules } from "@/lib/keeper/verdict";
 import {
   categoriesFromHits,
@@ -113,8 +113,9 @@ export async function sendChat(input: {
 
   // 2 판정: 규칙은 바로, 모델은 0.3초까지만 기다려요. 그동안 프로필(닉네임)을 준비해요.
   // 선거 기간(설정값)에는 공인을 향한 욕설 낱말이 든 글도 가려요(노션 3-1).
-  const rules = applyRules(body, { election: await keeperElection(admin) });
-  const judging = startJudge(body, rules);
+  const election = await keeperElection(admin);
+  const firstRules = applyRules(body, { election });
+  const judging = startJudge(body, firstRules);
   const [profile, early] = await Promise.all([
     ensureProfileFor(
       admin,
@@ -126,6 +127,9 @@ export async function sendChat(input: {
   if (!profile.ok) return { ok: false, code: profile.code };
   const nickname = profile.nickname;
   const answer: JudgeAnswer | null = early === "late" ? null : early;
+  // 같은 글 되풀이(도배, 12/10 가안): 이 사람이 1분 안에 같은 글을 두 번 넘게 보냈으면 이번 글을 가려요.
+  const repeats = await recentRepeats(admin, input.nestId, nickname, body);
+  const rules = repeats > 0 ? applyRules(body, { election, repeats }) : firstRules;
   const { state, shownBody, points, reason, ruleHits } = verdict(rules, answer);
 
   // 3 저장(문 앞 확인 포함)
@@ -220,6 +224,18 @@ export async function sendChat(input: {
         : `${reason ?? "둥지 지킴이 판정"} 때문에 ${line.state === "hidden" ? "가린 채팅이 됐어요" : "일부를 가렸어요"}.`,
     sanction: toSanction(row.sanction),
   };
+}
+
+// 최근 30줄에서 같은 사람 · 같은 글 · 1분 안의 줄 수. 못 읽으면 0(막지 않아요).
+async function recentRepeats(
+  admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  nestId: number,
+  nickname: string,
+  body: string,
+): Promise<number> {
+  const { data, error } = await admin.rpc("chat_page", { p_nest_id: nestId, p_before_id: null, p_limit: 30 });
+  if (error || !Array.isArray(data)) return 0;
+  return countRepeats(data as RecentPageRow[], nickname, body, Date.now());
 }
 
 function startJudge(body: string, rules: Rules) {
