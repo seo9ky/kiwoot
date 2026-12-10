@@ -11,7 +11,7 @@ const ITEMS = [
   { href: "/community", label: "커뮤니티 홈" },
   { href: "/nests", label: "둥지 보관함" },
   { href: "/profile", label: "내 프로필" },
-  { href: "/kimusae", label: "키무새 프로필" },
+  // '키무새 프로필'은 12/10 석이 요청으로 뺐어요. 키무새 프로필은 게시물 작성자 줄에서 들어가요.
 ] as const;
 
 export function KiwootMenu() {
