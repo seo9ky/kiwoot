@@ -9,15 +9,17 @@ import json
 import unittest
 from urllib.parse import parse_qs, urlparse
 
-from report.collect import dart, govinfo, policy_kr, sec_8k, truth_social
+from report.collect import dart, govinfo, policy_kr, press_kr, sec_8k, truth_social
 from report.collect.feeds import Got, html_text
 
 
 class FakeSink:
     def __init__(self, latest=None, codes=None):
         self._latest, self._codes, self.rows = latest, codes or {}, {}
+        self.latest_extra = None
 
     def latest(self, table, source, col, extra=None):
+        self.latest_extra = extra
         return self._latest
 
     def stock_codes(self, market):
@@ -92,6 +94,84 @@ class PolicyKrTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as e:
             policy_kr.parse_items(bad)
         self.assertIn("30", str(e.exception))
+
+
+    def test_latest_skips_press_rows(self):
+        route = Router([(policy_kr.API_URL, Got(200, {}, self.XML.encode()))])
+        sink = FakeSink()
+        policy_kr.collect(route, sink, None, quiet, key="KEY", today=dt.date(2026, 12, 7))
+        self.assertEqual(sink.latest_extra, {"source_ref": "not.like.press-*"})
+
+
+def press_item(news_id, title, lead, date, dept):
+    return f"""<li><a href="/briefing/pressReleaseView.do?newsId={news_id}&amp;pageIndex=1&amp;repCodeType=A">
+      <span class="text"><strong>{title}</strong>
+      <span class="lead">{lead}</span>
+      <span class="source"><span>{date}</span><span>{dept}</span></span></span></a></li>"""
+
+
+def press_page(items):
+    # 목록 밖 링크(인기 뉴스)도 섞어 둬요. 날짜 · 부처 칸이 없어서 빠져야 해요.
+    side = '<a href="/briefing/pressReleaseView.do?newsId=1"><strong>자리표시 인기 글</strong></a>'
+    return Got(200, {}, ("<html><body><ul>" + "".join(items) + "</ul>" + side + "</body></html>").encode())
+
+
+class PressKrTest(unittest.TestCase):
+    NOW = dt.datetime(2026, 12, 10, 3, 0, tzinfo=dt.timezone.utc)  # 한국시간 12:00
+    DEPT = [("A", "A99999", "시험부")]
+
+    def test_parse_list(self):
+        body = press_page([
+            press_item(9101, "자리표시 &amp; 제목", "자리표시 앞부분&nbsp;한 줄<br>둘째 줄", "2026-12-10", "시험부"),
+            press_item(9101, "자리표시 &amp; 제목", "겹친 글", "2026-12-10", "시험부"),
+        ]).body
+        items = press_kr.parse_list(body)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0], {"news_id": "9101", "title": "자리표시 & 제목",
+                                    "lead": "자리표시 앞부분 한 줄\n둘째 줄", "date": "2026-12-10", "dept": "시험부"})
+
+    def test_collect_today_shape_and_query(self):
+        route = Router([(press_kr.LIST_URL, press_page([
+            press_item(9101, "자리표시 제목", "자리표시 앞부분", "2026.12.10", "시험부"),
+            press_item(9100, "자리표시 어제 글", "", "2026.12.09", "시험부"),
+        ]))])
+        sink = FakeSink()
+        n = press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
+        self.assertEqual(n, 2)
+        self.assertEqual(sink.latest_extra, {"source_ref": "like.press-*"})
+        q = parse_qs(urlparse(route.calls[0][0]).query)
+        self.assertEqual((q["repCodeType"], q["repCode"], q["startDate"], q["endDate"], q["pageIndex"]),
+                         (["A"], ["A99999"], ["2026-12-10"], ["2026-12-10"], ["1"]))
+        today, past = sink.rows["statements"]
+        self.assertEqual(today["source"], "policy_kr")
+        self.assertEqual(today["source_ref"], "press-9101")
+        self.assertEqual(today["speaker"], "시험부")
+        self.assertEqual(today["actor"], "kr_gov")
+        self.assertEqual(today["published_at"], "2026-12-10T03:00:00Z")  # 오늘 글은 가져온 시각
+        self.assertEqual(today["original_text"], "자리표시 제목\n\n자리표시 앞부분")
+        self.assertEqual(today["url"], "https://www.korea.kr/briefing/pressReleaseView.do?newsId=9101")
+        self.assertEqual(today["role"], "replay")
+        self.assertEqual(past["published_at"], "2026-12-09T00:00:00Z")  # 지난날 글은 그날 09:00 한국시간
+        self.assertEqual(past["original_text"], "자리표시 어제 글")
+
+    def test_pages_until_short(self):
+        full = [press_item(9200 + i, f"자리표시 {i}", "", "2026-12-10", "시험부") for i in range(press_kr.PAGE_SIZE)]
+        last = [press_item(9300, "자리표시 끝", "", "2026-12-10", "시험부")]
+
+        def reply(url):
+            return press_page(full if parse_qs(urlparse(url).query)["pageIndex"] == ["1"] else last)
+
+        route = Router([(press_kr.LIST_URL, reply)])
+        sink = FakeSink(latest=dt.datetime(2026, 12, 9, 1, 0, tzinfo=dt.timezone.utc))
+        press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
+        self.assertEqual(len(route.calls), 2)
+        self.assertEqual(parse_qs(urlparse(route.calls[0][0]).query)["startDate"], ["2026-12-09"])
+        self.assertEqual(len(sink.rows["statements"]), press_kr.PAGE_SIZE + 1)
+
+    def test_error_status_stops(self):
+        route = Router([(press_kr.LIST_URL, Got(404, {}, b""))])
+        with self.assertRaises(RuntimeError):
+            press_kr.collect(route, FakeSink(), None, quiet, now=self.NOW, depts=self.DEPT)
 
 
 class GovInfoTest(unittest.TestCase):
