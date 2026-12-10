@@ -25,6 +25,7 @@ import { stockLogo } from "@/lib/stock-logos";
 import { nicknameForProfile, saveNickname } from "@/lib/nickname";
 import { NICKNAME_TEXT, type NicknameCode } from "@/lib/nickname-text";
 import {
+  closeText,
   signalBar,
   signalDots,
   similarLabel,
@@ -776,6 +777,7 @@ function StockSheet({
 // 그 가운데 가장 최근 채팅 한 줄(가린 뒤 글). 둥지 채팅이 오가면(ChatSheet의 'kiwoot:chat' 신호) 다시 읽어요.
 // 종목방은 둥지와 다른 채팅방(가상 영웅문S# 종목방, DB 변경 36번 stock_room_lines)이라 닫힌 둥지에서도
 // 참여 인원과 최근 채팅을 보여 줘요(12/10 석이 요청. 12/8~12/10 낮에는 '닫힌 둥지의 대화는 볼 수 없어요').
+// 해외 종목의 종가는 달러 값이라 '원'이 아니라 '$'로 보여요(12/10, lib/room.ts의 closeText).
 type RoomBrief = {
   tradeDate: string | null;
   close: number | null;
@@ -920,10 +922,7 @@ function StockRoomCard({
               {pct === null ? "-" : `${pct > 0 ? "+" : ""}${pct.toFixed(2)}%`}
             </span>
             <span className="text-[15px] leading-[20px] text-[#666] tabular-nums">
-              {brief.close.toLocaleString("ko-KR", {
-                maximumFractionDigits: 0,
-              })}
-              원
+              {closeText(brief.close, row.domestic)}
             </span>
           </span>
         )}

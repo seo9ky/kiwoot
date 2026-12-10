@@ -326,3 +326,15 @@ export const DOT_MAX = 5;
 export function signalDots(n: number): { dots: number; more: boolean } {
   return { dots: Math.min(Math.max(n, 0), DOT_MAX), more: n > DOT_MAX };
 }
+
+// 종목 시트 종목방 칸의 종가 글(12/10): 국내는 '205,500원', 해외는 달러 값이라 '$123.45'.
+// 값은 DB(prices_daily)의 종가 그대로이고 환율로 바꾸지 않아요. 해외 종가는 DB에 소수 넷째 자리까지
+// 있어서(12/10 DB 읽기) 둘째 자리까지는 0으로 채우고 넷째 자리까지 그대로 보여요(가안).
+export function closeText(close: number, domestic: boolean): string {
+  if (domestic)
+    return `${close.toLocaleString("ko-KR", { maximumFractionDigits: 0 })}원`;
+  return `$${close.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  })}`;
+}
