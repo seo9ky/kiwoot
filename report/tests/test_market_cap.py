@@ -30,5 +30,32 @@ class MarketCapTest(unittest.TestCase):
         self.assertIn("'cap': 'str'", str(e.exception))
 
 
+
+def us_client(answer):
+    def send(url, headers, data):
+        if url.endswith("/oauth2/token"):
+            return Reply(200, {"token": "TKN", "return_code": 0}, {})
+        assert url.endswith("/api/us/mrkcond") and headers["api-id"] == "usa20100"
+        assert json.loads(data) == {"stex_tp": "ND", "stk_cd": "TSTA"}
+        return Reply(200, answer, {})
+    return Kiwoom("APP", "SECRET", transport=send, sleep=lambda s: None)
+
+
+class UsMarketCapTest(unittest.TestCase):
+    def test_to_eok_won(self):
+        from report.kiwoom.market_cap import us_market_cap
+        # 2,000,000천USD(= 20억 달러) × 1,400원 = 2조 8천억 원 = 28,000억원
+        value, rate = us_market_cap(us_client({"mac": "2,000,000", "base_exrt": "1,400.00", "return_code": 0}), "ND", "TSTA")
+        self.assertAlmostEqual(value, 28000.0)
+        self.assertEqual(rate, 1400.0)
+
+    def test_empty_and_shape(self):
+        from report.kiwoom.market_cap import us_market_cap
+        self.assertIsNone(us_market_cap(us_client({"mac": "", "base_exrt": "1,400.00", "return_code": 0}), "ND", "TSTA"))
+        self.assertIsNone(us_market_cap(us_client({"mac": "10", "base_exrt": "", "return_code": 0}), "ND", "TSTA"))
+        with self.assertRaises(ShapeError):
+            us_market_cap(us_client({"mac": "10", "return_code": 0}), "ND", "TSTA")
+
+
 if __name__ == "__main__":
     unittest.main()
