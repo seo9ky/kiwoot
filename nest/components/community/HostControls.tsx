@@ -15,7 +15,9 @@ import { Img } from "./Img";
 // 저장소가 막힌 환경에서는 이 탭에서만 기억해요.
 // 누를 때마다 화면 가운데에 안내가 2초 떠요: 종만 보이면 '알림이 설정되었어요', 금지 표시가 붙으면 '알림이 해제되었어요'.
 // 12/10 석이 요청: 키웃키웃 화면(05 · 07 · 08 · 키무새 프로필)의 머리 줄에도 같은 종을 둬요(scope "nest").
-// 키웃키웃 종은 영웅문S# 종과 따로 기억하고, 안내 글에 '둥지'를 붙여요. 실제 알림은 보내지 않아요.
+// 키웃키웃 종은 영웅문S# 종과 따로 기억하고, 안내 글에 '둥지'를 붙여요.
+// 12/10 석이 요청: 키웃키웃 종이 켜져 있으면 새 둥지가 열릴 때 화면 위에 알림창이 떠요(components/NestOpenAlert.tsx,
+// 키와 신호 이름은 lib/nest-alert.ts의 NEST_BELL_KEY · NEST_BELL_EVENT와 같아요). 영웅문S# 종은 전처럼 표시만 해요.
 type BellScope = "host" | "nest";
 const BELL: Record<BellScope, { key: string; event: string; on: string; off: string }> = {
   host: { key: "kiwoot-host-bell-off", event: "kiwoot:host-bell", on: "알림이 설정되었어요", off: "알림이 해제되었어요" },
