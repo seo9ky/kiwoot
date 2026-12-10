@@ -118,6 +118,26 @@ export function StoryRowMotion({
     if (added && el.scrollLeft > 0) el.scrollTo({ left: 0, behavior: "smooth" });
   });
 
+  // 04에 들어올 때마다 줄을 맨 왼쪽(가장 최근에 열린 둥지)부터 보여 줘요(12/11 석이 요청).
+  // 이 앱은 다른 화면으로 가도 04를 지우지 않고 숨겨만 둬요(next.config.ts의 cacheComponents, React의 Activity).
+  // 그래서 줄을 옆으로 밀어 둔 채 둥지나 다른 탭에 다녀오면 밀어 둔 자리에서 시작했어요.
+  // 숨길 때(정리)와 다시 보일 때(효과) 두 번 모두 맨 왼쪽으로 돌려요. 화면을 보는 동안의 새로 받기
+  // (router.refresh)에는 이 효과가 다시 돌지 않아서, 밀어 보던 자리는 그대로예요.
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    el.scrollLeft = 0;
+    // 브라우저가 화면을 통째로 되살릴 때(뒤로 가기 캐시)도 같아요.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) el.scrollLeft = 0;
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      el.scrollLeft = 0;
+    };
+  }, []);
+
   // 마우스로 잡아 옆으로 끌기(12/9 동동 요청). 손가락 · 트랙패드는 브라우저의 가로 스크롤 그대로예요.
   // 8px 넘게 움직여야 끌기로 보고, 끈 뒤에는 그 스토리의 링크가 눌리지 않게 막아요.
   useEffect(() => {
