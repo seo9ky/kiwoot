@@ -83,7 +83,9 @@ export function NestRoom({
       </div>
       {!open && <ClosedInputBar />}
       {open && (
+        // 둥지마다 새로 그려요(12/10): 둥지에서 둥지로 바로 옮겨도 채팅 규칙 줄 등 화면 상태가 처음부터예요.
         <ChatSheet
+          key={nestId}
           nestId={nestId}
           open={open}
           closesAt={closesAt}
