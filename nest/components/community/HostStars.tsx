@@ -2,15 +2,18 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { withQuote } from "@/lib/live-quotes";
 import { storageGet, storageSet } from "@/lib/safe-storage";
+import { useLiveQuotes } from "./host-room-data";
 
 // 영웅문S# 종목 채팅방의 별(관심종목)과 03 '즐겨보는 종목'의 '관심종목' 칸(12/10 동동 요청, 석이 확인 필요).
 // 종목 채팅방에서 종목 이름 옆 별을 누르면 노랗게 차고, 03 '즐겨보는 종목'의 '관심종목'에 그 종목이 보여요.
 // 다시 누르면 빠져요. 이 브라우저(localStorage `kiwoot-host-stars`)에만 남기고 서버 · DB에 보내지 않아요.
-// 실제 영웅문S#의 관심종목과 이어지지 않아요. 등락률 · 값은 채팅방에 이미 있는 시연용 값 그대로예요(새로 지은 숫자 없음).
+// 실제 영웅문S#의 관심종목과 이어지지 않아요. 등락률 · 값은 03의 다른 줄처럼 키움 현재가(DB live_quotes, 종목 id가 있는 종목)를 읽고,
+// 못 읽으면 별을 누를 때 채팅방에 있던 값 그대로예요(새로 지은 숫자 없음).
 // 01 설정 창의 '새 이용자로'에서 같이 지워요(lib/settings.ts).
 
-export type StarStock = { name: string; rate: string; price: string; logo?: string };
+export type StarStock = { name: string; rate: string; price: string; logo?: string; stockId?: string };
 
 const KEY = "kiwoot-host-stars";
 const EVENT = "kiwoot:host-stars";
@@ -144,6 +147,7 @@ function Row({ s }: { s: StarStock }) {
 /** 03 '즐겨보는 종목'의 알약 두 개와 몸통. children은 '최근조회'의 줄(피그마 그대로)이에요. */
 export function FavStocks({ children }: { children: ReactNode }) {
   const stars = useStars();
+  const quotes = useLiveQuotes(stars.flatMap((s) => (typeof s.stockId === "string" ? [s.stockId] : [])));
   // 고르기 전에는 관심종목이 있으면 '관심종목', 없으면 '최근조회'를 보여요.
   const [picked, setPicked] = useState<"recent" | "star" | null>(null);
   const tab = picked ?? (stars.length > 0 ? "star" : "recent");
@@ -160,7 +164,7 @@ export function FavStocks({ children }: { children: ReactNode }) {
       {tab === "recent" ? (
         children
       ) : stars.length > 0 ? (
-        stars.map((s) => <Row key={s.name} s={s} />)
+        stars.map((s) => <Row key={s.name} s={s.stockId ? withQuote(s, quotes?.get(s.stockId)) : s} />)
       ) : (
         <p className="w-full py-[22px] text-center text-[15px] leading-[1.4] tracking-[-0.3px] text-[#999]">
           관심종목이 없어요.
