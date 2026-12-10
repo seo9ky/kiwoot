@@ -6,7 +6,8 @@ import { storageGet, storageSet } from "@/lib/safe-storage";
 import { AlertCenter, CommentSheet, ShareSheet, type DiscussionPost, type MyComment } from "./HostMenuScreens";
 import { Img } from "./Img";
 import { useLiveQuotes } from "./host-room-data";
-import { DEMO_HOLDINGS, holdingsFor, pctText, wonText, type HoldingRow } from "@/lib/demo-account";
+import { DEMO_HOLDINGS, holdingsFor, pctText, usdOf, usdText, wonText, type HoldingRow } from "@/lib/demo-account";
+import { INDEX_STEP_MS, wavePrice } from "@/lib/demo-index";
 
 // 영웅문S# 기존 영역(03 주식 탭 · 04 커뮤니티 탭)에서 누르면 반응하는 곳들(12/8 동동 요청, 석이 확인).
 // 모두 눌렀다는 표시만 해요. 실제 알림 · 새로고침 · 공감 · 스크랩 기능은 없고, DB에도 쓰지 않아요.
@@ -297,19 +298,44 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
   // 펼침은 국내 · 해외가 따로 기억해요(12/9 동동 요청): 국내에서 펼쳐도 해외는 접힌 채예요.
   const [open, setOpen] = useState({ kr: false, us: false });
   const expanded = open[market];
-  // 국내 보유종목 현황의 '더보기'(12/10 동동 요청): 누르면 해외 보유종목(엔비디아 · 테슬라)이 아래에 이어 나오고, 다시 누르면 들어가요.
-  // 위의 국내주식 평가금액 · 총 평가손익은 그대로 국내 종목만 더한 값이에요. 화면을 보는 동안만 기억해요.
-  const [more, setMore] = useState(false);
+  // 국내 · 해외는 따로예요(12/10 동동이 정함): 국내 화면은 국내 보유종목(삼성전자 · SK하이닉스)과 그 합계,
+  // 해외 화면은 해외 보유종목(엔비디아 · 테슬라)과 그 합계만 보여요.
   const quotes = useLiveQuotes(HOLDING_IDS);
+  // 현재가가 움직여요(12/10 동동 요청, 석이 확인 필요): 국내 종목은 키움 현재가를 읽으면 그 값 그대로(10초마다),
+  // 못 읽은 국내 종목과 해외 종목은 적어 둔 지어낸 값 둘레에서 3초마다 조금씩 움직이는 지어낸 값이에요(lib/demo-index.ts의 wavePrice).
+  // 평가금액 · 평가손익은 이 현재가로 다시 계산돼요. 처음 그릴 때는 적어 둔 값 그대로예요.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const read = () => setNow(Date.now());
+    const first = setTimeout(read, 0);
+    const t = setInterval(read, INDEX_STEP_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, []);
   const live = useMemo(() => {
     const m = new Map<string, number>();
+    if (now !== null) for (const h of DEMO_HOLDINGS) m.set(h.stockId, wavePrice(h.stockId, h.price, h.market, now));
     quotes?.forEach((q, id) => m.set(id, q.price));
     return m;
-  }, [quotes]);
+  }, [quotes, now]);
   const book = holdingsFor(market, live);
-  const extra = market === "kr" && more ? holdingsFor("us", live).rows : [];
-  const amount = hidden ? "-원" : wonText(book.value);
-  const pnl = hidden ? "-원" : wonText(book.pnl, true);
+  // 보유종목 정렬(12/10 동동 요청): '더보기' 자리의 버튼을 누르면 보유금액순(기본, 평가금액 큰 순) ↔ 보유수량순(수량 많은 순)으로 바뀌어요.
+  // 화면을 보는 동안만 기억해요. 같은 값이면 원래 순서 그대로예요.
+  const [sort, setSort] = useState<"value" | "qty">("value");
+  const rows = book.rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => (sort === "value" ? b.r.value - a.r.value : b.r.qty - a.r.qty) || a.i - b.i)
+    .map(({ r }) => r);
+  // 해외 화면의 원화 · 달러 보기(12/10 동동 요청): 평가금액 줄의 '원화' 글자를 누르면 '달러'로, 다시 누르면 '원화'로 바뀌어요. 기본은 원화이고 화면을 보는 동안만 기억해요.
+  // 달러는 환율을 곱하기 전 값(수량 × 현재가), 원화는 지어낸 환율을 곱한 값이에요.
+  const [unit, setUnit] = useState<"krw" | "usd">("krw");
+  const usd = market === "us" && unit === "usd";
+  const usdSum = book.rows.reduce((s, r) => ({ value: s.value + usdOf(r).value, pnl: s.pnl + usdOf(r).pnl }), { value: 0, pnl: 0 });
+  const blank = usd ? "-" : "-원";
+  const amount = hidden ? blank : usd ? usdText(usdSum.value) : wonText(book.value);
+  const pnl = hidden ? blank : usd ? usdText(usdSum.pnl, true) : wonText(book.pnl, true);
 
   useEffect(() => {
     if (!copied) return;
@@ -352,7 +378,19 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
       </div>
       <span className="h-px w-full bg-[#e2e2e2]" />
       <div className="flex h-[37px] w-full items-center justify-between pt-[11px] whitespace-nowrap">
-        <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">{market === "us" ? "해외주식" : "국내주식"} 평가금액</span>
+        <span className="flex items-center gap-[8px]">
+          <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">{market === "us" ? "해외주식" : "국내주식"} 평가금액</span>
+          {market === "us" && (
+            <button
+              type="button"
+              onClick={() => setUnit((u) => (u === "krw" ? "usd" : "krw"))}
+              aria-label={`금액 단위: ${unit === "krw" ? "원화" : "달러"} · 누르면 ${unit === "krw" ? "달러" : "원화"}로 바꿔요`}
+              className="relative text-[13.5px] font-bold leading-[18px] tracking-[-0.27px] text-[#6a42de] after:absolute after:-inset-y-[12px] after:-inset-x-[8px] after:content-[''] active:opacity-70"
+            >
+              {unit === "krw" ? "원화" : "달러"}
+            </button>
+          )}
+        </span>
         <span className="text-[19px] font-bold leading-[23px] tracking-[-0.38px] text-[#222]">{amount}</span>
       </div>
       <div className="flex w-full items-center justify-between whitespace-nowrap">
@@ -364,30 +402,21 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
         <div className="flex w-full flex-col gap-[16px] pt-[14px]">
           <div className="flex w-full items-center justify-between whitespace-nowrap">
             <span className="text-[19px] font-medium leading-[1.2] tracking-[-0.38px] text-[#222]">보유종목 현황</span>
-            {market === "kr" ? (
-              <button
-                type="button"
-                onClick={() => setMore((v) => !v)}
-                aria-expanded={more}
-                className="relative flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
-              >
-                {more ? "간단히" : "더보기"}
-                <svg aria-hidden viewBox="0 0 16 16" className={`block size-[16px] transition-transform duration-200 motion-reduce:transition-none ${more ? "-rotate-90" : ""}`} fill="none">
-                  <path d="m6 3 5 5-5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-            ) : (
-              <span className="flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999]">
-                더보기
-                <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
-                  <path d="m6 3 5 5-5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setSort((s) => (s === "value" ? "qty" : "value"))}
+              aria-label={`정렬: ${sort === "value" ? "보유금액순" : "보유수량순"} · 누르면 ${sort === "value" ? "보유수량순" : "보유금액순"}으로 바꿔요`}
+              className="relative flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#666] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
+            >
+              {sort === "value" ? "보유금액순" : "보유수량순"}
+              <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
+                <path d="M5 2.5v11m0 0L2.5 11M5 13.5 7.5 11M11 13.5v-11m0 0L8.5 5M11 2.5 13.5 5" stroke="#666" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
           </div>
           <ul className="flex w-full flex-col">
-            {[...book.rows, ...extra].map((r) => (
-              <HoldingLine key={r.stockId} r={r} hidden={hidden} />
+            {rows.map((r) => (
+              <HoldingLine key={r.stockId} r={r} hidden={hidden} usd={usd} />
             ))}
           </ul>
         </div>
@@ -403,7 +432,7 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
           src={`${A3}/icon-expand.svg`}
           width={21}
           height={21}
-          className={`block size-[20.8px] transition-transform duration-200 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
+          className={`block size-[20.8px] ${expanded ? "rotate-180" : ""}`}
         />
       </button>
       {/* 실제 앱처럼 화면 아래(한 줄 띠 바로 위)에 뜨는 어두운 안내 */}
@@ -420,8 +449,11 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
 }
 
 // 보유종목 한 줄: 로고 · 이름 · 수량과 평균 단가 / 평가금액 · 평가손익(수익률)
-function HoldingLine({ r, hidden }: { r: HoldingRow; hidden: boolean }) {
+function HoldingLine({ r, hidden, usd = false }: { r: HoldingRow; hidden: boolean; usd?: boolean }) {
   const avg = r.market === "us" ? `$${r.avg.toFixed(2)}` : wonText(r.avg);
+  const blank = usd ? "-" : "-원";
+  const value = usd ? usdText(usdOf(r).value) : wonText(r.value);
+  const pnl = usd ? usdText(usdOf(r).pnl, true) : wonText(r.pnl, true);
   return (
     <li className="flex w-full items-center gap-[10px] border-b border-solid border-[#f0f0f3] py-[12px] last:border-b-0">
       <Img
@@ -438,9 +470,9 @@ function HoldingLine({ r, hidden }: { r: HoldingRow; hidden: boolean }) {
       </span>
       <span className="h-px min-w-px flex-1" />
       <span className="flex shrink-0 flex-col items-end gap-[3px] whitespace-nowrap">
-        <span className="text-[16.5px] font-bold leading-[1.2] tracking-[-0.33px] text-[#222]">{hidden ? "-원" : wonText(r.value)}</span>
+        <span className="text-[16.5px] font-bold leading-[1.2] tracking-[-0.33px] text-[#222]">{hidden ? blank : value}</span>
         <span className={`text-[13.5px] leading-[1.2] tracking-[-0.27px] ${hidden ? "text-[#999]" : pnlColor(r.pnl)}`}>
-          {hidden ? "-원" : `${wonText(r.pnl, true)} (${pctText(r.pnlPct)})`}
+          {hidden ? blank : `${pnl} (${pctText(r.pnlPct)})`}
         </span>
       </span>
     </li>

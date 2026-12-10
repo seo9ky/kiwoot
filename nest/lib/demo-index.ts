@@ -22,14 +22,25 @@ export function indexBase(text: string): number {
   return Number(text.replace(/,/g, ""));
 }
 
-/** 그 시각의 지수 값 · 등락률. 느린 물결 셋을 더해 불규칙하게 보이게 해요. */
-export function indexTick(name: string, base: number, nowMs: number): IndexTick {
+/** 그 시각의 지어낸 등락률(%, 소수 둘째 자리). 느린 물결 셋을 더해 불규칙하게 보이게 해요. 이름마다 달라요. */
+export function wavePct(name: string, nowMs: number): number {
   const t = Math.floor(nowMs / INDEX_STEP_MS);
   const raw =
     0.8 * Math.sin(t / 23 + phase(name, 1)) +
     0.45 * Math.sin(t / 7 + phase(name, 2)) +
     0.2 * Math.sin(t * 1.3 + phase(name, 3));
-  const pct = Math.round(raw * 100) / 100;
+  return Math.round(raw * 100) / 100;
+}
+
+/** 03 내계좌 보유종목의 지어낸 현재가(12/10 동동 요청): 적어 둔 값 둘레에서 3초마다 조금씩 움직여요. 국내는 100원 단위, 해외는 센트 단위. */
+export function wavePrice(stockId: string, base: number, market: "kr" | "us", nowMs: number): number {
+  const p = base * (1 + wavePct(stockId, nowMs) / 100);
+  return market === "kr" ? Math.round(p / 100) * 100 : Math.round(p * 100) / 100;
+}
+
+/** 그 시각의 지수 값 · 등락률 */
+export function indexTick(name: string, base: number, nowMs: number): IndexTick {
+  const pct = wavePct(name, nowMs);
   const value = (base * (1 + pct / 100)).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
