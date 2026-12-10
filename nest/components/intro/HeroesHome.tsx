@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BandChat } from "@/components/community/BandChat";
 import { BottomMenu } from "@/components/community/HostChrome";
 import { HomeEditButton, RankMore } from "@/components/community/HostLists";
 import { ModePill } from "@/components/community/HostMenuScreens";
@@ -388,9 +389,14 @@ function Band() {
           채팅
         </span>
       </div>
-      <p className="relative min-w-0 truncate text-[14.5px] leading-[20px] tracking-[-0.29px] text-[#333]">
-        혼자 머리 싸매지 말고, 주주들이랑 뇌피셜 <b className="font-bold">공유</b>ㄱㄱ
-      </p>
+      {/* 종목방의 새 글이 3초마다 흘러요(12/10 동동 요청). 못 읽으면 피그마 문구 그대로예요. */}
+      <BandChat
+        fallback={
+          <p className="relative min-w-0 truncate text-[14.5px] leading-[20px] tracking-[-0.29px] text-[#333]">
+            혼자 머리 싸매지 말고, 주주들이랑 뇌피셜 <b className="font-bold">공유</b>ㄱㄱ
+          </p>
+        }
+      />
     </div>
   );
 }
