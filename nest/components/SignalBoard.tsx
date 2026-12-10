@@ -1,5 +1,6 @@
 "use client";
 
+import { MoiReward } from "./MoiReward";
 import {
   useEffect,
   useId,
@@ -425,6 +426,8 @@ export function SignalBoard({
                 </li>
               );
             })}
+            {/* 목록 맨 끝: 모이 받기(12/10 동동 요청, DB 변경 41번 전이면 그리지 않아요). 검색 중에는 빼요. */}
+            {!q && <MoiReward nestId={nestId} />}
           </ul>
         )}
       </section>
