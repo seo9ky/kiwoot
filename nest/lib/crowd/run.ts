@@ -290,7 +290,7 @@ async function postCrowdChat(
   userId: string,
   body: string,
 ): Promise<ChatOutcome> {
-  // 실제 채팅과 같은 판정(선거 기간 설정 포함, DB 변경 41번)
+  // 실제 채팅과 같은 판정(선거 기간 설정 포함, DB 변경 42번)
   const rules = applyRules(body, { election: await keeperElection(admin) });
   // 모델은 0.3초까지만 기다려요. 늦으면 규칙 결과만으로 가요(가상 채팅은 늦은 판정을 따로 적지 않아요).
   const answer: JudgeAnswer | null = judgeConfigured()

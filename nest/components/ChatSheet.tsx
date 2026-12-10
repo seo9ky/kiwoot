@@ -205,7 +205,7 @@ type Notice = {
   action?: { label: string; run: () => void };
 };
 
-// 실패하면 내 조치 · 얼림을 다시 읽는 코드(이용 정지 · 7일 금지 · 슬로우 모드 포함, DB 변경 41번)
+// 실패하면 내 조치 · 얼림을 다시 읽는 코드(이용 정지 · 7일 금지 · 슬로우 모드 포함, DB 변경 42번)
 const RELOAD_CODES: readonly string[] = [
   "muted",
   "stopped",
@@ -298,7 +298,7 @@ function readMine(nestId: number): number[] {
   }
 }
 
-// 슬로우 모드(과열 첫 단계, DB 변경 41번 nest_slowmodes · 'slow' 알림)
+// 슬로우 모드(과열 첫 단계, DB 변경 42번 nest_slowmodes · 'slow' 알림)
 type SlowInfo = {
   key: string;
   startsAt: string;
@@ -632,7 +632,7 @@ export function ChatSheet({
           .eq("nest_id", nestId)
           .order("starts_at", { ascending: false })
           .limit(10),
-        // 41번 전에는 표가 없어 오류가 와요(그때는 슬로우 모드 줄 없이 보여요)
+        // 42번 전에는 표가 없어 오류가 와요(그때는 슬로우 모드 줄 없이 보여요)
         db
           .from("nest_slowmodes")
           .select("id, seconds, starts_at, ends_at")

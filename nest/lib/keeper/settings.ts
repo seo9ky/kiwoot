@@ -1,5 +1,5 @@
-// 둥지 지킴이 설정값(DB app_settings 'keeper', DB 변경 41번)을 서버에서 읽어요.
-// 채팅마다 부르지 않게 30초 동안 기억해요. 41번 전이거나 못 읽으면 선거 기간은 꺼진 것으로 봐요.
+// 둥지 지킴이 설정값(DB app_settings 'keeper', DB 변경 42번)을 서버에서 읽어요.
+// 채팅마다 부르지 않게 30초 동안 기억해요. 42번 전이거나 못 읽으면 선거 기간은 꺼진 것으로 봐요.
 import type { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;

@@ -105,7 +105,7 @@ type AppealRow = {
   messages: { body: string | null; points: number; reason: string }[];
 };
 
-// 임시 이용 정지 검토(DB 변경 41번 operator_suspensions)
+// 임시 이용 정지 검토(DB 변경 42번 operator_suspensions)
 type SuspensionRow = {
   id: number;
   nest_id: number;
@@ -118,7 +118,7 @@ type SuspensionRow = {
   messages: { body: string | null; reason: string; hits: string[] | null; created_at: string }[];
 };
 
-// 둥지 지킴이 설정값(DB 변경 41번 keeper_settings)
+// 둥지 지킴이 설정값(DB 변경 42번 keeper_settings)
 type KeeperSettings = {
   window_days?: number;
   mute_minutes?: number;
@@ -280,7 +280,7 @@ async function OperatorBody({
         : Promise.resolve({ data: [] as FreezeRow[], error: null }),
     ]);
   const crowd = await readCrowdSettings(admin);
-  // 둥지 지킴이 설정 · 임시 이용 정지 검토(DB 변경 41번 전이면 함수가 없어 빈 칸이에요)
+  // 둥지 지킴이 설정 · 임시 이용 정지 검토(DB 변경 42번 전이면 함수가 없어 빈 칸이에요)
   const [keeperRes, suspensionsRes] = await Promise.all([
     admin.rpc("keeper_settings"),
     admin.rpc("operator_suspensions"),
@@ -553,7 +553,7 @@ async function OperatorBody({
         </p>
         {suspensionsRes.error && (
           <p className="text-sm text-zinc-500">
-            목록을 불러오지 못했어요(DB 변경 41번 뒤에 보여요).
+            목록을 불러오지 못했어요(DB 변경 42번 뒤에 보여요).
           </p>
         )}
         {suspensionRows.length === 0 && !suspensionsRes.error && (
@@ -790,7 +790,7 @@ async function OperatorBody({
   );
 }
 
-// 둥지 지킴이 설정값(노션 '둥지지킴이 (관리감독) 기획 및 기술' 3 · 4 · 5절, DB 변경 41번).
+// 둥지 지킴이 설정값(노션 '둥지지킴이 (관리감독) 기획 및 기술' 3 · 4 · 5절, DB 변경 42번).
 // 선거 기간만 여기서 켜고 꺼요. 나머지 값은 다시 배포하지 않고 DB의 set_keeper_settings()로 바꿔요.
 function KeeperPanel({ settings }: { settings: KeeperSettings | null }) {
   return (
@@ -798,7 +798,7 @@ function KeeperPanel({ settings }: { settings: KeeperSettings | null }) {
       <h2 className="font-semibold">둥지 지킴이 설정</h2>
       {!settings ? (
         <p className="text-sm text-zinc-500">
-          설정을 읽지 못했어요(DB 변경 41번 뒤에 보여요).
+          설정을 읽지 못했어요(DB 변경 42번 뒤에 보여요).
         </p>
       ) : (
         <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 px-4 py-3 text-sm">

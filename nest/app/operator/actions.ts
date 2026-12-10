@@ -202,7 +202,7 @@ export async function freezeNest(nestId: number): Promise<OperatorResult> {
   return done(`둥지 ${nestId}번 채팅창을 ${answer.minutes}분 얼렸어요.`, sent);
 }
 
-// 슬로우 모드(노션 5절 과열 첫 단계, DB 변경 41번): 한 사람이 몇 초(설정)에 한 글만 보내요. 모두에게 알려요.
+// 슬로우 모드(노션 5절 과열 첫 단계, DB 변경 42번): 한 사람이 몇 초(설정)에 한 글만 보내요. 모두에게 알려요.
 export async function slowNest(nestId: number): Promise<OperatorResult> {
   const res = await callAdmin("slow_nest", {
     p_nest_id: nestId,
@@ -365,7 +365,7 @@ export async function reviewReportedChat(
   return done("문제없음으로 표시했어요.");
 }
 
-// 이의제기: 조치 풀기(accepted: 지금 끝내고 그 조치를 부른 위반 기록을 지움, DB 변경 41번) 또는 그대로 두기(rejected)
+// 이의제기: 조치 풀기(accepted: 지금 끝내고 그 조치를 부른 위반 기록을 지움, DB 변경 42번) 또는 그대로 두기(rejected)
 export async function reviewAppeal(
   sanctionId: number,
   decision: "accepted" | "rejected",

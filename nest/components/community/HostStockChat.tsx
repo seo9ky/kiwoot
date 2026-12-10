@@ -204,7 +204,7 @@ export function HostStockChat({
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] pl-[8px]">
                 <div className="flex items-center gap-[8px]">
                   {/* 별(12/10 동동 요청): 누르면 03 '즐겨보는 종목'의 '관심종목'에 담겨요(이 브라우저에만, HostStars.tsx). */}
-                  <StarToggle stock={{ name, rate, price, logo }} />
+                  <StarToggle stock={{ name, rate, price, logo, stockId }} />
                   <span className="min-w-0 truncate text-[19px] font-bold text-[#222] max-[400px]:text-[17px]">{name}</span>
                 </div>
                 <div className="flex items-center gap-[5px] whitespace-nowrap text-[12px] text-[#444]">

@@ -86,7 +86,7 @@ export const CHANNEL_EVENTS = {
 export type FreezeEvent = {
   endsAt: string;
   minutes?: number; // 1·2·3분
-  reasons?: string[]; // 자동: speed_3x · hidden_15pct · reports_5m(41번 전 same_text_20pct · reports_5), 운영자: '운영자'
+  reasons?: string[]; // 자동: speed_3x · hidden_15pct · reports_5m(42번 전 same_text_20pct · reports_5), 운영자: '운영자'
   auto?: boolean;
 };
 export type SlowEvent = {
