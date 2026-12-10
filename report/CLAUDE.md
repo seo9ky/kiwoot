@@ -280,6 +280,7 @@ uv run python -m report.backtest --csv report/data/cache/backtest.csv
 - 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위 억원은 공식 스펙으로 확인, 화면은 정렬에만 써요. DB 칸 설명의 '추정'은 DB 변경 17번 그대로예요). 12/6 석이가 `--code 005930 --dry-run`으로 값이 나오는 것을 확인했어요(삼성전자 1,116조 원 규모, 억원 단위와 맞음). `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
 - 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
+- 현재가 중계(12/10 석이 요청, `quotes.py`): 03 · 04 영웅문S# 영역의 가격 · 등락률을 실제 값으로 보여 주려고, 주식기본정보 ka10001의 `cur_prc`(현재가, 부호를 뗌) · `flu_rt`(등락률, 부호 그대로)를 10초마다 받아 `live_quotes`(DB 변경 40번)에 덮어써요. 화면은 Vercel에서 돌아 키움을 부를 수 없어서 석이 컴퓨터가 중계해요. 받는 종목은 `nest/lib/demo-community.ts`에 `stockId`가 적힌 국내 종목(지금 11개, 종목코드는 섹터 DB 파일)이고 미국 종목은 빼요. 두 칸 이름은 공식 스펙 기준 **추정**이라 처음엔 `--once --dry-run`으로 값을 봐요(`cur_prc` 칸이 없으면 칸 이름만 찍고 멈춰요). 한 바퀴에 11번이라 0.4초 간격으로 5초쯤 걸려요. 키움을 부르는 다른 명령(update · load_daily)과 같이 돌리지 않아요(한도를 나눠 써요). 장이 닫혀 있으면 값이 바뀌지 않아요. 시험은 `report/tests/test_quotes.py`. 현재가 · 등락률을 화면에 다시 내보내는 쓰임(시세 재배포)은 준법 검토 필요예요.
 
 돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 지수 넣기(종목 하나와 같이) → 국내 전체와 지수(오래 걸려요)
 
@@ -292,6 +293,9 @@ uv run python -m report.kiwoom.load_daily --index --code 005930
 uv run python -m report.kiwoom.load_daily --index
 uv run python -m report.kiwoom.market_cap --code 005930 --dry-run
 uv run python -m report.kiwoom.market_cap
+uv run python -m report.kiwoom.quotes --once --dry-run
+uv run python -m report.kiwoom.quotes --once
+uv run python -m report.kiwoom.quotes --every 10
 ```
 
 ## 코드 작성 약속 (12/6, 키움 공식 저장소를 본보기로)

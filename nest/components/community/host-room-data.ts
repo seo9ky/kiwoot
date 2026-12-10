@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { toRoomInfo, toRoomLines, type RoomInfo, type RoomLine } from "@/lib/host-rooms";
+import { DEMO_VIEW_RANK } from "@/lib/demo-community";
+import { toQuotes, withQuote, type Quote } from "@/lib/live-quotes";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 04 '실시간 인기 채팅방'과 영웅문S# 종목 채팅방이 가상 종목방 DB를 읽어요(12/10 석이 요청, lib/host-rooms.ts).
@@ -10,6 +12,7 @@ import { getSupabaseBrowser } from "@/lib/supabase-browser";
 
 const INFO_MS = 15_000;
 const LINES_MS = 5_000;
+const QUOTES_MS = 10_000;
 const PAGE = 50;
 
 function usePoll<T>(key: string | null, ms: number, load: () => Promise<T | null>): T | null {
@@ -69,4 +72,28 @@ export function useRoomLines(stockId: string | null): RoomLine[] | null {
     if (error) return null;
     return toRoomLines(data);
   });
+}
+
+/**
+ * 종목 id마다 키움 현재가 · 등락률(12/10 석이 요청, DB 변경 40번 live_quotes, lib/live-quotes.ts).
+ * 10초마다 읽어요(수집기도 10초쯤마다 넣어요, 가안). 못 읽거나 한 줄도 없으면 null이라 화면은 시연용 값 그대로예요.
+ */
+export function useLiveQuotes(ids: readonly string[]): Map<string, Quote> | null {
+  const key = ids.length > 0 ? ids.join(",") : null;
+  return usePoll(key, QUOTES_MS, async () => {
+    const db = getSupabaseBrowser();
+    if (!db) return null;
+    const { data, error } = await db.rpc("live_quotes", { p_stock_ids: ids });
+    if (error) return null;
+    const quotes = toQuotes(data);
+    return quotes.size > 0 ? quotes : null;
+  });
+}
+
+const VIEW_RANK_IDS = DEMO_VIEW_RANK.map((r) => r.stockId);
+
+/** 03 실시간조회순위 · 간편모드 랭킹 줄: 순서는 그대로, 값 · 등락률만 키움 현재가로(못 읽으면 시연용 값). */
+export function useViewRank(): (typeof DEMO_VIEW_RANK)[number][] {
+  const quotes = useLiveQuotes(VIEW_RANK_IDS);
+  return DEMO_VIEW_RANK.map((r) => withQuote(r, quotes?.get(r.stockId)));
 }

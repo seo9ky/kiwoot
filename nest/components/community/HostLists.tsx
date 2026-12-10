@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEMO_PROFILES_ALL, DEMO_RISING_ALL, DEMO_TRADERS_ALL, DEMO_VIEW_RANK } from "@/lib/demo-community";
+import { DEMO_PROFILES_ALL, DEMO_RISING_ALL, DEMO_TRADERS_ALL } from "@/lib/demo-community";
 import { FollowToggle } from "./HostControls";
+import { useViewRank } from "./host-room-data";
 import { Img } from "./Img";
 
 // 04 커뮤니티 탭 '팔로워 급상승 TOP3' · '손익금 상위 트레이더' · '주간 인기 프로필' 제목 줄의 화살표를 누르면 열리는
@@ -254,7 +255,9 @@ export function ListLink({ kind }: { kind: HostListKind }) {
 // ── 03 '지금 이 순간'의 더보기 → 실시간조회순위(12/9 동동 요청, 석이 확인 필요) ─────────
 // 실제 앱 화면의 짜임(남색 머리 줄 · 조건 줄 · 표)만 코드로 그렸어요. 값은 03 · 04에 이미 있는 시연용 값이에요(DEMO_VIEW_RANK).
 // 누를 수 있는 곳은 뒤로와 새로고침(아이콘이 한 바퀴 돎)뿐이고, 탭 · 조건 단추는 모양만 있어요.
+// 12/10: 주가 · 등락률은 키움 현재가(DB live_quotes)를 읽어요. 못 읽으면 시연용 값. 순위 순서는 그대로예요.
 function RankScreen({ onClosed }: { onClosed: () => void }) {
+  const rank = useViewRank();
   const [pushed, setPushed] = useState(false);
   const [turns, setTurns] = useState(0);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -348,8 +351,8 @@ function RankScreen({ onClosed }: { onClosed: () => void }) {
         ))}
       </div>
       <ol className="min-h-0 w-full flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-        {DEMO_VIEW_RANK.map((r, i) => {
-          const color = r.up ? "text-[#e22d72]" : "text-[#222]";
+        {rank.map((r, i) => {
+          const color = r.up ? "text-[#e22d72]" : r.rate.startsWith("-") ? "text-[#1c4fde]" : "text-[#222]";
           return (
             <li key={r.name} className={`${cols} min-h-[54px] border-b border-solid border-[#e6e6ec] ${i % 2 ? "bg-[#f8f8fa]" : "bg-white"}`}>
               <span className="flex flex-col items-center justify-center border-r border-solid border-[#e6e6ec] text-[15px] leading-[1.25] text-[#222]">

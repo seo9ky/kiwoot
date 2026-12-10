@@ -447,16 +447,16 @@ export const DEMO_PROFILES_ALL = [
 // 새로 지은 숫자는 없어요: 1~5위는 03 '지금 이 순간', 키움증권은 03 '즐겨보는 종목', 나머지 넷은 위 채팅방 목록의 값 그대로예요.
 // 실제 앱의 순위 · 주가 · 등락률은 옮기지 않았어요. '30초전대비율'은 모두 0.00%로 뒀어요.
 export const DEMO_VIEW_RANK = [
-  { name: "삼성전자", price: "205,500", rate: "+2.24%", up: true },
-  { name: "SK하이닉스", price: "1,388,000", rate: "+3.81%", up: true },
-  { name: "엑스게이트", price: "25,850", rate: "0.00%", up: false },
-  { name: "LG씨엔에스", price: "90,800", rate: "0.00%", up: false },
-  { name: "아이씨티케이", price: "36,000", rate: "0.00%", up: false },
-  { name: "에이엘로봇", price: "22,450", rate: "0.00%", up: false },
-  { name: "빅웨이브로보틱스", price: "28,300", rate: "0.00%", up: false },
-  { name: "NAVER", price: "251,000", rate: "0.00%", up: false },
-  { name: "카카오", price: "61,200", rate: "0.00%", up: false },
-  { name: "키움증권", price: "242,500", rate: "+0.62%", up: true },
+  { name: "삼성전자", stockId: "K0002", price: "205,500", rate: "+2.24%", up: true },
+  { name: "SK하이닉스", stockId: "K0001", price: "1,388,000", rate: "+3.81%", up: true },
+  { name: "엑스게이트", stockId: "K0054", price: "25,850", rate: "0.00%", up: false },
+  { name: "LG씨엔에스", stockId: "K0039", price: "90,800", rate: "0.00%", up: false },
+  { name: "아이씨티케이", stockId: "K0162", price: "36,000", rate: "0.00%", up: false },
+  { name: "에이엘로봇", stockId: "K0444", price: "22,450", rate: "0.00%", up: false },
+  { name: "빅웨이브로보틱스", stockId: "K0043", price: "28,300", rate: "0.00%", up: false },
+  { name: "NAVER", stockId: "K0174", price: "251,000", rate: "0.00%", up: false },
+  { name: "카카오", stockId: "K0175", price: "61,200", rate: "0.00%", up: false },
+  { name: "키움증권", stockId: "K0639", price: "242,500", rate: "+0.62%", up: true },
 ];
 
 // 04 '지금 주목받고 있는 토론' 카드의 댓글창(HostMenuScreens.tsx의 CommentSheet, 12/9 동동 요청)에 보이는 시연용 댓글이에요.
