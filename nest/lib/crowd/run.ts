@@ -23,8 +23,11 @@ import {
   NEST_CHAT_OPENERS,
   NEST_CHAT_TAILS,
   NEST_CHAT_WHEN,
+  NEST_BANMAL_LINES,
   NEST_CASUAL_LINES,
   NEST_LINES,
+  NEST_SELF_LINES,
+  NEST_THREADS,
   NEST_SECTOR_LINES,
   NEST_STOCK_LINES,
   ROOM_LINES,
@@ -117,6 +120,10 @@ const BOOK: EngineBook = {
   flairs: CROWD_FLAIRS,
   typoKeys: CROWD_TYPO_KEYS,
   flagged: FLAGGED_LINES.map((l) => l.text),
+  // 12/10 오후(가안): 말하는 방식(존댓말 · 반말 · 혼잣말)과 몇 명이 함께 나누는 대화
+  banmal: NEST_BANMAL_LINES,
+  self: NEST_SELF_LINES,
+  threads: NEST_THREADS,
 };
 
 const sleepUntil = (at: number) =>

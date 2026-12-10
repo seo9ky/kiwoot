@@ -8,6 +8,9 @@ import {
   CROWD_FLAIRS,
   CROWD_TYPO_KEYS,
   EDIT_ADDONS,
+  NEST_BANMAL_LINES,
+  NEST_SELF_LINES,
+  NEST_THREADS,
   NEST_CASUAL_LINES,
   NEST_CHAT_FELT,
   NEST_CHAT_TAILS,
@@ -178,4 +181,65 @@ test("말투 버릇을 붙여도 규칙을 통과하고, 오타 자판 글자로
   for (const t of [...NORMAL, ...NEST_CASUAL_LINES, ...NEST_CHAT_FELT, ...NEST_CHAT_TAILS, ...EDIT_ADDONS]) assert.ok(!ends(t), t);
   // 오타 글자를 붙여도 걸리지 않아요(보낸 뒤 엔진이 떼어 고쳐요).
   for (const k of CROWD_TYPO_KEYS) for (const t of [...NEST_LINES, ...NEST_CASUAL_LINES]) assert.equal(applyRules(`${t}${k}`).state, "shown", `${t}${k}`);
+});
+
+// ── 12/10 오후: 존댓말 · 반말 · 혼잣말 · 몇 명이 함께 나누는 대화 ────────────────────────────
+
+const TALK = [...NEST_BANMAL_LINES, ...NEST_SELF_LINES];
+const TURNS = NEST_THREADS.flat();
+const NOT_IN_TALK =
+  /\d|매수|매도|사세요|파세요|사자|팔자|손절|익절|몰빵|떡상|떡락|가즈아|급등|급락|폭등|폭락|상한가|하한가|수익|리딩|오를|올라갈|올라간|오른다|내릴|내려갈|내려간|내린다|상승|하락|합병|인수|매각|증자|상장폐지|실적|매출|이익|적자|흑자|대박|쪽박|보유|물렸|존버|@/;
+const REPLY_START = /^(맞|그렇|감사|동의|저도|ㅇㅇ|넵|네\s|아니요)/;
+
+test("반말 · 혼잣말 · 대화 글은 섹터 · 종목 이름을 넣어도 규칙을 통과하고, 숫자 · 매매 · 오르내림 말이 없어요", () => {
+  for (const list of [NEST_BANMAL_LINES, NEST_SELF_LINES]) assert.equal(new Set(list).size, list.length);
+  assert.ok(NEST_BANMAL_LINES.length >= 25 && NEST_SELF_LINES.length >= 20);
+  const texts = [...TALK, ...TURNS.map((t) => t.text)];
+  for (const t of texts) {
+    assert.ok(!NOT_IN_TALK.test(t), `${t} ← ${t.match(NOT_IN_TALK)?.[0]}`);
+    for (const m of t.matchAll(/\{(?:sector|stock)\}(.?.?)/g))
+      assert.ok(!/^[은는이가을를와과으로]/.test(m[1]), `${t}: 자리 뒤 '${m[1]}'`);
+  }
+  const named = texts.filter((t) => t.includes("{"));
+  for (const t of texts.filter((x) => !x.includes("{"))) assert.equal(applyRules(t).state, "shown", t);
+  for (const t of named) {
+    for (const sector of SECTORS) {
+      const text = fillCrowdLine(t, { sector, stock: "가나다" });
+      if (text) assert.equal(applyRules(text).state, "shown", text);
+    }
+    let flagged = 0;
+    for (const s of STOCKS) {
+      const text = fillCrowdLine(t, { stock: s.name, sector: s.sector });
+      if (text && applyRules(text).state !== "shown") flagged += 1;
+    }
+    // 이름 자체가 걸리는 종목(엔진이 건너뜀)만 걸려요.
+    assert.ok(flagged <= 1, `${t}: ${flagged}`);
+  }
+  const py = readFileSync(new URL("../../../scripts/check_wording.py", import.meta.url), "utf8");
+  const patterns = [...py.matchAll(/^\s+\("[^"]+", r"([^"]+)",/gm)].map((m) => new RegExp(m[1]));
+  const names = STOCKS.map((s) => crowdStockName(s.name).toLowerCase()).filter((n) => [...n].length >= 2);
+  for (const t of texts) {
+    for (const re of patterns) assert.ok(!re.test(t), `${t} ← ${re}`);
+    const low = t.replace(/\{(sector|stock)\}/g, " ").toLowerCase();
+    for (const n of names) assert.ok(!low.includes(n), `${t} ⊃ ${n}`);
+  }
+});
+
+test("반말 · 혼잣말 한 줄은 답하는 모양이 아니고, 대화는 첫 마디만 그 제한을 지켜요", () => {
+  for (const t of TALK) assert.ok(!REPLY_START.test(t), t);
+  // 혼잣말은 남에게 묻지 않아요.
+  for (const t of NEST_SELF_LINES) assert.ok(!t.includes("?"), t);
+  assert.ok(NEST_THREADS.length >= 20);
+  for (const script of NEST_THREADS) {
+    assert.ok(script.length >= 3 && script.length <= 6, script[0].text);
+    assert.equal(script[0].who, 0);
+    assert.ok(!REPLY_START.test(script[0].text), script[0].text);
+    const who = new Set(script.map((t) => t.who));
+    assert.ok(who.size >= 2 && who.size <= 3, script[0].text);
+    // 말하는 사람 번호는 0부터 빠짐없이, 같은 사람이 연달아 말하지 않아요.
+    assert.deepEqual([...who].sort(), [...Array(who.size).keys()]);
+    for (let k = 1; k < script.length; k++) assert.notEqual(script[k].who, script[k - 1].who, script[k].text);
+  }
+  // 대화 안에는 답하는 마디가 있어요(대본이라 앞뒤가 맞아요).
+  assert.ok(TURNS.some((t) => REPLY_START.test(t.text)));
 });
