@@ -144,6 +144,37 @@ function SectorRow({ names }: { names: string[] }) {
 // 조회수(12/10 오후 석이 요청): DB nest_view_count()가 센 값(DB 변경 38번, 한 사람이 한 둥지에 1). 둥지 화면과 같은 수예요.
 // 카드는 지금 쪽과 양옆 쪽만 그려져서, 그려진 카드만 한 번씩 읽고 이 탭에서 기억해요. 못 읽으면 빼요(지어낸 숫자 금지).
 const viewMemo = new Map<number, number>();
+// 한 줄 요약이 보일 줄 수(12/10 석이 요청). 카드 높이가 화면마다 달라서, 전에는 '최대 4줄'로 두고 모자라면
+// 글자 가운데가 잘렸어요. 게시물 칸에서 머리 · 제목 · 섹터 칩 줄을 뺀 높이에 들어가는 줄 수만 보이고,
+// 글이 더 길면 마지막 줄 끝이 '…'이 돼요(line-clamp). 한 줄도 안 들어가면 요약을 빼요.
+const SUMMARY_LINE = 14; // 요약 한 줄 높이
+const SUMMARY_MAX = 4;
+// 요약 글 말고 게시물 칸에 늘 있는 높이: 머리 40 + 제목 위 8 + 요약 위 4 + 칩 위 7 + 칩 20 + 남는 높이 최소 8
+const POST_FIXED = 40 + 8 + 4 + 7 + 20 + 8;
+
+function useSummaryLines() {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLParagraphElement>(null);
+  const [lines, setLines] = useState(SUMMARY_MAX);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const title = titleRef.current;
+    if (!box || !title) return;
+    const measure = () => {
+      const room = box.clientHeight - POST_FIXED - title.offsetHeight;
+      // 글꼴 반올림으로 1px 모자라 한 줄이 빠지지 않게 1px 봐줘요.
+      const fit = Math.floor((room + 1) / SUMMARY_LINE);
+      setLines(Math.max(0, Math.min(SUMMARY_MAX, fit)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    ro.observe(title);
+    return () => ro.disconnect();
+  }, []);
+  return { boxRef, titleRef, lines };
+}
+
 function useViewCount(nestId: number): number | null {
   const [views, setViews] = useState<number | null>(viewMemo.get(nestId) ?? null);
   useEffect(() => {
@@ -196,6 +227,7 @@ export function NestBoxCard({
       : null;
 
   const views = useViewCount(nest.id);
+  const { boxRef, titleRef, lines: summaryLines } = useSummaryLines();
   const title = nest.country
     ? `${nest.country === "KR" ? "한국" : "미국"}, ${nest.title}`
     : nest.title;
@@ -208,7 +240,7 @@ export function NestBoxCard({
       {/* 흰 카드 하나(12/10 오후 석이 요청: 게시물 · 관련 종목을 칸으로 나누지 않고, 연보라 틀도 없앰).
           위: 키무새 게시물 축소판(머리 → 제목 → 요약 → 섹터 칩, 붙어 있음) / 남는 높이 / 가는 선 아래 관련 종목(2종목 높이 고정)
           / 맨 아래 하트 · 책갈피 줄(ACTION_BOTTOM). 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div ref={boxRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex h-[40px] shrink-0 items-center gap-[8px]">
           {/* 04와 같은 원(68px)을 40px로 줄여 그려요 */}
           <div className="size-[40px] shrink-0">
@@ -234,15 +266,23 @@ export function NestBoxCard({
             </span>
           </div>
         </div>
-        <p className="mt-[8px] line-clamp-2 max-h-[34px] shrink-0 text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
+        <p ref={titleRef} className="mt-[8px] line-clamp-2 max-h-[34px] shrink-0 text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
           {title}
         </p>
-        {nest.oneLine && (
+        {/* 들어가는 줄 수만 보이고, 더 길면 마지막 줄 끝이 '…'이에요(useSummaryLines). 글 전체는 둥지 화면에 있어요. */}
+        {nest.oneLine && summaryLines > 0 && (
           <p className="mt-[4px] flex min-h-0 shrink overflow-hidden text-[10px] leading-[14px] text-[#555]">
             <span aria-hidden className="w-[9px] shrink-0">
               •
             </span>
-            <span className="line-clamp-4 min-w-0 break-keep">
+            <span
+              className="min-w-0 overflow-hidden break-keep"
+              style={{
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: summaryLines,
+              }}
+            >
               {nest.oneLine}
             </span>
           </p>
