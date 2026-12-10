@@ -2,6 +2,7 @@
 
 import { MoiReward } from "./MoiReward";
 import { NestStockRoom } from "./NestStockRoom";
+import { useRollingLine } from "./community/host-room-data";
 import {
   useEffect,
   useId,
@@ -837,6 +838,13 @@ function StockRoomCard({
     };
   }, [nestId, row.stockId]);
 
+  // 종목방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청). 못 읽으면 가장 새 글 한 줄 그대로예요.
+  const rolling = useRollingLine(brief?.last ? row.stockId : null);
+  const shown = rolling
+    ? { key: String(rolling.id), nickname: rolling.nick, body: rolling.message }
+    : brief?.last
+      ? { key: `${brief.last.at}\n${brief.last.body}`, nickname: brief.last.nickname, body: brief.last.body }
+      : null;
   const pct = brief?.changePct ?? null;
   // % 알약(12/7 석이가 준 예시): 오르면 분홍, 내리면 파랑, 0이면 회색. 바탕은 같은 색을 옅게.
   const pctTone =
@@ -891,16 +899,16 @@ function StockRoomCard({
       </span>
       {brief && (
         <span className="flex w-full items-center gap-[12px] overflow-hidden rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
-          {brief.last ? (
+          {shown ? (
             <span
-              key={`${brief.last.at}\n${brief.last.body}`}
+              key={shown.key}
               className="preview-roll flex min-w-0 flex-1 items-center gap-[12px]"
             >
               <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
-                {brief.last.nickname}
+                {shown.nickname}
               </span>
               <span className="min-w-0 flex-1 truncate text-[15px] leading-[20px] text-[#222]">
-                {brief.last.body}
+                {shown.body}
               </span>
             </span>
           ) : (

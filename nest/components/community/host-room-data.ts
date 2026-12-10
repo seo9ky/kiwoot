@@ -14,6 +14,9 @@ const INFO_MS = 3_000;
 const LINES_MS = 3_000;
 const QUOTES_MS = 10_000;
 const PAGE = 50;
+const TAIL = 8;
+const TAIL_MS = 10_000;
+const ROLL_MS = 3_000;
 
 function usePoll<T>(key: string | null, ms: number, load: () => Promise<T | null>): T | null {
   const [value, setValue] = useState<{ key: string; v: T } | null>(null);
@@ -72,6 +75,42 @@ export function useRoomLines(stockId: string | null): RoomLine[] | null {
     if (error) return null;
     return toRoomLines(data);
   });
+}
+
+/**
+ * 방 밖 미리보기에 흘려보낼 글(12/10 동동 요청, 가안): 그 방의 최근 글 TAIL줄(옛 글부터)을 10초마다 읽고,
+ * 3초마다 한 줄씩 차례로 돌려 보여 줘요. 방 하나에 새 글이 1~2분에 한 줄이라 '가장 새 글'만 보이면 멈춘 것처럼 보여서예요.
+ * 글은 DB에서 읽은 그대로이고 새로 만들지 않아요. 방마다 넘어가는 때가 겹치지 않게 시작을 조금씩 늦춰요.
+ * 못 읽거나 글이 없으면 null이라 화면은 원래 보여 주던 글(가장 새 글)을 그대로 써요.
+ */
+export function useRollingLine(stockId: string | null): RoomLine | null {
+  const tail = usePoll(stockId ? `tail:${stockId}` : null, TAIL_MS, async () => {
+    const db = getSupabaseBrowser();
+    if (!db || !stockId) return null;
+    const { data, error } = await db.rpc("stock_room_page", { p_stock_id: stockId, p_limit: TAIL });
+    if (error) return null;
+    const lines = toRoomLines(data);
+    return lines && lines.length > 0 ? lines : null;
+  });
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!stockId) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let offset = 0;
+    for (const ch of stockId) offset = (offset * 31 + ch.charCodeAt(0)) % ROLL_MS;
+    const start = setTimeout(() => {
+      timer = setInterval(() => {
+        if (document.visibilityState === "visible") setStep((n) => n + 1);
+      }, ROLL_MS);
+    }, offset);
+    return () => {
+      clearTimeout(start);
+      if (timer) clearInterval(timer);
+    };
+  }, [stockId]);
+  if (!tail) return null;
+  // 가장 새 글에서 시작해 옛 글 쪽으로 한 바퀴 돌아요.
+  return tail[(tail.length - 1 + step) % tail.length];
 }
 
 /**
