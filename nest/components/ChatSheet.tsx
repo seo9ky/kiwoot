@@ -405,6 +405,14 @@ export function ChatSheet({
   const [pastNotes, setPastNotes] = useState<PastSanction[]>([]);
   // 최근 5분 안에 활동한 가상 이용자 수(nest_live_stats). 모르면 null.
   const [crowd, setCrowd] = useState<number | null>(null);
+  // 들어온 직후에는 나만 세어져 '1'이 먼저 보였다가 가상 이용자 수가 와서 튀어요.
+  // 그래서 가상 이용자 수가 처음 올 때까지(못 읽어도 4초까지) 사람 수를 비워 둬요(12/11 석이 요청).
+  const [crowdWait, setCrowdWait] = useState(open);
+  useEffect(() => {
+    if (!crowdWait) return;
+    const t = setTimeout(() => setCrowdWait(false), 4000);
+    return () => clearTimeout(t);
+  }, [crowdWait]);
   const [info, setInfo] = useState<Record<number, LineInfo>>({});
   const [mineIds, setMineIds] = useState<number[]>([]);
   const [myStates, setMyStates] = useState<Record<number, ChatLine["state"]>>(
@@ -768,6 +776,7 @@ export function ChatSheet({
         people: prev?.people ?? null,
       }));
       setCrowd(s.crowdRecent);
+      setCrowdWait(false);
     },
     open,
   );
@@ -1781,7 +1790,11 @@ export function ChatSheet({
         counts={
           counts && {
             ...counts,
-            people: open ? livePeople(here, crowd) : counts.people,
+            people: open
+              ? crowdWait
+                ? null
+                : livePeople(here, crowd)
+              : counts.people,
           }
         }
         onToggle={() => onMode(TAP[mode])}
