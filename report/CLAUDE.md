@@ -278,7 +278,7 @@ uv run python -m report.backtest --csv report/data/cache/backtest.csv
 - 파일: `client.py`(토큰, 이어받기 `cont-yn`·`next-key`, 429 · 한도 초과 다시 시도, 0.4초 간격으로 초당 2.5번 이하. 키움 시세 · 차트 TR 한도가 12/9부터 임시로 초당 3번이라서예요. 키움을 부르는 명령은 한 번에 하나만 돌려요), `daily.py`(일봉 모양), `probe.py`(응답 모양만 보기), `load_daily.py`(DB 넣기). 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
 - 확인된 것: 토큰 발급 au10001, 종목 일봉 ka10081(`/api/dostk/chart`, 수정주가 `upd_stkpc_tp=1`, 목록 `stk_dt_pole_chart_qry`). 12/6 키움 공식 저장소(Kiwoom-REST-API `9234fda`)의 예제·스펙과 대조해 같았어요.
 - 지수 일봉 ka20006(목록 `inds_dt_pole_qry`): 12/6 석이가 probe로 응답 모양을 확인해서 풀었어요. 공식 스펙에서 코드 001=종합(KOSPI)·101=종합(KOSDAQ), 지수 값은 소수점을 뗀 100배 값인 것을 확인했어요(수익률에는 영향 없음).
-- 미국 종목 일봉(12/10): '미국주식 일 차트' usa06012(`POST /api/us/chart`, 몸통 `stex_tp`(NA AMEX · ND NASDAQ · NY NYSE) · `stk_cd` · `strt_dt` · `upd_stkpc_tp=1` · `exrt_appl_tp=0`, 목록 `result_list`, 가격 USD)를 공식 저장소 9234fda의 예제 · 스펙과 대조해 `daily.py`의 `fetch_us_daily`로 썼어요. `strt_dt`(시작일자)가 과거로 가는지 앞으로 가는지는 스펙에 없어서 두 경우 모두 맞게 모아요(추정 전). 거래소 구분은 섹터 DB의 `kiwoom_market`(AMEX · NYSE · NASDAQ)에서 바꿔요. 미국 지수 일봉 TR은 없고(지수 목록 usa10102만 있음) SPY 일봉을 `index_daily`의 `SPY`로 넣어요(SPY의 거래소 구분은 NA → NY → ND 차례로 물어요, 추정). 시가총액은 usa20100의 `mac`(천USD)이 있지만 아직 받지 않아서 미국 종목은 시가총액순에서 뒤로 가요. 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
+- 미국 종목 일봉(12/10): '미국주식 일 차트' usa06012(`POST /api/us/chart`, 몸통 `stex_tp`(NA AMEX · ND NASDAQ · NY NYSE) · `stk_cd` · `strt_dt` · `upd_stkpc_tp=1` · `exrt_appl_tp=0`, 목록 `result_list`, 가격 USD)를 공식 저장소 9234fda의 예제 · 스펙과 대조해 `daily.py`의 `fetch_us_daily`로 썼어요. `strt_dt`(시작일자)가 과거로 가는지 앞으로 가는지는 스펙에 없어서 두 경우 모두 맞게 모아요(추정 전). 거래소 구분은 섹터 DB의 `kiwoom_market`(AMEX · NYSE · NASDAQ)에서 바꿔요. 미국 지수 일봉 TR은 없고(지수 목록 usa10102만 있음) SPY 일봉을 `index_daily`의 `SPY`로 넣어요(SPY의 거래소 구분은 NA → NY → ND 차례로 물어요, 추정). 시가총액은 `market_cap --us`가 usa20100의 `mac`(천USD)을 같은 응답의 `base_exrt`(키움 환율)로 원화 억원에 바꿔 넣어요(억원 = mac × 1,000 × 환율 ÷ 1억). 국내와 단위가 같아 한 목록에서 시가총액순으로 섞여요. 시험은 `report/tests/test_kiwoom.py`(가짜 응답).
 - 12/10 석이 확인: NVDA `--us --code NVDA --dry-run`이 요청 5번에 385일(2025-06-02~)을 받았어요. 날짜는 **미국 날짜**예요(2025-07-04 · 11-27 휴장일이 비고 07-03 · 11-28이 있음). 다만 뉴욕 장이 열리기 전에도 그날 줄이 와서(한국 12/10 오후에 12/10 줄), 정규장(뉴욕 16:00)이 끝난 날까지만 써요(`us_last_complete_day`).
 - 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위 억원은 공식 스펙으로 확인, 화면은 정렬에만 써요. DB 칸 설명의 '추정'은 DB 변경 17번 그대로예요). 12/6 석이가 `--code 005930 --dry-run`으로 값이 나오는 것을 확인했어요(삼성전자 1,116조 원 규모, 억원 단위와 맞음). `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
 - 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
@@ -300,6 +300,8 @@ uv run python -m report.kiwoom.load_daily --us
 uv run python -m report.build --reactions
 uv run python -m report.kiwoom.market_cap --code 005930 --dry-run
 uv run python -m report.kiwoom.market_cap
+uv run python -m report.kiwoom.market_cap --us --code NVDA --dry-run
+uv run python -m report.kiwoom.market_cap --us
 uv run python -m report.kiwoom.quotes --once --dry-run
 uv run python -m report.kiwoom.quotes --once
 uv run python -m report.kiwoom.quotes --every 10
@@ -340,7 +342,6 @@ uv run python -m report.kiwoom.quotes --every 10
 
 - 유형의 값 목록은 위 표(초안)대로 시작하고, 실제 발언 파일을 보고 고쳐요
 - '근거 부족'일 때 화면에 무엇을 보여 줄지(가안: 사례 수만 보여 주고 상승·하락 건수는 보여 주지 않음)
-- 미국 종목의 시가총액(usa20100 `mac`, 천USD)을 원화와 섞어 정렬하는 방법(환율)
 - `statements`의 칸: 발언 데이터 파일을 아직 확인하지 못했어요
 
 ## 참고
