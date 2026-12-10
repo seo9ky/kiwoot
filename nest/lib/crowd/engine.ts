@@ -52,6 +52,10 @@ export const ENGINE = {
   talkStocks: 6,
   /** 둥지마다 1분에 가상 종목방 글 평균(종목 시트의 종목방 칸 '최근 채팅'이 바뀌게) */
   roomPerMin: 0.3,
+  /** 04 '실시간 인기 채팅방'의 종목방(hotRooms)마다 1분에 글 평균. 목록 앞 방일수록 이 위 끝에 가까워요(12/10) */
+  hotRoomPerMin: [0.3, 1.2] as const,
+  /** 04 종목방마다 글을 쓰는 가상 이용자 무리(이 사이, 방마다 늘 같음) */
+  hotRoomRoster: [80, 220] as const,
   /** 운영자가 고르는 세기(곱하는 수)의 아래 · 위 끝 */
   scale: [0.25, 3] as const,
   /** 같은 가상 이용자의 채팅 사이(DB post_chat의 '1초에 1건'보다 넉넉히) */
@@ -191,7 +195,69 @@ export type TickInput = {
   /** 세기(1이 기본). ENGINE.scale 안으로 잘라요 */
   scale: number;
   book: EngineBook;
+  /** 04 '실시간 인기 채팅방'의 종목방(목록 순서). 둥지와 상관없이 바퀴마다 글을 넣어요(12/10 석이 요청) */
+  hotRooms?: readonly HotRoom[];
 };
+
+/** 04 종목방. sector는 그 종목의 섹터 이름(DB stocks · sectors에서, 없으면 null) */
+export type HotRoom = { id: string; name: string; sector: string | null };
+
+/** 04 종목방에 글을 쓰는 사람들(방마다 늘 같은 무리) */
+export function hotRoomRosterOf(stockId: string, users: readonly string[]): string[] {
+  const rand = seeded(seedOf(`hotroom:${stockId}`));
+  const size = Math.min(users.length, intBetween(rand, ENGINE.hotRoomRoster[0], ENGINE.hotRoomRoster[1]));
+  return shuffled(users, rand).slice(0, size);
+}
+
+/** 04 종목방의 글 묶음(방마다 순서를 섞어 늘 같음). 둥지 지킴이 규칙을 그대로 통과한 글만, 겹치지 않게 */
+export function hotRoomPoolOf(room: HotRoom, book: EngineBook): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const t of [...book.roomPlain, ...book.roomStock]) {
+    const body = book.fill(t, { stock: room.name, sector: room.sector });
+    if (!body || seen.has(body) || !book.isShown(body)) continue;
+    seen.add(body);
+    out.push(body);
+  }
+  return shuffled(out, seeded(seedOf(`hotroom-pool:${room.id}`)));
+}
+
+/** 04 종목방 한 바퀴의 글. 분 번호로 묶음을 차례로 돌아서, 묶음을 다 쓰기 전에는 같은 글이 다시 나오지 않아요 */
+export function planHotRooms(input: TickInput): EngineAction[] {
+  const rooms = input.hotRooms ?? [];
+  const { now, users, book } = input;
+  if (rooms.length === 0 || users.length < 2) return [];
+  const scale = clampScale(input.scale);
+  const minute = Math.floor(now / MINUTE);
+  const out: EngineAction[] = [];
+  const [lo, hi] = ENGINE.hotRoomPerMin;
+  rooms.forEach((room, k) => {
+    const pool = hotRoomPoolOf(room, book);
+    if (pool.length === 0) return;
+    const rand = seeded(seedOf(`hotroom-tick:${room.id}:${minute}`));
+    // 앞 방일수록 많이(첫 방 hi, 마지막 방 lo 쪽)
+    const share = rooms.length > 1 ? 1 - k / (rooms.length - 1) : 1;
+    const count = Math.min(3, countOf(rand, (lo + (hi - lo) * share) * scale * nightOf(now)));
+    const roster = hotRoomRosterOf(room.id, users);
+    for (let i = 0; i < count; i++) {
+      out.push({
+        kind: "room",
+        at: Math.floor(now + ENGINE.windowMs * rand()),
+        nestId: 0,
+        stockId: room.id,
+        userId: roster[Math.floor(rand() * roster.length)],
+        body: pool[(minute * 3 + i) % pool.length],
+      });
+    }
+  });
+  return out;
+}
+
+/** 서울 새벽(0~7시)에는 덜 */
+function nightOf(now: number): number {
+  const hour = new Date(now + 9 * 60 * MINUTE).getUTCHours();
+  return hour < 7 ? ENGINE.nightFactor : 1;
+}
 
 // ── 공통 ────────────────────────────────────────────────────
 
@@ -493,6 +559,9 @@ export function planTick(input: TickInput): EngineAction[] {
         actions.push({ kind: "feed", at: f.at, nestId: c.nestId, messageId: c.id, userId: f.userId });
     }
   }
+
+  // 04 '실시간 인기 채팅방'의 종목방(둥지와 상관없이, 12/10 석이 요청)
+  actions.push(...planHotRooms(input));
 
   return spaceChats(actions, windowEnd);
 }
