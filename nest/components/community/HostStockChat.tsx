@@ -17,6 +17,7 @@ import { StarToggle } from "./HostStars";
 // 해외 종목(market 'us')은 실제 앱처럼 04 위에 아래에서 올라온 시트 모양이에요(손잡이 · 종목 이름 · 해외/종목 알약).
 // 시트 위쪽 어두운 곳이나 손잡이를 누르면 닫혀요. 가격 칸과 아래 메뉴는 없어요.
 // 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 04에 돌아와요.
+// 12/10 동동 요청: 둥지의 종목 시트(05-3)에서도 이 화면을 열어요(components/NestStockRoom.tsx). 값이 비면 그 칸을 비워 둬요.
 // 12/10 석이 요청: 채팅 줄은 가상 영웅문S# 종목방 DB(stock_room_page, 최근 50줄)에서 읽고 5초마다 다시 읽어요.
 // 가상 이용자가 문장 묶음에서 고른 글이에요(lib/crowd). 못 읽으면 lib/demo-community.ts의 지어낸 줄이에요.
 // 내가 쓴 글은 전처럼 이 화면에서만 기억해요(둥지 지킴이 판정을 거치지 않아 DB에 넣지 않아요).
@@ -39,6 +40,7 @@ export function HostStockChat({
   chat,
   logo,
   market = "kr",
+  backLabel = "커뮤니티 탭으로 돌아가기",
   onClosed,
 }: {
   logo?: string;
@@ -50,6 +52,7 @@ export function HostStockChat({
   people: string;
   chat: readonly HostChatLine[];
   market?: "kr" | "us";
+  backLabel?: string; // 뒤로 버튼의 읽기 글(둥지에서 열면 '둥지로 돌아가기')
   onClosed: () => void;
 }) {
   const backRef = useRef<HTMLButtonElement>(null);
@@ -141,7 +144,7 @@ export function HostStockChat({
     >
       {us ? (
         <>
-          <button type="button" onClick={back} aria-label="닫고 커뮤니티 탭으로 돌아가기" className="h-[22%] shrink-0" />
+          <button type="button" onClick={back} aria-label={`닫고 ${backLabel}`} className="h-[22%] shrink-0" />
           <div className="shrink-0 rounded-t-[28px] bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.12)]">
             <h2 id={titleId} className="sr-only">
               {name} 채팅방
@@ -179,7 +182,7 @@ export function HostStockChat({
                 ref={backRef}
                 type="button"
                 onClick={back}
-                aria-label="커뮤니티 탭으로 돌아가기"
+                aria-label={backLabel}
                 className="flex size-[44px] shrink-0 items-center justify-center active:opacity-60"
               >
                 <svg width="26" height="20" viewBox="0 0 26 20" fill="none" aria-hidden>
