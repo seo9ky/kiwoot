@@ -1,5 +1,6 @@
 "use client";
 
+import { BackButton, HEADER_ROW } from "@/components/KiwootHeader";
 import {
   createContext,
   useCallback,
@@ -161,26 +162,9 @@ function SourceScreen({
       aria-label="원문"
       className="fixed inset-0 z-[80] mx-auto flex max-w-[440px] flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)] tracking-[-0.02em]"
     >
-      <div className="flex h-[44px] shrink-0 items-center px-[12px]">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="뒤로"
-          className="flex size-[44px] items-center justify-center active:opacity-60"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-[24px]"
-            fill="none"
-            stroke="#222"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
+      {/* 머리 줄은 05 · 07 · 08과 같은 규격이에요(12/10 석이 요청, HEADER_ROW · BackButton). */}
+      <div className={HEADER_ROW}>
+        <BackButton onClick={close} />
       </div>
 
       <article className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-[24px] pt-[10px] pb-[calc(env(safe-area-inset-bottom)+32px)] max-[400px]:px-[18px]">

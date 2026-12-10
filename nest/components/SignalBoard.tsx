@@ -1,5 +1,6 @@
 "use client";
 
+import { HEADER_ROW, HEADER_TITLE } from "@/components/KiwootHeader";
 import { MoiReward } from "./MoiReward";
 import {
   useEffect,
@@ -1143,7 +1144,8 @@ export function StockRoom({
       aria-labelledby={titleId}
       className="fixed inset-0 z-[70] mx-auto flex w-full max-w-[440px] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] tracking-[-0.02em]"
     >
-      <header className="flex h-[56px] shrink-0 items-center gap-[8px] px-[16px]">
+      {/* 머리 줄은 05 · 07 · 08과 같은 규격이고 제목은 가운데예요(12/10 석이 요청). */}
+      <header className={`${HEADER_ROW} mt-[8px]`}>
         <button
           ref={backRef}
           type="button"
@@ -1154,10 +1156,7 @@ export function StockRoom({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/figma/04/icon-back.svg" alt="" className="size-[30px]" />
         </button>
-        <h2
-          id={titleId}
-          className="min-w-0 flex-1 truncate text-[18px] leading-[24px] font-medium text-[#222]"
-        >
+        <h2 id={titleId} className={HEADER_TITLE}>
           {name} 종목방
         </h2>
         {/* eslint-disable-next-line @next/next/no-img-element */}
