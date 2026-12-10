@@ -109,7 +109,8 @@ const paragraphs = (text: string) =>
 const SOURCE_NAME: Record<string, string> = {
   x: "X 게시물",
   policy_kr: "정책브리핑",
-  policy_us: "GovInfo",
+  policy_us: "백악관",
+  truth: "트루스소셜",
 };
 
 function SourceScreen({

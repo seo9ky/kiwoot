@@ -27,7 +27,7 @@ export default function NestSourcePage({ params }: PageProps<"/nest/[id]/source"
 
 const COUNTRY_NAME = { KR: "한국 정부", US: "미국 정부" } as const;
 // 어디에 올라온 글인지(statements.source). 모르는 값은 표시하지 않아요.
-const SOURCE_NAME: Record<string, string> = { x: "X 게시물", policy_kr: "정책브리핑", policy_us: "GovInfo" };
+const SOURCE_NAME: Record<string, string> = { x: "X 게시물", policy_kr: "정책브리핑", policy_us: "백악관", truth: "트루스소셜" };
 
 // 줄바꿈 자리에서 문단으로만 나눠요(글자는 그대로).
 const paragraphs = (text: string) =>
