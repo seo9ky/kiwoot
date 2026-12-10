@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toRoomInfo, toRoomLines, type RoomInfo, type RoomLine } from "@/lib/host-rooms";
 import { DEMO_VIEW_RANK } from "@/lib/demo-community";
 import { toQuotes, withQuote, type Quote } from "@/lib/live-quotes";
@@ -77,10 +77,48 @@ export function useRoomLines(stockId: string | null): RoomLine[] | null {
   });
 }
 
+// 미리보기 줄을 넘기는 공용 시계(12/10 석이 요청): 화면의 모든 방이 같은 순간에 한 줄씩 넘어가요.
+// 시계 시각을 ROLL_MS로 나눈 몫을 쓰고, 그 경계에 맞춰 한 번에 알려요. 탭이 가려져 있으면 쉬어요.
+let rollTick = Math.floor(Date.now() / ROLL_MS);
+const rollListeners = new Set<() => void>();
+let rollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleRoll() {
+  rollTimer = setTimeout(() => {
+    if (document.visibilityState === "visible") {
+      rollTick = Math.floor(Date.now() / ROLL_MS);
+      for (const fn of rollListeners) fn();
+    }
+    scheduleRoll();
+  }, ROLL_MS - (Date.now() % ROLL_MS) + 5);
+}
+
+function subscribeRoll(fn: () => void) {
+  rollListeners.add(fn);
+  if (!rollTimer) scheduleRoll();
+  return () => {
+    rollListeners.delete(fn);
+    if (rollListeners.size === 0 && rollTimer) {
+      clearTimeout(rollTimer);
+      rollTimer = null;
+    }
+  };
+}
+
+function useRollTick(): number {
+  return useSyncExternalStore(
+    subscribeRoll,
+    () => rollTick,
+    () => 0,
+  );
+}
+
 /**
  * 방 밖 미리보기에 흘려보낼 글(12/10 동동 요청, 가안): 그 방의 최근 글 TAIL줄(옛 글부터)을 10초마다 읽고,
  * 3초마다 한 줄씩 차례로 돌려 보여 줘요. 방 하나에 새 글이 1~2분에 한 줄이라 '가장 새 글'만 보이면 멈춘 것처럼 보여서예요.
- * 글은 DB에서 읽은 그대로이고 새로 만들지 않아요. 방마다 넘어가는 때가 겹치지 않게 시작을 조금씩 늦춰요.
+ * 글은 DB에서 읽은 그대로이고 새로 만들지 않아요.
+ * 모든 방이 공용 시계(useRollTick)로 같은 순간에 넘어가요(12/10 석이 요청, 전에는 방마다 시작을 늦춰 제각각이었어요).
+ * 새로 읽은 글 묶음도 다음 넘김 때에야 화면에 들어가서, 읽은 때에 따로 바뀌지 않아요.
  * 못 읽거나 글이 없으면 null이라 화면은 원래 보여 주던 글(가장 새 글)을 그대로 써요.
  */
 export function useRollingLine(stockId: string | null): RoomLine | null {
@@ -92,25 +130,18 @@ export function useRollingLine(stockId: string | null): RoomLine | null {
     const lines = toRoomLines(data);
     return lines && lines.length > 0 ? lines : null;
   });
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    if (!stockId) return;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let offset = 0;
-    for (const ch of stockId) offset = (offset * 31 + ch.charCodeAt(0)) % ROLL_MS;
-    const start = setTimeout(() => {
-      timer = setInterval(() => {
-        if (document.visibilityState === "visible") setStep((n) => n + 1);
-      }, ROLL_MS);
-    }, offset);
-    return () => {
-      clearTimeout(start);
-      if (timer) clearInterval(timer);
-    };
-  }, [stockId]);
-  if (!tail) return null;
+  const tick = useRollTick();
+  // 화면에 쓰는 글 묶음과 그 묶음을 받은 넘김. 넘김이 바뀔 때만 새로 읽은 묶음으로 바꿔요.
+  const [shown, setShown] = useState<{ tail: RoomLine[]; base: number; tick: number } | null>(null);
+  if (tail && (!shown || (shown.tick !== tick && shown.tail !== tail))) {
+    setShown({ tail, base: shown?.base ?? tick, tick });
+  } else if (shown && shown.tick !== tick) {
+    setShown({ ...shown, tick });
+  }
+  if (!shown) return null;
+  const list = shown.tail;
   // 가장 새 글에서 시작해 옛 글 쪽으로 한 바퀴 돌아요.
-  return tail[(tail.length - 1 + step) % tail.length];
+  return list[(list.length - 1 + Math.max(0, tick - shown.base)) % list.length];
 }
 
 /**
