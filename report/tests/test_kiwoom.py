@@ -3,7 +3,7 @@ import datetime as dt
 import json
 import unittest
 
-from report.kiwoom.client import Kiwoom, KiwoomError, Reply, keys_only, number
+from report.kiwoom.client import MIN_INTERVAL, Kiwoom, KiwoomError, Reply, keys_only, number, over_limit
 import dataclasses
 
 from report.kiwoom.daily import INDEX_CODES, INDEX_SPEC, STOCK_SPEC, fetch_daily, parse_row
@@ -79,6 +79,44 @@ class KiwoomTest(unittest.TestCase):
         fake = FakeKiwoom(n=5, page=10, fail_429=2)
         rows = fetch_daily(client(fake), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
         self.assertEqual(len(rows), 5)
+
+    def test_retry_on_limit_message(self):
+        # 키움은 한도 초과도 HTTP 200에 글로 보낼 수 있어요(코드 값은 지어낸 것)
+        fake = FakeKiwoom(n=5, page=10)
+        left = [3]
+
+        def limited(url, headers, data):
+            if not url.endswith("/oauth2/token") and left[0]:
+                left[0] -= 1
+                return Reply(200, {"return_code": 5, "return_msg": "허용된 요청 개수를 초과하였습니다"}, {})
+            return fake(url, headers, data)
+
+        rows = fetch_daily(client(limited), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
+        self.assertEqual(len(rows), 5)
+
+    def test_limit_keeps_failing(self):
+        def limited(url, headers, data):
+            if url.endswith("/oauth2/token"):
+                return Reply(200, {"token": "TKN", "return_code": 0}, {})
+            return Reply(200, {"return_code": 5, "return_msg": "요청 한도를 초과했어요"}, {})
+
+        with self.assertRaises(KiwoomError):
+            client(limited).call("ka10081", "/api/dostk/chart", {"stk_cd": "005930"})
+
+    def test_over_limit(self):
+        self.assertTrue(over_limit(Reply(429, {}, {})))
+        self.assertTrue(over_limit(Reply(200, {"return_code": 5, "return_msg": "허용된 요청 개수를 초과하였습니다"}, {})))
+        self.assertFalse(over_limit(Reply(200, {"return_code": 0, "return_msg": "정상적으로 처리되었습니다"}, {})))
+        self.assertFalse(over_limit(Reply(200, {"return_code": 2, "return_msg": "종목코드가 없습니다"}, {})))
+
+    def test_default_interval_under_three_per_second(self):
+        self.assertGreaterEqual(MIN_INTERVAL, 1 / 3)
+        waits = []
+        clock = [0.0]
+        k = Kiwoom("APP", "SECRET", transport=FakeKiwoom(n=5), sleep=waits.append, clock=lambda: clock[0])
+        k.token()
+        k.call("ka10081", "/api/dostk/chart", {"stk_cd": "005930", "upd_stkpc_tp": "1"})
+        self.assertEqual(waits, [MIN_INTERVAL])
 
     def test_retry_on_timeout(self):
         fake = FakeKiwoom(n=5, page=10)
