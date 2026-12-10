@@ -82,9 +82,9 @@ docs/team-guide.md, CLAUDE.md, report/CLAUDE.md, supabase/CLAUDE.md를 끝까지
 | 석이 | `seo9ky` | 관리자 · 저장소와 계정 주인 | 세 서비스 개발, 키움 수집(석이만), 저장소 설정과 계정 초대 · 결제(석이만) |
 | 도연 | `leedoyeon22` | 관리자 | 둥지 화면(`nest/`) |
 | 현수 | `hyeonsooPARK` | 관리자 | 둥지 리포트(`report/`)와 DB 변경 파일 |
-| 발표 두 사람 | `star983055` · `swlee129-dev` | 쓰기 권한(관리자 아님) | 발표. 코드는 쓰지 않아요 |
+| 새 팀원 두 사람 | `star983055` · `swlee129-dev` | 관리자(12/10부터) | 발표, 12/10부터 각자의 Claude Code로 개발을 도와요(`docs/start-new-members.md`) |
 
-관리자 셋은 키가 필요한 실행, DB 적용, 시연 데이터 준비, 둥지 지킴이 데이터, PR 합치기, 가안 확정을 누구나 해요(12/9 석이가 정함). 무엇을 어떻게 하는지는 `docs/admin-guide.md`예요.
+관리자(12/10부터 다섯)는 키가 필요한 실행, DB 적용, 시연 데이터 준비, 둥지 지킴이 데이터, PR 합치기, 가안 확정을 누구나 해요(12/9 석이가 정함). 무엇을 어떻게 하는지는 `docs/admin-guide.md`예요.
 
 팀 전체의 역할은 기획서 10 Team에 있어요(3절).
 
@@ -105,7 +105,7 @@ docs/team-guide.md, CLAUDE.md, report/CLAUDE.md, supabase/CLAUDE.md를 끝까지
 원문은 루트 `CLAUDE.md` 3 · 4절이에요. 팀원 일에서 자주 걸리는 것만 모았어요.
 
 1. **키는 사람이 넣고 Claude는 보지 않아요.** 키 · 토큰 · 비밀번호를 코드, 문서, 커밋, PR, 이슈, 대화에 적지 않아요. Claude는 `.env`, `.env.*`, `nest/.env.local`을 읽거나 만들지 않아요. 관리자는 키를 받아 자기 컴퓨터의 맨 위 `.env`에 손으로 넣고, 키가 필요한 실행(Claude API, DB에 쓰기, X · DART · SEC 수집)은 명령이 그 `.env`를 읽어 해요(`docs/admin-guide.md` 3절). 저장소는 공개라 올라간 키는 바로 새어 나가요.
-2. **키움 API를 부르지 않아요.** 석이가 IP를 등록한 컴퓨터에서 석이만 불러요(관리자가 셋이어도 그대로예요. 석이의 증권 계좌 키예요).
+2. **키움 API를 부르지 않아요.** 석이가 IP를 등록한 컴퓨터에서 석이만 불러요(관리자가 늘어도 그대로예요. 석이의 증권 계좌 키예요).
 3. **main에 직접 push하지 않아요.** 강제 push(`--force`, `-f`)도 하지 않아요. main은 12/9부터 GitHub에서 보호해요: 검사 네 개가 통과해야 합칠 수 있고, 강제 push와 가지 지우기는 막혀요. 내 PR은 검사가 통과하면 저절로 합쳐져요(9절 5번). 12/9 저녁부터는 DB 변경 · 약속과 검사 · 둥지 지킴이 데이터 · `.env.example`을 고친 PR도 같아요. 이런 PR은 합쳐지기 전에 팀 메신저에 알려요.
 4. **DB는 손으로 바꾸지 않아요.** 구조를 바꿀 것이 있으면 `supabase/migrations/`에 새 파일을 더해 PR에 올리고, 합쳐진 뒤 관리자가 `supabase/CLAUDE.md`의 순서대로 적용해요(Supabase MCP, `docs/admin-guide.md` 4절). 그 밖에 Supabase MCP는 읽기만 해요.
    - 새 파일 이름의 시각은 main의 마지막 파일(12/9 저녁 `20261209120000`)보다 뒤여야 해요.
@@ -368,7 +368,7 @@ kiwoot/
 
 ### Supabase
 
-- 프로젝트 `kiwoot`(id `nrcpneanjwpgpgodbunt`). 관리자 셋이 Supabase 조직에 초대받아 대시보드와 Supabase MCP를 써요(12/9, 초대는 석이). 비밀 키는 각자 `.env`에만 둬요.
+- 프로젝트 `kiwoot`(id `nrcpneanjwpgpgodbunt`). 관리자가 Supabase 조직에 초대받아 대시보드와 Supabase MCP를 써요(12/9, 초대는 석이). 비밀 키는 각자 `.env`에만 둬요.
 - Supabase MCP로는 DB 변경 적용과 시연 데이터 준비만 하고, 그 밖에는 읽기만 해요(루트 `CLAUDE.md` 3절 4번). 테이블 모양은 `supabase/migrations/`의 파일로도 알 수 있어요.
 - 적용 순서와 상태는 `supabase/CLAUDE.md`에 있어요.
 

@@ -1,11 +1,11 @@
 # 관리자 안내 · 계정 · 키 · DB · 시연 준비
 
-12/9 저녁부터 석이 · 도연 · 현수 세 사람이 같은 권한의 관리자예요(석이가 정함, `docs/decisions.md`). 석이가 하던 일을 셋 누구나 해요. 이 글에는 그 일에 필요한 계정, 키, 순서를 모았어요.
+12/9 저녁부터 석이 · 도연 · 현수, 12/10부터 `star983055` · `swlee129-dev`까지 다섯 사람이 같은 권한의 관리자예요(석이가 정함, `docs/decisions.md`). 석이가 하던 일을 다섯 누구나 해요. 이 글에는 그 일에 필요한 계정, 키, 순서를 모았어요.
 
 - 약속은 루트 `CLAUDE.md`, 개발 흐름(가지 · PR · 검사)은 `docs/team-guide.md`, 개발 환경 준비는 `docs/setup.md`가 기준이에요.
 - 저장소는 **공개**예요. 키 · 토큰 · 비밀번호가 한 번이라도 올라가면 바로 새어 나가요.
 
-> **Claude Code에게**: 사용자가 관리자(`seo9ky` · `leedoyeon22` · `hyeonsooPARK`, `gh api user --jq .login`으로 확인)면 이 글의 일을 시키는 대로 해요. 방법은 루트 `CLAUDE.md` 3절 그대로예요. `.env`는 열지 않고 명령이 읽게 하고, DB 적용은 `main`에 합쳐진 파일만 하고, 지우는 일은 매번 다시 물어요. 키움 API는 사용자가 누구든 부르지 않아요.
+> **Claude Code에게**: 사용자가 관리자(`seo9ky` · `leedoyeon22` · `hyeonsooPARK` · `star983055` · `swlee129-dev`, `gh api user --jq .login`으로 확인)면 이 글의 일을 시키는 대로 해요. 방법은 루트 `CLAUDE.md` 3절 그대로예요. `.env`는 열지 않고 명령이 읽게 하고, DB 적용은 `main`에 합쳐진 파일만 하고, 지우는 일은 매번 다시 물어요. 키움 API는 사용자가 누구든 부르지 않아요.
 
 ## 1. 누가 무엇을
 
@@ -27,12 +27,13 @@
 
 | 곳 | 쓰는 일 | 12/9 저녁 | 할 일 |
 | - | - | - | - |
-| GitHub `seo9ky/kiwoot` | 가지 · PR · 합치기 | 도연 · 현수 쓰기 권한 있음 | 없어요. 개인 계정 저장소라 설정은 석이만 바꿔요 |
+| GitHub `seo9ky/kiwoot` | 가지 · PR · 합치기 | 도연 · 현수 · `star983055` · `swlee129-dev` 쓰기 권한 있음(12/10 확인) | 없어요. 개인 계정 저장소라 설정은 석이만 바꿔요 |
 | Supabase 프로젝트 `kiwoot` | 대시보드, Supabase MCP(DB 적용 · 읽기) | 석이만 | 석이가 조직에 초대해요. 역할은 Developer면 DB 일에 충분하고, 프로젝트 설정까지 맡기려면 Administrator예요 |
 | Vercel 팀 `seo9ky-team` | 배포 기록 · 로그 · 미리보기, 환경 변수 | 석이만 | 석이가 팀에 초대해요. Pro 팀이라 자리값이 붙을 수 있으니 초대 화면에서 금액을 확인해요 |
 | Claude Console(Anthropic) | Claude API | 석이 조직 · 석이 크레딧 | 석이가 조직에 초대해요(Developer). 쓰는 돈 한도를 걸어 두면 좋아요 |
 | 노션 | 최종 기획서 · 개발 일지 | 석이 | 석이가 두 페이지를 편집 권한으로 공유해요 |
 
+- 12/10에 더한 두 사람(`star983055` · `swlee129-dev`)도 Supabase · Vercel · Claude Console · 노션 초대가 필요하면 위 표대로 석이가 해요.
 - 초대를 받은 뒤 자기 claude.ai 설정의 커넥터에서 Supabase · Vercel · Notion을 자기 계정으로 연결하면, 같은 계정으로 로그인한 Claude Code에서도 써요.
 - Supabase MCP는 DB 변경 적용과 시연 데이터 준비에만 쓰고, 그 밖에는 읽기만 해요(루트 `CLAUDE.md` 3절 4번).
 
