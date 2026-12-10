@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { AlrimiPostScreen } from "./AlrimiPost";
 import { DEMO_ALRIMI } from "@/lib/demo-community";
 import { CardActions } from "./CardActions";
 import { Img } from "./Img";
@@ -8,8 +9,8 @@ import { Img } from "./Img";
 // 04 키웃키웃 카드의 '폴더 탭' 머리와 몸통(피그마 04). 앞쪽 흰 탭이 지금 보는 카드예요.
 // 12/9 동동 요청(석이 확인 필요): 뒤쪽 '키움증권 알리미' 탭을 누르면 영웅문S#에 원래 있던 알리미 카드
 // (공시 알림 한 장씩, 아래 점 세 개)로 바뀌고, 키웃키웃 탭을 누르면 돌아와요. 그 전에는 알리미 탭이 모양만 있었어요.
-// 알리미 카드의 글은 시연용이에요(lib/demo-community.ts의 DEMO_ALRIMI). 실제 공시 연동은 석이가 main에서 가져올 예정이라
-// 여기서는 화면만 만들어요. 탭은 화면을 보는 동안만 기억하고, 둥지 스토리 줄은 가려 두기만 해서 그대로 살아 있어요.
+// 알리미 카드의 글은 키웃키웃 · 키무새 · 둥지 소개예요(12/11 석이 요청, lib/demo-community.ts의 DEMO_ALRIMI).
+// 카드를 누르면 영웅문S# 알리미 게시물 모양의 화면이 04 위에 열려요(components/community/AlrimiPost.tsx). 탭은 화면을 보는 동안만 기억하고, 둥지 스토리 줄은 가려 두기만 해서 그대로 살아 있어요.
 
 
 export function CardTabs({ children }: { children: ReactNode }) {
@@ -80,14 +81,20 @@ function AlrimiBody() {
   };
   // 마우스로는 카드를 잡아 좌우로 끌어요(손가락 · 트랙패드는 브라우저의 옆으로 밀기 그대로). 40px 넘게 끌면 한 장 넘어가요.
   const drag = useRef<{ x: number; left: number } | null>(null);
+  // 마우스로 끌어 넘긴 것은 누른 것으로 치지 않아요(끌고 놓을 때 게시물이 열리지 않게).
+  const dragged = useRef(false);
+  const [post, setPost] = useState<number | null>(null);
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft };
+    dragged.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.style.scrollSnapType = "none";
   };
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (drag.current) e.currentTarget.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
+    if (!drag.current) return;
+    if (Math.abs(e.clientX - drag.current.x) > 6) dragged.current = true;
+    e.currentTarget.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
   };
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -112,11 +119,20 @@ function AlrimiBody() {
         className="flex min-h-0 w-full flex-1 cursor-grab snap-x snap-mandatory overflow-x-auto select-none active:cursor-grabbing overflow-y-clip [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {DEMO_ALRIMI.map((a, i) => (
-          <article key={i} aria-label={`알림 ${i + 1} / ${DEMO_ALRIMI.length}`} className="flex w-full shrink-0 snap-start flex-col gap-[8px] px-[24px]">
-            <span className="flex items-center gap-[6px]">
-              <h3 className="min-w-0 truncate text-[18px] font-bold leading-[1.3] tracking-[-0.36px] text-[#222]">{a.title}</h3>
-            </span>
-            <p className="line-clamp-2 text-[15.5px] leading-[1.45] tracking-[-0.31px] text-[#444]">{a.body}</p>
+          <article key={i} aria-label={`알림 ${i + 1} / ${DEMO_ALRIMI.length}`} className="flex w-full shrink-0 snap-start px-[24px]">
+            <button
+              type="button"
+              onClick={() => {
+                if (dragged.current) return;
+                setPost(i);
+              }}
+              className="flex w-full flex-col items-start gap-[8px] text-left active:opacity-70"
+            >
+              <span className="flex max-w-full items-center gap-[6px]">
+                <h3 className="min-w-0 truncate text-[18px] font-bold leading-[1.3] tracking-[-0.36px] text-[#222]">{a.title}</h3>
+              </span>
+              <p className="line-clamp-2 text-[15.5px] leading-[1.45] tracking-[-0.31px] text-[#444]">{a.card}</p>
+            </button>
           </article>
         ))}
       </div>
@@ -127,6 +143,7 @@ function AlrimiBody() {
           </button>
         ))}
       </div>
+      {post !== null && <AlrimiPostScreen post={DEMO_ALRIMI[post]} onClosed={() => setPost(null)} />}
     </div>
   );
 }
