@@ -3,7 +3,7 @@ import { KimusaeFace, type KimusaeMood } from "./KimusaeFace";
 
 // 목록 안 키무새 안내 줄(피그마 06 '키무새 안내 · 얼리기/채팅 금지/채팅 정지', 07 닫힌 둥지 줄).
 // 네이비·회색 한 가지 모양이고, 종류는 표정·아이콘·태그로 나눠요.
-export type NoteKind = "freeze" | "mute" | "stop";
+export type NoteKind = "freeze" | "slow" | "mute" | "stop";
 
 const TAG: Record<
   NoteKind,
@@ -11,6 +11,13 @@ const TAG: Record<
 > = {
   freeze: {
     text: "얼리기",
+    icon: "/figma/06/tag-freeze.svg",
+    mood: "mung",
+    inset: "inset-0",
+  },
+  // 슬로우 모드(과열 첫 단계, DB 변경 41번): 얼리기와 같은 그림 · 표정(새 그림은 만들지 않음)
+  slow: {
+    text: "슬로우 모드",
     icon: "/figma/06/tag-freeze.svg",
     mood: "mung",
     inset: "inset-0",

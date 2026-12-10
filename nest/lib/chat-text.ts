@@ -18,6 +18,7 @@ export const FREEZE_REASON_TEXT: Record<string, string> = {
   hidden_15pct: "가린 채팅이 많아요",
   same_text_20pct: "같은 글이 되풀이돼요",
   reports_5: "신고가 몰렸어요",
+  reports_5m: "신고가 몰렸어요",
   운영자: "운영자가 얼렸어요",
 };
 
@@ -45,20 +46,82 @@ export function freezeLineText(
     : `채팅이 과열돼서 채팅창을 ${span} 얼릴게요`;
 }
 
+// 슬로우 모드(노션 5절 과열 첫 단계): 한 사람이 N초에 한 글만 보내요.
+export function slowLineText(seconds: number | null | undefined): string {
+  return seconds
+    ? `채팅이 과열돼서 슬로우 모드를 켰어요 · ${seconds}초에 한 번 보낼 수 있어요`
+    : "채팅이 과열돼서 슬로우 모드를 켰어요";
+}
+
+// 조치 종류(DB sanctions.kind, 노션 4절 단계). 화면 이름은 루트 CLAUDE.md 4절의 이름을 따라요.
+//   mute 그 둥지 채팅 금지(분) · stop 그 둥지 닫힐 때까지 채팅 정지 · week 모든 둥지 7일 채팅 금지
+//   suspend 임시 이용 정지(운영자 검토 전까지) · ban 영구 이용 정지
+export type SanctionKind = "mute" | "stop" | "week" | "suspend" | "ban";
+export const SANCTION_KINDS: readonly SanctionKind[] = [
+  "mute",
+  "stop",
+  "week",
+  "suspend",
+  "ban",
+];
+export const SANCTION_NAME: Record<SanctionKind, string> = {
+  mute: "채팅 금지",
+  stop: "채팅 정지",
+  week: "7일 채팅 금지",
+  suspend: "임시 이용 정지",
+  ban: "영구 이용 정지",
+};
+
+export function toSanctionKind(value: unknown): SanctionKind {
+  return SANCTION_KINDS.includes(value as SanctionKind)
+    ? (value as SanctionKind)
+    : "mute";
+}
+
+// 모든 둥지에 걸리는 조치인지(7일 금지 · 임시 · 영구 정지)
+export function isGlobalSanction(kind: SanctionKind): boolean {
+  return kind === "week" || kind === "suspend" || kind === "ban";
+}
+
+// 이 둥지의 입력창을 막는 조치인지: 모든 둥지 조치이거나, 이 둥지에서 받은 채팅 금지 · 정지.
+export function sanctionApplies(
+  s: { kind: SanctionKind; nestId: number },
+  nestId: number,
+): boolean {
+  return isGlobalSanction(s.kind) || s.nestId === nestId;
+}
+
+// 키무새 안내 줄의 모양(얼굴 · 태그). 모든 둥지 조치는 채팅 정지 모양을 써요.
+export function sanctionNoteKind(kind: SanctionKind): "mute" | "stop" {
+  return kind === "mute" ? "mute" : "stop";
+}
+
 export function sanctionLineText(
-  kind: "mute" | "stop",
+  kind: SanctionKind,
   minutes: number | null | undefined,
 ): string {
-  if (kind === "stop") return "경고가 쌓인 1명의 채팅을 정지시켰어요";
+  if (kind === "stop")
+    return "규칙을 어긴 1명의 채팅을 이 둥지가 닫힐 때까지 정지시켰어요";
+  if (kind === "week")
+    return "규칙을 어긴 1명의 채팅을 모든 둥지에서 7일 동안 금지시켰어요";
+  if (kind === "suspend")
+    return "1명의 이용을 정지시켰어요 · 운영자가 확인하고 있어요";
+  if (kind === "ban") return "1명의 이용을 영구 정지시켰어요";
   return minutes
     ? `규칙을 어긴 1명의 채팅을 ${minutes}분 동안 금지시켰어요`
     : "규칙을 어긴 1명의 채팅을 금지시켰어요";
 }
 
+// 첫 위반의 경고 사유 안내(노션 4절 1회: 가림 + 경고). 보낸 본인에게만 보여요(가안).
+export function warningText(reason: string | null | undefined): string {
+  const why = reason ? `${reason} 때문에 ` : "";
+  return `${why}채팅을 가렸어요. 첫 경고예요. 90일 안에 다시 어기면 이 둥지에서 채팅이 10분 동안 금지돼요.`;
+}
+
 // 다시 그린 남의 조치 줄(nest_sanction_notes, DB 변경 36번): 문장 틀 뒤에 걸린 구분을 붙여요(가안).
 // 예: '규칙을 어긴 1명의 채팅을 10분 동안 금지시켰어요 · 리딩·외부 유도'. 구분은 '이유 보기'와 같은 이름이에요.
 export function sanctionNoteText(
-  kind: "mute" | "stop",
+  kind: SanctionKind,
   minutes: number | null | undefined,
   reasons: readonly string[],
 ): string {

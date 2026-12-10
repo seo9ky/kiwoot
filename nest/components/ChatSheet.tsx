@@ -26,6 +26,7 @@ import {
   type ChatLine,
   type FeedEvent,
   type FreezeEvent,
+  type SlowEvent,
   type SanctionEvent,
   type SendResult,
 } from "@/lib/chat-types";
@@ -41,9 +42,14 @@ import {
 import {
   freezeLineText,
   isBlankChat,
+  sanctionApplies,
   sanctionLineText,
+  sanctionNoteKind,
   sanctionNoteText,
+  slowLineText,
+  toSanctionKind,
   type AppealReason,
+  type SanctionKind,
 } from "@/lib/chat-text";
 import { sanctionReasonTexts } from "@/lib/keeper/reasons";
 import { CATEGORY_NAMES } from "@/lib/keeper/categories";
@@ -120,6 +126,10 @@ const FAIL_TEXT: Record<FailCode, string> = {
   stopped: "채팅 정지 중이에요. 이 둥지가 닫힐 때까지 보낼 수 없어요.",
   muted: "채팅 금지 중이에요.",
   frozen: "채팅창이 얼어 있어요. 잠시 뒤에 보내 주세요.",
+  slow: "슬로우 모드예요. 잠시 뒤에 보내 주세요.",
+  muted_all: "모든 둥지에서 7일 채팅 금지 중이에요.",
+  suspended: "이용이 정지됐어요. 운영자가 확인하고 있어요.",
+  banned: "이용이 영구 정지됐어요.",
   too_fast: "너무 빨리 보내고 있어요. 1초 뒤에 다시 보내 주세요.",
   blocked: "보낼 수 없는 내용이라 전송을 막았어요.",
   no_message: "채팅을 찾지 못했어요.",
@@ -195,12 +205,24 @@ type Notice = {
   action?: { label: string; run: () => void };
 };
 
+// 실패하면 내 조치 · 얼림을 다시 읽는 코드(이용 정지 · 7일 금지 · 슬로우 모드 포함, DB 변경 41번)
+const RELOAD_CODES: readonly string[] = [
+  "muted",
+  "stopped",
+  "frozen",
+  "slow",
+  "muted_all",
+  "suspended",
+  "banned",
+  "blocked",
+];
+
 type LineInfo = { feeds: number; badge: boolean; mine: boolean };
 
 type SanctionNote = {
   key: string;
   afterId: number;
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
   at: number; // 알림을 받은 시각(ms). 이보다 늦게 시작한 다시 읽기가 오면 그 줄로 바꿔요.
 };
@@ -276,6 +298,31 @@ function readMine(nestId: number): number[] {
   }
 }
 
+// 슬로우 모드(과열 첫 단계, DB 변경 41번 nest_slowmodes · 'slow' 알림)
+type SlowInfo = {
+  key: string;
+  startsAt: string;
+  endsAt: string;
+  seconds: number;
+};
+type SlowRow = { id: number; seconds: number; starts_at: string; ends_at: string };
+
+function mergeSlows(prev: SlowInfo[], rows: SlowRow[]): SlowInfo[] {
+  const fromDb: SlowInfo[] = rows.map((r) => ({
+    key: `slow-db-${r.id}`,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    seconds: r.seconds,
+  }));
+  const ends = new Set(fromDb.map((f) => Date.parse(f.endsAt)));
+  const events = prev.filter(
+    (f) => f.key.startsWith("slow-ev-") && !ends.has(Date.parse(f.endsAt)),
+  );
+  return [...fromDb, ...events]
+    .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+    .slice(0, 10);
+}
+
 type FreezeRow = {
   id: number;
   minutes: number | null;
@@ -346,6 +393,7 @@ export function ChatSheet({
   // 채팅 규칙 줄: 둥지에 들어올 때마다 펼친 채로 시작하고, 줄을 누르면 접혀요(12/7 석이 요청).
   const [rulesFolded, setRulesFolded] = useState(false);
   const [freezes, setFreezes] = useState<FreezeInfo[]>([]);
+  const [slows, setSlows] = useState<SlowInfo[]>([]);
   const [sanction, setSanction] = useState<MySanction | null>(null);
   const [penalty, setPenalty] = useState<Omit<MyPenalty, "state"> | null>(null);
   const [notes, setNotes] = useState<SanctionNote[]>([]);
@@ -577,10 +625,17 @@ export function ChatSheet({
       const nowIso = new Date().toISOString();
       const { data: session } = await db.auth.getSession();
       const signed = Boolean(session.session);
-      const [fz, mine, pen] = await Promise.all([
+      const [fz, sl, mine, pen] = await Promise.all([
         db
           .from("nest_freezes")
           .select("id, minutes, starts_at, ends_at, reasons")
+          .eq("nest_id", nestId)
+          .order("starts_at", { ascending: false })
+          .limit(10),
+        // 41번 전에는 표가 없어 오류가 와요(그때는 슬로우 모드 줄 없이 보여요)
+        db
+          .from("nest_slowmodes")
+          .select("id, seconds, starts_at, ends_at")
           .eq("nest_id", nestId)
           .order("starts_at", { ascending: false })
           .limit(10),
@@ -605,6 +660,8 @@ export function ChatSheet({
         setFreezes((prev) =>
           mergeFreezes(prev, (fz.data ?? []) as FreezeRow[]),
         );
+      if (!sl.error)
+        setSlows((prev) => mergeSlows(prev, (sl.data ?? []) as SlowRow[]));
       if (pen && !pen.error) {
         const p = (pen.data ?? [])[0] as
           | { message_id: number | null; created_at: string; reason: string }
@@ -622,7 +679,7 @@ export function ChatSheet({
       if (!mine || mine.error) return;
       type Row = {
         id: number;
-        kind: "mute" | "stop";
+        kind: string;
         minutes: number | null;
         starts_at: string | null;
         ends_at: string;
@@ -630,9 +687,16 @@ export function ChatSheet({
         nest_id: number;
         appeal_state: MySanction["appealState"];
       };
-      const active = ((mine.data ?? []) as Row[]).find(
-        (s) => s.kind === "mute" || s.nest_id === nestId,
+      // 이 둥지를 막는 조치: 모든 둥지 조치(7일 · 임시 · 영구 정지)를 먼저, 그다음 이 둥지의 채팅 금지 · 정지
+      const rows = ((mine.data ?? []) as Row[]).filter((s) =>
+        sanctionApplies(
+          { kind: toSanctionKind(s.kind), nestId: s.nest_id },
+          nestId,
+        ),
       );
+      const active =
+        rows.find((s) => s.nest_id !== nestId || s.kind !== "mute") ??
+        rows[0];
       const before = sanctionRef.current;
       if (before && !active) {
         const { data: again } = await db
@@ -651,7 +715,7 @@ export function ChatSheet({
         active
           ? {
               id: active.id,
-              kind: active.kind,
+              kind: toSanctionKind(active.kind),
               minutes: active.minutes,
               startsAt: active.starts_at,
               endsAt: active.ends_at,
@@ -905,6 +969,28 @@ export function ChatSheet({
                 );
               },
             )
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.slow },
+              ({ payload }) => {
+                const ev = payload as SlowEvent;
+                const ends = Date.parse(ev.endsAt);
+                if (!Number.isFinite(ends)) return;
+                setSlows((prev) =>
+                  prev.some((f) => Date.parse(f.endsAt) === ends)
+                    ? prev
+                    : [
+                        {
+                          key: `slow-ev-${ends}`,
+                          startsAt: new Date().toISOString(),
+                          endsAt: ev.endsAt,
+                          seconds: Number(ev.seconds) || 0,
+                        },
+                        ...prev,
+                      ].slice(0, 10),
+                );
+              },
+            )
             .on("broadcast", { event: CHANNEL_EVENTS.feed }, ({ payload }) => {
               const ev = payload as FeedEvent;
               setInfo((prev) => ({
@@ -930,10 +1016,7 @@ export function ChatSheet({
                     {
                       key: `s-${seq}-${prev.length}`,
                       afterId: last,
-                      kind:
-                        ev.kind === "stop"
-                          ? ("stop" as const)
-                          : ("mute" as const),
+                      kind: toSanctionKind(ev.kind),
                       minutes: ev.minutes ?? null,
                       at: Date.now(),
                     },
@@ -1420,9 +1503,11 @@ export function ChatSheet({
     if (closing) blocked = { kind: "wait", text: "둥지가 닫혔어요" };
     else if (sanction && sanctionOn)
       blocked =
-        sanction.kind === "stop"
-          ? { kind: "stop" }
-          : { kind: "mute", endsAt: sanction.endsAt };
+        sanction.kind === "mute"
+          ? { kind: "mute", endsAt: sanction.endsAt }
+          : sanction.kind === "week"
+            ? { kind: "week", endsAt: sanction.endsAt }
+            : { kind: sanction.kind };
     else if (latestFreeze && frozen)
       blocked = { kind: "freeze", endsAt: latestFreeze.endsAt };
     else if (authState === "failed")
@@ -1471,8 +1556,7 @@ export function ChatSheet({
             setEditing(null);
             setText("");
           }
-          if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
-            await loadMine();
+          if (RELOAD_CODES.includes(result.code)) await loadMine();
         }
       } catch {
         say("고치지 못했어요. 잠시 뒤 다시 해 주세요.");
@@ -1523,14 +1607,19 @@ export function ChatSheet({
           say(result.notice);
           if (result.sanction) await loadMine();
         } else {
-          say(FAIL_TEXT[result.code]);
+          say(
+            result.code === "slow" && result.seconds
+              ? `슬로우 모드예요. ${result.seconds}초에 한 번 보낼 수 있어요.`
+              : result.code === "blocked" && result.warning
+                ? "보낼 수 없는 내용이라 전송을 막았어요. 첫 경고예요."
+                : FAIL_TEXT[result.code],
+          );
           if (result.code === "blocked") {
             setText("");
             if (result.messageId) rememberMine(result.messageId, "blocked");
           }
           if (result.code.startsWith("nickname_")) setEditorOpen(true);
-          if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
-            await loadMine();
+          if (RELOAD_CODES.includes(result.code)) await loadMine();
         }
       } catch {
         say(FAIL_TEXT.error);
@@ -1614,7 +1703,7 @@ export function ChatSheet({
         items.push({
           key: `past-${p.id}`,
           afterId: afterIdAt(lines, p.startsAt),
-          kind: p.kind,
+          kind: sanctionNoteKind(p.kind),
           text: sanctionNoteText(
             p.kind,
             p.minutes,
@@ -1627,11 +1716,26 @@ export function ChatSheet({
       items.push({
         key: n.key,
         afterId: n.afterId,
-        kind: n.kind,
+        kind: sanctionNoteKind(n.kind),
         text: sanctionLineText(n.kind, n.minutes),
       });
+    if (open) {
+      for (const f of slows) {
+        if (
+          hasMore &&
+          (!first || Date.parse(f.startsAt) < Date.parse(first.createdAt))
+        )
+          continue;
+        items.push({
+          key: f.key,
+          afterId: afterIdAt(lines, f.startsAt),
+          kind: "slow",
+          text: slowLineText(f.seconds),
+        });
+      }
+    }
     return placeNotes(lines, items);
-  }, [lines, freezes, notes, pastNotes, hasMore, open]);
+  }, [lines, freezes, slows, notes, pastNotes, hasMore, open]);
 
   const barLine =
     newBarId !== null ? (lines.find((l) => l.id === newBarId) ?? null) : null;

@@ -2,8 +2,12 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState, type ReactNode } from "react";
-import { chatTime } from "@/lib/room";
-import { freezeReasonText } from "@/lib/chat-text";
+import { chatTime, postTime } from "@/lib/room";
+import {
+  freezeReasonText,
+  SANCTION_NAME,
+  type SanctionKind,
+} from "@/lib/chat-text";
 import { KimusaeFace } from "./KimusaeFace";
 import { ClockLeft, LeftBar } from "./clock";
 
@@ -20,7 +24,7 @@ export type FreezeInfo = {
 
 export type MySanction = {
   id: number;
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
   startsAt: string | null;
   endsAt: string;
@@ -137,10 +141,31 @@ export function penaltyChatText(p: MyPenalty | null): string | null {
 // 조치 한 줄 문장(06-3 카드 제목과 06-4 이의제기 시트 요약이 같이 써요, 12/7 석이 요청)
 export function sanctionSentence(s: MySanction): string {
   if (s.kind === "stop") return "규칙을 어긴 1명의 채팅을 정지시켰어요";
+  if (s.kind === "week") return "모든 둥지에서 7일 동안 채팅이 금지됐어요";
+  if (s.kind === "suspend") return "이용이 정지됐어요 · 운영자가 확인해요";
+  if (s.kind === "ban") return "이용이 영구 정지됐어요";
   return s.minutes
     ? `규칙을 어긴 1명의 채팅을 ${s.minutes}분 동안 금지시켰어요`
     : "규칙을 어긴 1명의 채팅을 금지시켰어요";
 }
+
+// 남은 시간 대신 쓰는 말. null이면 남은 시간(분:초)을 보여요.
+//   7일 금지는 분:초로 세기엔 길어서 끝나는 때를 적어요.
+function untilText(s: MySanction): string | null {
+  if (s.kind === "stop") return "둥지가 닫힐 때까지";
+  if (s.kind === "suspend") return "운영자 확인 전까지";
+  if (s.kind === "ban") return "영구";
+  if (s.kind === "week") return `${postTime(s.endsAt)}까지`;
+  return null;
+}
+
+// 조치 단계(노션 '둥지지킴이 (관리감독) 기획 및 기술' 4절, DB 변경 41번). 문구는 가안이에요.
+export const SANCTION_RULES_TEXT =
+  "90일 안에 규칙을 어긴 횟수로 정해요. 1회는 가리고 경고, 2회는 그 둥지에서 10분 채팅 금지, " +
+  "3회는 그 둥지가 닫힐 때까지 채팅 정지, 4회는 모든 둥지에서 7일 채팅 금지, " +
+  "5회부터는 이용을 정지하고 운영자가 확인해 영구 이용 정지를 정해요. " +
+  "폭력 위협 · 주민등록번호 · 불법 광고 · 사칭 · 원금 · 수익 보장은 횟수와 상관없이 바로 이용을 정지하고 운영자가 확인해요. " +
+  "한 채팅에 3명이 신고하면 그 둥지에서 5분 채팅 금지예요.";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -164,7 +189,7 @@ export function SanctionCard({
 }) {
   const [folded, setFolded] = useState(false);
   const [rules, setRules] = useState(false);
-  const stop = sanction.kind === "stop";
+  const until = untilText(sanction);
   const chat = penaltyChatText(penalty);
   return (
     <div className="px-[12px] pt-[8px] pb-[4px]">
@@ -202,13 +227,13 @@ export function SanctionCard({
           <div className="flex items-center justify-between gap-[8px]">
             <span className="flex items-center gap-[4px] text-[13px] leading-[16px] font-medium text-[#5b4bb7]">
               <Icon16 src="/figma/06/icon-lock-16.svg" />
-              {stop ? "채팅 정지" : "남은 시간"}
+              {until ? SANCTION_NAME[sanction.kind] : "남은 시간"}
             </span>
             <span className="text-[16px] leading-[20px] font-bold whitespace-nowrap text-[#001e5a] tabular-nums">
-              {stop ? "둥지가 닫힐 때까지" : <ClockLeft endsAt={sanction.endsAt} />}
+              {until ?? <ClockLeft endsAt={sanction.endsAt} />}
             </span>
           </div>
-          {!stop && sanction.startsAt && (
+          {!until && sanction.startsAt && (
             <LeftBar startsAt={sanction.startsAt} endsAt={sanction.endsAt} />
           )}
         </div>
@@ -225,7 +250,7 @@ export function SanctionCard({
               {penalty && <Row label="이유">{penalty.reason}</Row>}
               <Row label="기간">
                 {sanction.startsAt ? `${chatTime(sanction.startsAt)} ~ ` : ""}
-                {stop ? "둥지가 닫힐 때까지" : chatTime(sanction.endsAt)}
+                {until ?? chatTime(sanction.endsAt)}
                 <span className="text-[#8b8b99]"> · {sanction.reason}</span>
               </Row>
             </div>
@@ -260,10 +285,7 @@ export function SanctionCard({
             </div>
             {rules && (
               <p className="rounded-[10px] bg-[#f5f5f8] px-[12px] py-[10px] text-[13px] leading-[19px] text-[#555]">
-                벌점 기준: 30일 안의 벌점이 3·6·9점이 되면 채팅 금지
-                5·10·30분, 12점 이상이면 그 둥지가 닫힐 때까지 채팅 정지예요.
-                한 채팅에 3명이 신고하면 5분 채팅 금지예요. 벌점은 30일 뒤에
-                사라져요.
+                {SANCTION_RULES_TEXT}
               </p>
             )}
           </>

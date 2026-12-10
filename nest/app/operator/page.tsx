@@ -25,6 +25,7 @@ import {
   HeldVoteButton,
 } from "./controls";
 import { readCrowdSettings, type CrowdSettings } from "@/lib/crowd/run";
+import { SANCTION_NAME, type SanctionKind } from "@/lib/chat-text";
 import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 운영자 화면(피그마에 없음): 둥지 열기·닫기, 채팅창 얼리기, 검토 목록, 이의제기, 신고된 채팅, 이상 투표.
@@ -96,12 +97,42 @@ type AppealRow = {
   id: number;
   nest_id: number;
   nickname: string;
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
   ends_at: string;
   reason: string;
   appeal_text?: string | null; // DB 변경 20번(operator_appeal_list) 뒤에만 와요
   messages: { body: string | null; points: number; reason: string }[];
+};
+
+// 임시 이용 정지 검토(DB 변경 41번 operator_suspensions)
+type SuspensionRow = {
+  id: number;
+  nest_id: number;
+  nickname: string;
+  starts_at: string;
+  reason: string;
+  appeal_state: string;
+  appeal_text: string | null;
+  violations: number;
+  messages: { body: string | null; reason: string; hits: string[] | null; created_at: string }[];
+};
+
+// 둥지 지킴이 설정값(DB 변경 41번 keeper_settings)
+type KeeperSettings = {
+  window_days?: number;
+  mute_minutes?: number;
+  week_days?: number;
+  suspend_at?: number;
+  redline_rules?: string[];
+  election?: boolean;
+  slow_seconds?: number;
+  slow_minutes?: number;
+  freeze_minutes?: number[];
+  refreeze_minutes?: number;
+  speed_times?: number;
+  hidden_ratio?: number;
+  report_users_5m?: number;
 };
 
 type ReportedRow = {
@@ -249,6 +280,15 @@ async function OperatorBody({
         : Promise.resolve({ data: [] as FreezeRow[], error: null }),
     ]);
   const crowd = await readCrowdSettings(admin);
+  // 둥지 지킴이 설정 · 임시 이용 정지 검토(DB 변경 41번 전이면 함수가 없어 빈 칸이에요)
+  const [keeperRes, suspensionsRes] = await Promise.all([
+    admin.rpc("keeper_settings"),
+    admin.rpc("operator_suspensions"),
+  ]);
+  const keeper = keeperRes.error ? null : ((keeperRes.data ?? {}) as KeeperSettings);
+  const suspensionRows = suspensionsRes.error
+    ? []
+    : ((suspensionsRes.data ?? []) as SuspensionRow[]);
   const summary = judged.error
     ? null
     : summarizeJudgements((judged.data ?? []) as JudgedRow[]);
@@ -349,12 +389,17 @@ async function OperatorBody({
                       {open ? (
                         <>
                           <ActionButton
+                            action="slow"
+                            id={s.nest_id}
+                            label="슬로우 모드"
+                          />
+                          <ActionButton
                             action="freeze"
                             id={s.nest_id}
                             label={frozen ? "한 번 더 얼리기" : "채팅창 얼리기"}
                             confirm={
                               frozen
-                                ? `이미 ${koreanTime(frozen)}까지 얼려 있어요. 한 번 더 얼릴까요? 한 시간 안에 얼린 횟수에 따라 2분·3분으로 길어져요.`
+                                ? `이미 ${koreanTime(frozen)}까지 얼려 있어요. 한 번 더 얼릴까요? 한 시간 안에 두 번째부터는 2분이에요.`
                                 : undefined
                             }
                           />
@@ -497,11 +542,71 @@ async function OperatorBody({
         <MoreLink count={reviewRows.length} limit={limit} />
       </section>
 
+      <KeeperPanel settings={keeper} />
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">임시 이용 정지 검토</h2>
+        <p className="text-[11px] text-zinc-400">
+          90일 안에 다섯 번 넘게 어겼거나 레드라인(폭력 위협 · 주민등록번호 ·
+          불법 광고 · 사칭 · 원금 · 수익 보장)에 걸려 이용을 멈춘 사람이에요.
+          영구 이용 정지로 바꾸거나 풀어 줘요(노션 4절).
+        </p>
+        {suspensionsRes.error && (
+          <p className="text-sm text-zinc-500">
+            목록을 불러오지 못했어요(DB 변경 41번 뒤에 보여요).
+          </p>
+        )}
+        {suspensionRows.length === 0 && !suspensionsRes.error && (
+          <p className="text-sm text-zinc-400">검토할 임시 이용 정지가 없어요.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {suspensionRows.map((r) => (
+            <li
+              key={r.id}
+              className="flex flex-col gap-1.5 rounded-2xl border border-zinc-200 px-4 py-3"
+            >
+              <span className="text-[11px] text-zinc-400">
+                둥지 {r.nest_id} · {r.nickname} · {koreanTime(r.starts_at)} ·{" "}
+                {r.reason} · 90일 위반 {r.violations}회
+              </span>
+              {r.appeal_state === "requested" && (
+                <p className="text-sm break-words">
+                  <span className="mr-1.5 text-[11px] text-zinc-400">
+                    이의제기 사유
+                  </span>
+                  {r.appeal_text ?? "사유 없이 보냄"}
+                </p>
+              )}
+              <ul className="flex flex-col gap-1">
+                {r.messages.map((m, i) => (
+                  <li key={i} className="text-sm break-words">
+                    <span className="mr-1.5 text-[11px] text-zinc-400">
+                      {m.reason}
+                      {m.hits?.length ? ` · ${m.hits.join(", ")}` : ""}
+                    </span>
+                    {m.body ?? "(글 없음)"}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <ActionButton
+                  action="suspendBan"
+                  id={r.id}
+                  label="영구 이용 정지"
+                  confirm={`${r.nickname}님을 영구 이용 정지할까요?`}
+                />
+                <ActionButton action="suspendRelease" id={r.id} label="풀어 주기" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">이의제기</h2>
         <p className="text-[11px] text-zinc-400">
-          채팅 금지·채팅 정지를 받은 이용자가 보낸 이의제기예요. 조치를 풀면
-          지금 끝나고, 그 둥지에서 받은 벌점도 지워져요.
+          조치를 받은 이용자가 보낸 이의제기예요. 조치를 풀면 지금 끝나고,
+          그 조치를 부른 위반 기록도 지워져 위반 횟수를 다시 세요.
         </p>
         {appeals.error && (
           <p className="text-sm text-zinc-500">
@@ -519,9 +624,9 @@ async function OperatorBody({
             >
               <span className="text-[11px] text-zinc-400">
                 둥지 {a.nest_id} · {a.nickname} ·{" "}
-                {a.kind === "stop"
-                  ? "채팅 정지"
-                  : `채팅 금지 ${a.minutes ?? ""}분`}{" "}
+                {a.kind === "mute"
+                  ? `채팅 금지 ${a.minutes ?? ""}분`
+                  : SANCTION_NAME[a.kind] ?? a.kind}{" "}
                 · {a.reason}
               </span>
               {a.appeal_text !== undefined && (
@@ -547,7 +652,7 @@ async function OperatorBody({
                   action="appealAccept"
                   id={a.id}
                   label="조치 풀기"
-                  confirm="조치를 지금 풀고 그 둥지의 벌점을 지울까요?"
+                  confirm="조치를 지금 풀고 그 위반 기록을 지울까요?"
                 />
                 <ActionButton
                   action="appealReject"
@@ -682,6 +787,59 @@ async function OperatorBody({
 
       <LogoutButton />
     </div>
+  );
+}
+
+// 둥지 지킴이 설정값(노션 '둥지지킴이 (관리감독) 기획 및 기술' 3 · 4 · 5절, DB 변경 41번).
+// 선거 기간만 여기서 켜고 꺼요. 나머지 값은 다시 배포하지 않고 DB의 set_keeper_settings()로 바꿔요.
+function KeeperPanel({ settings }: { settings: KeeperSettings | null }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-semibold">둥지 지킴이 설정</h2>
+      {!settings ? (
+        <p className="text-sm text-zinc-500">
+          설정을 읽지 못했어요(DB 변경 41번 뒤에 보여요).
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 px-4 py-3 text-sm">
+          <p>
+            선거 기간 {settings.election ? "켜짐" : "꺼짐"}
+            <span className="ml-1.5 text-[11px] text-zinc-400">
+              켜면 공인을 향한 욕설 낱말이 든 글도 가려요
+            </span>
+          </p>
+          <p className="text-xs text-zinc-500">
+            {settings.window_days ?? 90}일 안의 위반 횟수 · 2회 그 둥지{" "}
+            {settings.mute_minutes ?? 10}분 채팅 금지 · 3회 그 둥지 채팅 정지 ·{" "}
+            {(settings.suspend_at ?? 5) - 1}회 모든 둥지 {settings.week_days ?? 7}일
+            채팅 금지 · {settings.suspend_at ?? 5}회부터 임시 이용 정지(검토)
+          </p>
+          <p className="text-xs text-zinc-500">
+            레드라인 규칙: {(settings.redline_rules ?? []).join(", ") || "없음"}
+          </p>
+          <p className="text-xs text-zinc-500">
+            과열(셋 중 둘): 글 속도 {settings.speed_times ?? 3}배 · 가린 채팅{" "}
+            {Math.round((settings.hidden_ratio ?? 0.15) * 100)}% · 5분 안 신고{" "}
+            {settings.report_users_5m ?? 5}명 → 슬로우 모드{" "}
+            {settings.slow_seconds ?? 4}초({settings.slow_minutes ?? 5}분) → 얼리기{" "}
+            {(settings.freeze_minutes ?? [1, 2]).join("분 → ")}분(
+            {settings.refreeze_minutes ?? 60}분 안)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {settings.election ? (
+              <ActionButton action="electionOff" id={0} label="선거 기간 끄기" />
+            ) : (
+              <ActionButton
+                action="electionOn"
+                id={0}
+                label="선거 기간 켜기"
+                confirm="선거 기간을 켤까요? 공인을 향한 욕설 낱말이 든 글도 가려요."
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

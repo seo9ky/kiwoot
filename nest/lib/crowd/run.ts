@@ -2,6 +2,8 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyRules } from "@/lib/keeper/rules";
+import { keeperElection } from "@/lib/keeper/settings";
+import type { SanctionKind } from "@/lib/chat-text";
 import {
   callJudge,
   JUDGE_WAIT_MS,
@@ -275,7 +277,7 @@ type PostChatRow =
         state: ChatLine["state"];
         created_at: string;
       };
-      sanction: { kind: "mute" | "stop"; minutes: number | null } | null;
+      sanction: { kind: SanctionKind; minutes: number | null } | null;
     };
 
 type ChatOutcome =
@@ -288,7 +290,8 @@ async function postCrowdChat(
   userId: string,
   body: string,
 ): Promise<ChatOutcome> {
-  const rules = applyRules(body);
+  // 실제 채팅과 같은 판정(선거 기간 설정 포함, DB 변경 41번)
+  const rules = applyRules(body, { election: await keeperElection(admin) });
   // 모델은 0.3초까지만 기다려요. 늦으면 규칙 결과만으로 가요(가상 채팅은 늦은 판정을 따로 적지 않아요).
   const answer: JudgeAnswer | null = judgeConfigured()
     ? await callJudge(judgeText(body, rules), JUDGE_WAIT_MS)
@@ -337,7 +340,7 @@ async function postCrowdChat(
 
 // 가상 이용자가 자기 글을 고쳐요: 새 글과 같은 판정 → edit_chat() → 가린 뒤의 글만 채널로('edit', 가려지면 'hide').
 type EditChatRow =
-  | { ok: false; code: string; sanction?: { kind: "mute" | "stop"; minutes: number | null } | null }
+  | { ok: false; code: string; sanction?: { kind: SanctionKind; minutes: number | null } | null }
   | {
       ok: true;
       message: {
@@ -348,7 +351,7 @@ type EditChatRow =
         created_at: string;
         edited_at: string | null;
       };
-      sanction: { kind: "mute" | "stop"; minutes: number | null } | null;
+      sanction: { kind: SanctionKind; minutes: number | null } | null;
     };
 
 async function editCrowdChat(
@@ -358,7 +361,7 @@ async function editCrowdChat(
   userId: string,
   body: string,
 ): Promise<boolean> {
-  const rules = applyRules(body);
+  const rules = applyRules(body, { election: await keeperElection(admin) });
   const answer: JudgeAnswer | null = judgeConfigured()
     ? await callJudge(judgeText(body, rules), JUDGE_WAIT_MS)
     : null;

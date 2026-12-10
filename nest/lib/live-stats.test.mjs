@@ -69,12 +69,16 @@ test("남의 조치 줄은 번호마다 한 줄, 시각 순서로", () => {
     { id: 1, kind: "mute", minutes: 10, starts_at: "2026-12-10T01:01:00Z", by_reports: false, hits: ["outside_room"], mine: true },
     { id: 2, kind: "stop", minutes: null, starts_at: "2026-12-10T01:02:00Z", by_reports: true, hits: [], mine: false },
     { id: 3, kind: "mute", minutes: 5, starts_at: "모름" },
+    { id: 4, kind: "week", minutes: null, starts_at: "2026-12-10T01:03:00Z", by_reports: false, hits: ["abuse_user"], mine: false },
+    { id: 5, kind: "이상함", minutes: 1, starts_at: "2026-12-10T01:04:00Z" },
   ]);
   assert.deepEqual(
     rows.map((r) => [r.id, r.kind, r.minutes, r.byReports, r.mine]),
     [
       [1, "mute", 10, false, true],
       [2, "stop", null, true, false],
+      [4, "week", null, false, false],
+      [5, "mute", 1, false, false],
     ],
   );
   assert.deepEqual(rows[0].hits, ["outside_room"]);
