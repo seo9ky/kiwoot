@@ -53,7 +53,10 @@ const STATE_ORDER: Record<ChatState, number> = {
   hidden: 2,
   blocked: 3,
 };
-const MASK = "●●●";
+// 가린 곳 표시(12/10 현수 요청으로 ●●●에서 바꿈). 개인정보 · 주소는 길이가 드러나지 않게 늘 세 개,
+// 욕설은 가린 글자 수만큼(maskWord).
+const MASK = "***";
+const maskWord = (m: string) => "*".repeat(Array.from(m).length);
 
 // ── 0단계: 표기 변형 풀기 ──────────────────────────────────────
 
@@ -219,7 +222,7 @@ function accountLike(match: string): boolean {
   return digits.length >= 10 && digits.length <= 16;
 }
 
-// 글 일부를 가리는 규칙(① 개인정보). 걸린 곳만 ●●●로 바꿔요. 위에서부터 차례로 봐요.
+// 글 일부를 가리는 규칙(① 개인정보). 걸린 곳만 ***로 바꿔요. 위에서부터 차례로 봐요.
 const MASK_RULES: MaskRule[] = [
   {
     rule: "personal_id_number",
@@ -278,26 +281,29 @@ const MASK_RULES: MaskRule[] = [
 // 욕설 낱말: 글자 사이에 기호를 넣어도 잡아요(띄어쓰기는 넘지 않아요: '3시 발표' 같은 글을 잘못 가리지 않게).
 // 그 낱말만 가려요(④ 가벼움 1). 낱말 목록은 탐지용이에요(화면에 나오지 않아요).
 // 항목은 정규식 조각이에요. 글자 사이에 기호 허용을 끼워 넣어요.
+// 12/10 비슷한 표기를 넓혔어요(현수 요청, 가안): 자리마다 바뀔 수 있는 글자를 [ ]로 묶어요.
+// 정상 낱말과 겹치는 표기('시바'견, '졸라', 숫자 '십팔')는 넣지 않아요.
 const PROFANITY: string[][] = [
   ["시", "발(?!점|역|전)"],
   ["씨", "발"],
   ["씨", "바"],
   ["씨", "팔"],
   ["시", "팔"],
+  ["[씨시쉬쒸씌]", "빨"],
+  ["[쉬쒸씌]", "[발바팔]"],
   ["ㅅ", "ㅂ"],
   ["ㅆ", "ㅂ"],
   ["ㅆ", "ㅃ"],
-  ["병", "신"],
-  ["븅", "신"],
+  ["[병븅빙]", "[신싄쉰]"],
   ["ㅂ", "ㅅ"],
   ["ㅄ"],
-  ["지", "랄"],
+  ["[지즤]", "[랄럴]"],
   ["ㅈ", "ㄹ"],
-  ["존", "나"],
+  ["존", "[나니내]"],
   ["ㅈ", "ㄴ"],
   ["좆"],
-  ["개", "새", "(?:끼|기|키)"],
-  ["개", "색", "(?:기|끼)"],
+  ["개", "[새샛쌔쌧쎄쏏섀색쌕섹]", "[끼기키꺄갸캬히퀴]"],
+  ["개", "[세셋]", "[끼키꺄캬히퀴]"], // '개세기'(세는 일)는 정상 글이라 '기 · 갸'는 빼요
   ["미", "친", "(?:놈|년)"],
   ["또", "라", "이"],
   ["엠", "창"],
@@ -530,7 +536,7 @@ const WORD_RULES: WordRule[] = [
 // - 메신저 · 초대 주소: 외부 유도라 전송 차단
 // - 단축 주소: 원래 주소를 숨기니 전송 차단. 펼쳐 보지 않아요(주소를 바깥 서비스에 보내게 돼서, 루트 CLAUDE.md 3절 7번)
 // - 허용 목록(공시 · 정부 · 주요 언론사): 그대로 보여요
-// - 그 밖의 주소: 주소 부분만 ●●●로 가려요(벌점 없음)
+// - 그 밖의 주소: 주소 부분만 ***로 가려요(벌점 없음)
 // 바깥 서비스로 주소를 검사하지 않아요(Google Web Risk 등은 쓰지 않기로 함, 12/10 현수).
 const MESSENGER_LINK =
   /\b(?:t\.me|telegram\.me|open\.kakao\.com|pf\.kakao\.com|discord\.gg|band\.us|line\.me)\b/i;
@@ -683,7 +689,7 @@ export function applyRules(raw: string): RuleResult {
   const composed = composeJamo(masked);
   if (PROFANITY_PATTERN.test(composed)) {
     PROFANITY_PATTERN.lastIndex = 0;
-    masked = composed.replace(PROFANITY_PATTERN, MASK);
+    masked = composed.replace(PROFANITY_PATTERN, maskWord);
     push({
       rule: "profanity",
       category: "abuse",

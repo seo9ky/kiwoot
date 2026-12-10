@@ -88,12 +88,12 @@ test("② 바깥 주소: 그 밖의 주소는 주소만 가림, 벌점 없음", 
   const r = applyRules("이거 봤어요 https://example.com/a?b=1 진짜예요");
   assert.equal(r.state, "partly_masked");
   assert.equal(r.points, 0);
-  assert.equal(r.shownBody, "이거 봤어요 ●●● 진짜예요");
+  assert.equal(r.shownBody, "이거 봤어요 *** 진짜예요");
   assert.deepEqual(rules("example.com에서 봤어요"), ["external_link"]);
-  assert.equal(applyRules("example.com에서 봤어요").shownBody, "●●●에서 봤어요");
+  assert.equal(applyRules("example.com에서 봤어요").shownBody, "***에서 봤어요");
   // 허용 주소와 섞이면 허용 주소는 남기고 나머지만 가림
   const mix = applyRules("dart.fss.or.kr 말고 blog.example.net 보세요");
-  assert.equal(mix.shownBody, "dart.fss.or.kr 말고 ●●● 보세요");
+  assert.equal(mix.shownBody, "dart.fss.or.kr 말고 *** 보세요");
   // 허용 이름을 흉내 낸 주소는 가림
   assert.equal(applyRules("sec.gov.example.com").state, "partly_masked");
   assert.equal(applyRules("fakesec.gov").state, "partly_masked");
@@ -111,10 +111,44 @@ test("③ 투자 권유·매매 선동·허위정보 의심: 가린 채팅", () 
 test("④ 욕설: 낱말만 가림, 기호를 끼워도 잡음", () => {
   const r = applyRules("아 ㅅㅂ 또 내리네");
   assert.equal(r.state, "partly_masked");
-  assert.ok(r.shownBody.includes("●●●"));
+  assert.equal(r.shownBody, "아 ** 또 내리네"); // 가린 글자 수만큼 *
   assert.equal(applyRules("시.발 진짜").state, "partly_masked");
   assert.equal(applyRules("아ㅅㅂ").state, "partly_masked");
   assert.equal(applyRules("틀딱들은 몰라").state, "hidden");
+});
+
+test("④ 욕설: 비슷한 표기도 잡음", () => {
+  for (const t of [
+    "야 이 개새끼야",
+    "야 이 개샛기야",
+    "개쌔끼",
+    "개세꺄",
+    "개색히",
+    "개새퀴",
+    "씨빨",
+    "쉬발",
+    "빙신",
+    "병싄",
+    "지럴",
+    "존니 웃기네",
+  ]) {
+    const r = applyRules(t);
+    assert.equal(r.state, "partly_masked", t);
+    assert.deepEqual(rules(t), ["profanity"], t);
+  }
+  assert.equal(applyRules("야 이 개샛기야").shownBody, "야 이 ***야");
+});
+
+test("④ 욕설: 비슷한 표기를 넓혀도 정상 글은 그대로", () => {
+  for (const t of [
+    "시발점이 어디였는지 궁금하네요",
+    "시바견 키우는 사람 있어요?",
+    "졸라맨 아시는 분",
+    "사과 몇개세기 놀이", // '세기'(세는 일)는 정상 낱말
+    "십팔일에 발표래요",
+  ]) {
+    assert.equal(applyRules(t).state, "shown", `${t} → ${rules(t)}`);
+  }
 });
 
 test("⑤ 도배: 뜻 없는 반복", () => {
