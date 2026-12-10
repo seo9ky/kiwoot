@@ -5,6 +5,8 @@ import { markPost, parseHostPosts } from "@/lib/host-posts";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { AlertCenter, CommentSheet, ShareSheet, type DiscussionPost, type MyComment } from "./HostMenuScreens";
 import { Img } from "./Img";
+import { useLiveQuotes } from "./host-room-data";
+import { DEMO_HOLDINGS, holdingsFor, pctText, wonText, type HoldingRow } from "@/lib/demo-account";
 
 // 영웅문S# 기존 영역(03 주식 탭 · 04 커뮤니티 탭)에서 누르면 반응하는 곳들(12/8 동동 요청, 석이 확인).
 // 모두 눌렀다는 표시만 해요. 실제 알림 · 새로고침 · 공감 · 스크랩 기능은 없고, DB에도 쓰지 않아요.
@@ -283,12 +285,11 @@ export function DiscussionActions({ likes, comments, post }: { likes: string; co
 const A3 = "/figma/03";
 // 시연용 가짜 계좌번호(피그마 03 그대로)
 const ACCOUNT_NO = "1234-5678";
-// 평가금액 · 평가손익은 지어낸 값이에요(12/10 석이 요청, 영웅문S# 기존 영역이라 화면에 표시는 두지 않아요. 루트 CLAUDE.md 3절 8번 ·
-// docs/decisions.md). DB가 계산한 값이 아니고, 키웃키웃의 건수 · 신호와는 이어지지 않아요. 손익은 오르면 빨강, 내리면 파랑.
-const DEMO_BALANCE = {
-  kr: { amount: "18,742,300원", pnl: "+1,204,800원" },
-  us: { amount: "6,315,900원", pnl: "-142,600원" },
-} as const;
+// 평가금액 · 평가손익 · 보유종목은 지어낸 계좌예요(12/10 석이 요청, lib/demo-account.ts). 영웅문S# 기존 영역이라 화면에 표시는
+// 두지 않아요(루트 CLAUDE.md 3절 8번 · docs/decisions.md). 국내는 삼성전자 · SK하이닉스, 해외는 엔비디아를 들고 있고,
+// 평가금액 · 손익은 보유종목에서 계산해요(국내 현재가는 키움 현재가, 못 읽으면 적어 둔 값). 손익은 오르면 빨강, 내리면 파랑.
+const HOLDING_IDS = DEMO_HOLDINGS.filter((h) => h.market === "kr").map((h) => h.stockId);
+const pnlColor = (n: number) => (n > 0 ? "text-[#e22d72]" : n < 0 ? "text-[#1c4fde]" : "text-[#222]");
 
 export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
   const [hidden, setHidden] = useState(false);
@@ -296,10 +297,15 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
   // 펼침은 국내 · 해외가 따로 기억해요(12/9 동동 요청): 국내에서 펼쳐도 해외는 접힌 채예요.
   const [open, setOpen] = useState({ kr: false, us: false });
   const expanded = open[market];
-  const bal = DEMO_BALANCE[market];
-  const amount = hidden ? "-원" : bal.amount;
-  const pnl = hidden ? "-원" : bal.pnl;
-  const pnlColor = hidden ? "text-[#222]" : bal.pnl.startsWith("-") ? "text-[#1c4fde]" : "text-[#e22d72]";
+  const quotes = useLiveQuotes(HOLDING_IDS);
+  const live = useMemo(() => {
+    const m = new Map<string, number>();
+    quotes?.forEach((q, id) => m.set(id, q.price));
+    return m;
+  }, [quotes]);
+  const book = holdingsFor(market, live);
+  const amount = hidden ? "-원" : wonText(book.value);
+  const pnl = hidden ? "-원" : wonText(book.pnl, true);
 
   useEffect(() => {
     if (!copied) return;
@@ -347,9 +353,9 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
       </div>
       <div className="flex w-full items-center justify-between whitespace-nowrap">
         <span className="text-[16.5px] leading-[20px] tracking-[-0.33px] text-[#999]">총 평가손익</span>
-        <span className={`text-[19px] font-bold leading-[23px] tracking-[-0.38px] ${pnlColor}`}>{pnl}</span>
+        <span className={`text-[19px] font-bold leading-[23px] tracking-[-0.38px] ${hidden ? "text-[#222]" : pnlColor(book.pnl)}`}>{pnl}</span>
       </div>
-      {/* 펼치면 보유종목 현황이 나와요(12/9 동동 요청, 국내 · 해외 같은 모양). 시연용 계좌라 보유 종목은 없어요. 실제 앱의 도구 줄(종목진단 · 계산기 · 알림 · 감시주문)은 동동 요청으로 뺐어요. */}
+      {/* 펼치면 보유종목 현황이 나와요(12/9 동동 요청, 국내 · 해외 같은 모양). 12/10 석이: 지어낸 보유종목(lib/demo-account.ts)을 보여요. 실제 앱의 도구 줄(종목진단 · 계산기 · 알림 · 감시주문)은 동동 요청으로 뺐어요. */}
       {expanded && (
         <div className="flex w-full flex-col gap-[16px] pt-[14px]">
           <div className="flex w-full items-center justify-between whitespace-nowrap">
@@ -361,12 +367,11 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
               </svg>
             </span>
           </div>
-          <div className="flex h-[146px] w-full flex-col items-center justify-center gap-[14px] rounded-[20px] bg-[#fafafc]">
-            <span aria-hidden className="flex size-[38px] items-center justify-center rounded-full border-2 border-solid border-[#b6b6bd] text-[22px] font-bold leading-none text-[#b6b6bd]">
-              !
-            </span>
-            <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#666]">보유 중인 종목이 없어요</span>
-          </div>
+          <ul className="flex w-full flex-col">
+            {book.rows.map((r) => (
+              <HoldingLine key={r.stockId} r={r} hidden={hidden} />
+            ))}
+          </ul>
         </div>
       )}
       <button
@@ -393,6 +398,34 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
         </p>
       )}
     </div>
+  );
+}
+
+// 보유종목 한 줄: 로고 · 이름 · 수량과 평균 단가 / 평가금액 · 평가손익(수익률)
+function HoldingLine({ r, hidden }: { r: HoldingRow; hidden: boolean }) {
+  const avg = r.market === "us" ? `$${r.avg.toFixed(2)}` : wonText(r.avg);
+  return (
+    <li className="flex w-full items-center gap-[10px] border-b border-solid border-[#f0f0f3] py-[12px] last:border-b-0">
+      <Img
+        src={`/logos/stocks/${r.stockId}.png`}
+        width={40}
+        height={40}
+        className="block size-[40px] shrink-0 rounded-[20px] border border-solid border-[#e6e6ec] bg-white object-cover"
+      />
+      <span className="flex min-w-0 flex-col gap-[3px]">
+        <span className="truncate text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#222]">{r.name}</span>
+        <span className="truncate text-[13.5px] leading-[1.2] tracking-[-0.27px] text-[#999]">
+          {r.qty}주 · 평균 {hidden ? "-" : avg}
+        </span>
+      </span>
+      <span className="h-px min-w-px flex-1" />
+      <span className="flex shrink-0 flex-col items-end gap-[3px] whitespace-nowrap">
+        <span className="text-[16.5px] font-bold leading-[1.2] tracking-[-0.33px] text-[#222]">{hidden ? "-원" : wonText(r.value)}</span>
+        <span className={`text-[13.5px] leading-[1.2] tracking-[-0.27px] ${hidden ? "text-[#999]" : pnlColor(r.pnl)}`}>
+          {hidden ? "-원" : `${wonText(r.pnl, true)} (${pctText(r.pnlPct)})`}
+        </span>
+      </span>
+    </li>
   );
 }
 

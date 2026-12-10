@@ -14,7 +14,7 @@ import {
 import { byPeople, type RoomInfo } from "@/lib/host-rooms";
 import { withQuote, type Quote } from "@/lib/live-quotes";
 import { KrBadge } from "./Flags";
-import { useLiveQuotes, useRoomInfo } from "./host-room-data";
+import { useLiveQuotes, useRoomInfo, useRollingLine } from "./host-room-data";
 import { HostStockChat } from "./HostStockChat";
 import { Img } from "./Img";
 
@@ -111,7 +111,11 @@ function Logo({ room }: { room: Room }) {
   );
 }
 
-function Preview({ nick, message }: { nick: string; message: string }) {
+function Preview({ nick: lastNick, message: lastMessage, stockId = null }: { nick: string; message: string; stockId?: string | null }) {
+  // 방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청). 못 읽으면 넘겨받은 글 그대로예요.
+  const rolling = useRollingLine(stockId);
+  const nick = rolling?.nick ?? lastNick;
+  const message = rolling?.message ?? lastMessage;
   return (
     <span className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] tracking-[-0.3px]">
       {/* 글이 바뀌면(key) 새 글이 아래에서 올라와요(12/10 동동 요청, globals.css의 preview-roll) */}
@@ -269,7 +273,7 @@ function RoomList({
                       <span className="whitespace-nowrap text-[14px] text-[#666]">{r.price}</span>
                     </span>
                   </span>
-                  <Preview nick={r.nick} message={r.message} />
+                  <Preview nick={r.nick} message={r.message} stockId={r.stockId} />
                 </button>
               </li>
             );
@@ -292,6 +296,39 @@ function RoomList({
         />
       )}
     </div>
+  );
+}
+
+// 04 카드 방 줄의 미리보기 채팅. 그 방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청, useRollingLine).
+// 못 읽으면 넘겨받은 글(가장 새 글) 그대로예요.
+function CardPreview({
+  name,
+  nick: lastNick,
+  message: lastMessage,
+  stockId,
+  onOpen,
+}: {
+  name: string;
+  nick: string;
+  message: string;
+  stockId: string;
+  onOpen: () => void;
+}) {
+  const rolling = useRollingLine(stockId);
+  const nick = rolling?.nick ?? lastNick;
+  const message = rolling?.message ?? lastMessage;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${name} 채팅방 열기 · ${lastNick}: ${lastMessage}`}
+      className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
+    >
+      <span key={`${nick}\n${message}`} className="preview-roll flex min-w-0 flex-1 items-center">
+        <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+      </span>
+    </button>
   );
 }
 
@@ -379,15 +416,7 @@ export function ChatRoomsBody() {
                 </span>
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setRoom(r)}
-              aria-label={`${r.name} 채팅방 열기 · ${r.nick}: ${r.message}`}
-              className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
-            >
-              <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{r.nick}</span>
-              <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{r.message}</span>
-            </button>
+            <CardPreview name={r.name} nick={r.nick} message={r.message} stockId={r.stockId} onOpen={() => setRoom(r)} />
           </div>
         );
       })}
