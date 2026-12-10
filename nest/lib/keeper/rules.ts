@@ -828,6 +828,72 @@ const NICK_RESERVED = [
   "operator",
 ];
 
+// 닉네임에만 더 막는 낱말(12/10 석이 요청, 가안). 탐지용 낱말이라 화면에 나오지 않아요.
+// 채팅은 12/10부터 혼잣말 비속어를 통과시키지만(노션 3-1), 닉네임은 모든 채팅 줄에 늘 보여서
+// 욕설 낱말(PROFANITY)이 들어가면 대상과 상관없이 막아요. 아래는 채팅 규칙에 없는 성적 낱말 · 영문 욕설 ·
+// 비하 낱말과 공인 이름(사칭)이에요. 띄어쓰기 · 기호를 빼고 견줘요(compact).
+const NICK_BANNED = [
+  "섹스",
+  "보지",
+  "자지",
+  "성기",
+  "야동",
+  "창녀",
+  "걸레",
+  "애미",
+  "애비",
+  "니미",
+  "느금",
+  "엠창",
+  "미친",
+  "꺼져",
+  "닥쳐",
+  "찐따",
+  "틀딱",
+  "한남",
+  "fuck",
+  "shit",
+  "bitch",
+  "sibal",
+  "ssibal",
+  "tlqkf",
+  "qudtls",
+  "dick",
+  "pussy",
+  "porn",
+  "sex",
+];
+// 공인 · 기관을 사칭할 수 있는 이름. 채팅의 PUBLIC_WORDS는 '의원 · 부처 · 연준'처럼 이름에 흔한 글자가 있어 따로 둬요.
+const NICK_PUBLIC = [
+  "대통령", // wording-ok: 탐지 사전(화면에 나오지 않음)
+  "정치인", // wording-ok: 탐지 사전(화면에 나오지 않음)
+  "국회의원",
+  "장관",
+  "총리",
+  "백악관",
+  "금감원",
+  "금융위",
+  "트럼프",
+  "이재명",
+  "파월",
+];
+// 사람 묶음을 낮추는 '…충'으로 끝나는 이름(예: ○○충). 가안.
+const NICK_BUG_SUFFIX = /충$/u;
+// 욕설 낱말을 띄어쓰기까지 넘어 찾는 꼴(닉네임은 짧아서 '씨 발'처럼 띄어 쓴 것도 잡아요).
+const NICK_PROFANITY = new RegExp(PROFANITY.map((parts) => parts.join("")).join("|"), "u");
+
+/** 닉네임에 욕설 · 성적 낱말 · 비하 낱말 · 공인 이름이 들었는지(12/10, 가안). */
+function nicknameBanned(nickname: string): boolean {
+  const flat = compact(normalize(nickname));
+  // 글자 사이에 숫자를 끼운 꼴(예: 병1신)도 잡아요.
+  const bare = composeJamo(flat.replace(/[0-9]/g, ""));
+  if (NICK_PROFANITY.test(flat) || NICK_PROFANITY.test(bare)) return true;
+  if (NICK_BANNED.some((w) => flat.includes(w) || bare.includes(w))) return true;
+  if (NICK_PUBLIC.some((w) => flat.includes(w))) return true;
+  if (NICK_BUG_SUFFIX.test(flat)) return true;
+  return false;
+}
+
 export type NicknameCheck =
   | { ok: true; nickname: string }
   | { ok: false; code: NicknameCode };
@@ -844,5 +910,6 @@ export function checkNickname(raw: string): NicknameCheck {
     return { ok: false, code: "nickname_not_allowed" };
   if (applyRules(nickname).hits.length > 0)
     return { ok: false, code: "nickname_not_allowed" };
+  if (nicknameBanned(nickname)) return { ok: false, code: "nickname_not_allowed" };
   return { ok: true, nickname };
 }
