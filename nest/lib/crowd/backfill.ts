@@ -47,6 +47,8 @@ export const BACKFILL = {
   minOpenMs: 10 * 60_000,
   /** 종목방: 종목마다 줄 수(기획서 7절 20~40) · 돌리는 때로부터 몇 시간 안에 */
   roomLines: [20, 40] as const,
+  /** 04 '실시간 인기 채팅방'의 종목방(lib/demo-community.ts의 HOST_ROOMS) 줄 수(12/10, 글 묶음이 다 쓰이면 거기까지) */
+  hostRoomLines: [40, 60] as const,
   roomHours: 48,
   /** 한 번에 넣는 줄 수(DB crowd_* 함수의 한도) */
   batch: 1000,
@@ -372,6 +374,8 @@ export function planRoom(
   users: readonly string[],
   book: RoomLineBook,
   now: number,
+  /** 줄 수의 아래 · 위 끝(비우면 BACKFILL.roomLines). 04 '실시간 인기 채팅방'의 방은 더 많이(12/10) */
+  lines: readonly [number, number] = BACKFILL.roomLines,
 ): RoomLineRow[] {
   const rand = seeded(seedOf(`room:${room.id}`));
   const slots = { stock: room.name, sector: room.sector };
@@ -379,7 +383,7 @@ export function planRoom(
     unique([...book.plain, ...book.stock].map((t) => book.fill(t, slots)), book.isShown),
     rand,
   );
-  const [lo, hi] = BACKFILL.roomLines;
+  const [lo, hi] = lines;
   const count = Math.min(bodies.length, lo + Math.floor(rand() * (hi - lo + 1)));
   if (count === 0 || users.length === 0) return [];
 
