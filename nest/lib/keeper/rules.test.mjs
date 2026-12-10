@@ -191,3 +191,19 @@ test("걸린 것이 없으면 쓴 글을 바꾸지 않아요(NFKC로 바꾸지 �
     assert.equal(r.shownBody, t);
   }
 });
+
+// 12/10 석이 요청: 닉네임은 채팅과 달리 혼잣말 비속어도 막아요(모든 채팅 줄에 늘 보여서). 낱말은 가안.
+test("닉네임: 욕설 · 성적 낱말 · 비하 · 공인 이름은 만들 수 없어요", async () => {
+  const { checkNickname } = await import("./rules.ts");
+  const bad = [
+    "씨발", "씨 발", "개새끼", "병1신", "ㅅㅂ", "존나", "미친개미", "fuck", "Sibal",
+    "섹스", "꺼져", "닥쳐", "니애미", "일베충", "트럼프팬", "대통령", // wording-ok: 시험 입력(화면에 나오지 않음)
+  ];
+  for (const n of bad) assert.equal(checkNickname(n).ok, false, n);
+});
+
+test("닉네임: 흔한 이름은 그대로 만들 수 있어요", async () => {
+  const { checkNickname } = await import("./rules.ts");
+  const good = ["행복한개미", "주식초보", "반도체러버", "시발점", "존버왕", "한의원", "연준", "충전왕", "exit_123", "Sun.dance"];
+  for (const n of good) assert.equal(checkNickname(n).ok, true, n);
+});
