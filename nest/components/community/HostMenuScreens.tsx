@@ -9,6 +9,7 @@ import { PhoneHome } from "@/components/intro/PhoneHome";
 import { useViewRank } from "./host-room-data";
 import { Img } from "./Img";
 import { FlashCell } from "./quote-flash";
+import { hostFace } from "@/lib/room";
 
 // 머리 줄 점 세 개 메뉴(HostControls.tsx의 MoreMenu)의 'MY알림' · '화면 공유'를 누르면 뜨는 화면(12/9 동동 요청, 석이 확인 필요).
 // 실제 앱 화면의 짜임만 코드로 그렸어요. 실제 알림 · 공유 기능은 없고, 서버 · DB · 다른 앱으로 아무것도 보내지 않아요.
@@ -1185,7 +1186,8 @@ export type DiscussionPost = {
   likes: string;
 };
 
-const FACE = { default: "/figma/04/profile-default-44.svg", sample: "/figma/04/profile-sample-44.png" };
+// 그림이 없는 글쓴이 · 댓글 쓴 사람은 새 얼굴에서 이름으로 골라요(12/10 석이 요청, lib/room.ts의 hostFace). 내 댓글 · 입력창은 기본 프로필 그림 그대로예요.
+const SAMPLE_FACE = "/figma/04/profile-sample-44.png";
 
 function Dots() {
   return (
@@ -1247,7 +1249,7 @@ export function CommentSheet({
         {/* 원문(04 카드의 글 그대로) */}
         <article className="flex flex-col gap-[14px] px-[22px] pt-[14px] pb-[22px]">
           <div className="flex items-center gap-[12px]">
-            <Img src={FACE[post.profile]} width={44} height={44} className="block size-[44px] shrink-0 rounded-full" />
+            <Img src={post.profile === "sample" ? SAMPLE_FACE : hostFace(post.author)} width={44} height={44} className="block size-[44px] shrink-0 rounded-full object-cover" />
             <span className="flex min-w-0 flex-1 flex-col gap-[4px] leading-[1.2]">
               <span className="text-[17px] font-medium tracking-[-0.34px] text-[#222]">{post.author}</span>
               <span className="flex gap-[4px] text-[14px] tracking-[-0.28px]">
@@ -1285,7 +1287,7 @@ export function CommentSheet({
           {rows.map((c, i) => (
             <li key={`${c.nick}-${c.time}-${i}`} className={`flex flex-col gap-[16px] py-[22px] ${i > 0 ? "border-t border-solid border-[#e6e6ec]" : ""}`}>
               <span className="flex items-center gap-[12px]">
-                <Img src="/figma/04/profile-default-44.svg" width={40} height={40} className="block size-[40px] shrink-0 rounded-full" />
+                <Img src={c.nick === "나" ? "/figma/04/profile-default-44.svg" : hostFace(c.nick)} width={40} height={40} className="block size-[40px] shrink-0 rounded-full object-cover" />
                 <span className="flex min-w-0 flex-1 flex-col gap-[4px] leading-[1.2]">
                   <span className={`text-[16px] font-medium tracking-[-0.32px] ${c.nick === "나" ? "text-[#6a42de]" : "text-[#222]"}`}>{c.nick}</span>
                   <span className="text-[13.5px] text-[#aaa]">{c.time}</span>
