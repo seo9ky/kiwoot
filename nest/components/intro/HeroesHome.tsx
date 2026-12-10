@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { BottomMenu } from "@/components/community/HostChrome";
 import { HomeEditButton, RankMore } from "@/components/community/HostLists";
 import { ModePill } from "@/components/community/HostMenuScreens";
-import { KrBadge } from "@/components/community/Flags";
 import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
+import { StockRows, type Logo, type Stock } from "./StockRows";
 
 // 피그마 03 · 영웅문S# 앱 홈 · 주식 탭. 키웃키웃이 들어가기 전의 영웅문S# 화면이라 피그마 그대로 옮겼어요.
 // 값(계좌, 종목, 등락률, 지수, 상장 종목, 랭킹)은 모두 피그마의 시연용 값이에요.
@@ -48,94 +48,17 @@ function More() {
   );
 }
 
-// 종목 그림: 받은 로고(원으로 자른 그림) · 흰 바탕 원 안 그림 · 글자 원
-// round: 동동이 구해 온 네모 로고(public/logos/stocks, 12/9)를 통째로 원 안에 넣어요.
-type Logo = { kind: "img"; src: string } | { kind: "inset"; src: string } | { kind: "round"; src: string } | { kind: "text"; text: string };
-
-function StockLogo({ logo, flag }: { logo: Logo; flag: boolean }) {
-  return (
-    <span className="relative block size-[44px] shrink-0">
-      {logo.kind === "img" && (
-        <Img src={logo.src} width={44} height={44} className="absolute top-0 left-0 block size-[44px]" />
-      )}
-      {logo.kind === "inset" && (
-        <span className="absolute top-0 left-0 block size-[44px] overflow-clip rounded-[22px] border border-solid border-[#e6e6ec] bg-white">
-          <Img
-            src={logo.src}
-            className="absolute top-[9.25px] left-[6.5px] block h-[23.5px] w-[29px] object-contain"
-          />
-        </span>
-      )}
-      {logo.kind === "round" && (
-        <Img
-          src={logo.src}
-          width={44}
-          height={44}
-          className="absolute top-0 left-0 block size-[44px] rounded-[22px] border border-solid border-[#e6e6ec] bg-white object-cover"
-        />
-      )}
-      {logo.kind === "text" && (
-        <span className="absolute top-0 left-0 flex size-[44px] items-center justify-center rounded-[22px] bg-[#eef0f6] text-[15px] font-bold leading-[1.2] tracking-[-0.3px] text-[#7a8194]">
-          {logo.text}
-        </span>
-      )}
-      {flag && <KrBadge className="absolute top-[33px] left-[29px]" />}
-    </span>
-  );
-}
-
-type Stock = { rank?: number; name: string; logo: Logo; flag: boolean; rate: string; up: boolean; price: string };
-
-function StockRow({ s }: { s: Stock }) {
-  return (
-    <div className="flex w-full shrink-0 items-center gap-[6px] py-[6px]">
-      {s.rank !== undefined && (
-        <span className="w-[18px] shrink-0 text-center text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#222]">
-          {s.rank}
-        </span>
-      )}
-      <StockLogo logo={s.logo} flag={s.flag} />
-      <span className="min-w-0 truncate text-[17.5px] font-medium leading-[21px] tracking-[-0.35px] text-[#222]">
-        {s.name}
-      </span>
-      <span className="h-px min-w-px flex-1" />
-      <span className="flex shrink-0 flex-col items-end gap-[4px]">
-        <span
-          className={`flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium leading-[1.2] tracking-[-0.32px] ${
-            s.up ? "bg-[#fee] text-[#e22d72]" : "bg-[#f5f5f5] text-[#333]"
-          }`}
-        >
-          {s.rate}
-        </span>
-        <span className="text-[14px] leading-[1.2] tracking-[-0.28px] whitespace-nowrap text-[#666]">{s.price}</span>
-      </span>
-    </div>
-  );
-}
-
 const SAMSUNG: Logo = { kind: "img", src: `${A}/logo-samsung.png` };
 const HYNIX: Logo = { kind: "inset", src: `${A}/logo-skhynix.png` };
 
 // 피그마 03 '지금 이 순간' · '즐겨보는 종목'의 값 그대로(시연용)
 const NOW: Stock[] = [
-  { rank: 1, name: "삼성전자", logo: SAMSUNG, flag: true, rate: "+2.24%", up: true, price: "205,500원" },
-  { rank: 2, name: "SK하이닉스", logo: HYNIX, flag: true, rate: "+3.81%", up: true, price: "1,388,000원" },
-  { rank: 3, name: "엑스게이트", logo: { kind: "img", src: `${A}/logo-xgate.png` }, flag: true, rate: "0.00%", up: false, price: "25,850원" },
-  { rank: 4, name: "LG씨엔에스", logo: { kind: "round", src: "/logos/stocks/K0039.png" }, flag: false, rate: "0.00%", up: false, price: "90,800원" },
-  { rank: 5, name: "아이씨티케이", logo: { kind: "round", src: "/logos/stocks/K0162.png" }, flag: false, rate: "0.00%", up: false, price: "36,000원" },
+  { rank: 1, name: "삼성전자", stockId: "K0002", logo: SAMSUNG, flag: true, rate: "+2.24%", up: true, price: "205,500원" },
+  { rank: 2, name: "SK하이닉스", stockId: "K0001", logo: HYNIX, flag: true, rate: "+3.81%", up: true, price: "1,388,000원" },
+  { rank: 3, name: "엑스게이트", stockId: "K0054", logo: { kind: "img", src: `${A}/logo-xgate.png` }, flag: true, rate: "0.00%", up: false, price: "25,850원" },
+  { rank: 4, name: "LG씨엔에스", stockId: "K0039", logo: { kind: "round", src: "/logos/stocks/K0039.png" }, flag: false, rate: "0.00%", up: false, price: "90,800원" },
+  { rank: 5, name: "아이씨티케이", stockId: "K0162", logo: { kind: "round", src: "/logos/stocks/K0162.png" }, flag: false, rate: "0.00%", up: false, price: "36,000원" },
 ];
-
-function Viewing({ count }: { count: string }) {
-  return (
-    <div className="flex h-[46px] w-full shrink-0 items-center rounded-[14px] bg-[#fafafc] px-[20px]">
-      <span className="text-[15px] leading-[1.2] tracking-[-0.3px] whitespace-nowrap text-[#333]">
-        {"🔥 "}
-        <span className="text-[#6a42de]">{count}</span>
-        {" 조회중"}
-      </span>
-    </div>
-  );
-}
 
 const LISTED = [
   { name: "신영스팩12호", date: "26/12/03", diff: "▼ -528 (-22.00)%" },
@@ -170,6 +93,13 @@ function Service({ title, desc, isNew = false, children }: { title: string; desc
     </div>
   );
 }
+
+// 피그마 03 '즐겨보는 종목'의 값 그대로(시연용). 줄 사이 '조회중' 수도 피그마 값이에요.
+const FAVORITES: Stock[] = [
+  { name: "삼성전자", stockId: "K0002", logo: SAMSUNG, flag: true, rate: "+2.24%", up: true, price: "205,500원" },
+  { name: "SK하이닉스", stockId: "K0001", logo: HYNIX, flag: true, rate: "+3.81%", up: true, price: "1,388,000원" },
+  { name: "키움증권", stockId: "K0639", logo: { kind: "img", src: `${A}/logo-kiwoom.png` }, flag: false, rate: "+0.62%", up: true, price: "242,500원" },
+];
 
 function Header() {
   return (
@@ -272,9 +202,7 @@ function Body() {
           <Chip>등락률상위</Chip>
           <Chip>등락률하위</Chip>
         </div>
-        {NOW.map((s) => (
-          <StockRow key={s.name} s={s} />
-        ))}
+        <StockRows rows={NOW} />
         <RankMore />
       </div>
 
@@ -284,13 +212,7 @@ function Body() {
           <Chip on>최근조회</Chip>
           <Chip>관심종목</Chip>
         </div>
-        <StockRow s={{ name: "삼성전자", logo: SAMSUNG, flag: true, rate: "+2.24%", up: true, price: "205,500원" }} />
-        <Viewing count="10,268명" />
-        <StockRow s={{ name: "SK하이닉스", logo: HYNIX, flag: true, rate: "+3.81%", up: true, price: "1,388,000원" }} />
-        <Viewing count="8,872명" />
-        <StockRow
-          s={{ name: "키움증권", logo: { kind: "img", src: `${A}/logo-kiwoom.png` }, flag: false, rate: "+0.62%", up: true, price: "242,500원" }}
-        />
+        <StockRows rows={FAVORITES} viewing={["10,268명", "8,872명"]} />
         <More />
       </div>
 
