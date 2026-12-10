@@ -143,6 +143,98 @@ def press_page(items):
     return Got(200, {}, ("<html><body><ul>" + "".join(items) + "</ul>" + side + "</body></html>").encode())
 
 
+# 문서 보기 틀이 없는 본문 화면(본문을 못 받는 경우): 수집기는 목록의 앞부분을 써요.
+NO_VIEWER = (press_kr.VIEW_URL, Got(200, {}, b"<html><body></body></html>"))
+DOC = "/docViewer/result/2026.12/10/abc123"
+
+
+def doc_view():
+    return Got(200, {}, (
+        '<div class="docConversion"><iframe src="/docViewer/iframe_skin/doc.html?fn=abc123&amp;rs=' + DOC + '"></iframe></div>'
+    ).encode())
+
+
+def doc_page(paras):
+    return Got(200, {}, ("<div>" + "".join(paras) + "</div>").encode())
+
+
+def para(*spans):
+    return "<p style=\"x\">" + "".join(f"<span>{s}</span>" for s in spans) + "</p>"
+
+
+class PressKrBodyTest(unittest.TestCase):
+    NOW = dt.datetime(2026, 12, 10, 3, 0, tzinfo=dt.timezone.utc)
+    DEPT = [("A", "A99999", "시험부")]
+    LEAD = "자리표시 제목 자리표시 부제 - 자리표시 첫 문장은 여기서 끊..."
+
+    def routes(self, extra=()):
+        head = "<table><tr><td>" + para("보도자료") + "</td><td>" + para("보도시점") + "</td></tr></table>"
+        page1 = doc_page([head, para("자리표시 ", "제목"), para("자리표시 부제 -"),
+                          para("자리표시 첫 문장은 여기서 끊기지 않고&#160;이어져요."), para("둘째 문단은 쪽 끝에서")])
+        page2 = doc_page([para("다음 쪽으로 이어져요."), para("마지막 문단이에요."),
+                          "<table><tr><td>" + para("담당 부서") + "</td><td>" + para("자리표시 담당자") + "</td></tr></table>"])
+        page3 = doc_page([para("붙임 1"), para("자리표시 붙임 글")])
+        return [
+            (press_kr.LIST_URL, press_page([press_item(9101, "자리표시 제목", self.LEAD, "2026.12.10", "시험부")])),
+            *extra,
+            (press_kr.VIEW_URL, doc_view()),
+            (press_kr.BASE + DOC + "/abc123.xml", Got(200, {}, b"<index><filespage_cnt>3</filespage_cnt></index>")),
+            (press_kr.BASE + DOC + "/abc123.files/1.html", page1),
+            (press_kr.BASE + DOC + "/abc123.files/2.html", page2),
+            (press_kr.BASE + DOC + "/abc123.files/3.html", page3),
+        ]
+
+    FULL = ("자리표시 제목\n\n자리표시 부제 -\n자리표시 첫 문장은 여기서 끊기지 않고 이어져요.\n"
+            "둘째 문단은 쪽 끝에서 다음 쪽으로 이어져요.\n마지막 문단이에요.")
+
+    def test_full_body_replaces_cut_lead(self):
+        route = Router(self.routes())
+        sink = FakeSink()
+        press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
+        text = sink.rows["statements"][0]["original_text"]
+        self.assertEqual(text, self.FULL)  # 머리 표 · 겹친 제목 · 담당자 표 · 붙임은 빠지고, 끊긴 쪽은 이어져요
+        self.assertFalse(press_kr.is_cut(text))
+        # 담당자 표가 나온 쪽 뒤(붙임)는 받지 않아요.
+        self.assertFalse(any(u.endswith("/3.html") for u, _ in route.calls))
+
+    def test_known_rows_skip_body(self):
+        class Known(FakeSink):
+            def known_refs(self, table, source, refs):
+                return set(refs)
+        route = Router(self.routes())
+        press_kr.collect(route, Known(), None, quiet, now=self.NOW, depts=self.DEPT)
+        self.assertFalse(any(u.startswith(press_kr.VIEW_URL) for u, _ in route.calls))
+
+    def test_body_error_falls_back_to_lead(self):
+        route = Router(self.routes(extra=[(press_kr.VIEW_URL, Got(404, {}, b""))]))
+        sink = FakeSink()
+        press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
+        self.assertEqual(sink.rows["statements"][0]["original_text"], "자리표시 제목\n\n" + self.LEAD)
+
+    def test_refill_only_cut_rows(self):
+        class Store:
+            def __init__(self):
+                self.updates = []
+                self.data = [
+                    {"source_ref": "press-9101", "original_text": "자리표시 제목\n\n" + PressKrBodyTest.LEAD,
+                     "korean_text": "자리표시 제목\n\n" + PressKrBodyTest.LEAD},
+                    {"source_ref": "press-9102", "original_text": "끝까지 들어온 글이에요.", "korean_text": None},
+                ]
+
+            def rows(self, table, query):
+                return self.data
+
+            def update_text(self, table, source, ref, values):
+                self.updates.append((ref, values))
+                return 1
+
+        route, store = Router(self.routes()), Store()
+        self.assertEqual(press_kr.refill(route, store, quiet, dry=True), 1)
+        self.assertEqual(store.updates, [])  # 보기만 하면 고치지 않아요
+        self.assertEqual(press_kr.refill(route, store, quiet), 1)
+        self.assertEqual(store.updates, [("press-9101", {"original_text": self.FULL, "korean_text": self.FULL})])
+
+
 class PressKrTest(unittest.TestCase):
     NOW = dt.datetime(2026, 12, 10, 3, 0, tzinfo=dt.timezone.utc)  # 한국시간 12:00
     DEPT = [("A", "A99999", "시험부")]
@@ -161,7 +253,7 @@ class PressKrTest(unittest.TestCase):
         route = Router([(press_kr.LIST_URL, press_page([
             press_item(9101, "자리표시 제목", "자리표시 앞부분", "2026.12.10", "시험부"),
             press_item(9100, "자리표시 어제 글", "", "2026.12.09", "시험부"),
-        ]))])
+        ])), NO_VIEWER])
         sink = FakeSink()
         n = press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
         self.assertEqual(n, 2)
@@ -188,10 +280,10 @@ class PressKrTest(unittest.TestCase):
         def reply(url):
             return press_page(full if parse_qs(urlparse(url).query)["pageIndex"] == ["1"] else last)
 
-        route = Router([(press_kr.LIST_URL, reply)])
+        route = Router([(press_kr.LIST_URL, reply), NO_VIEWER])
         sink = FakeSink(latest=dt.datetime(2026, 12, 9, 1, 0, tzinfo=dt.timezone.utc))
         press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
-        self.assertEqual(len(route.calls), 2)
+        self.assertEqual(len([u for u, _ in route.calls if u.startswith(press_kr.LIST_URL)]), 2)
         self.assertEqual(parse_qs(urlparse(route.calls[0][0]).query)["startDate"], ["2026-12-09"])
         self.assertEqual(len(sink.rows["statements"]), press_kr.PAGE_SIZE + 1)
 

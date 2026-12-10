@@ -7,7 +7,14 @@
 
 받는 곳: https://www.korea.kr/briefing/pressReleaseList.do (공개 화면, 키 없음)
     - 부처마다(repCodeType · repCode) 날짜 범위로 묻고, 한 쪽에 20건이라 쪽(pageIndex)을 넘겨요.
-    - 목록의 제목 · 앞부분(lead) · 날짜 · 부처만 써요. 본문 화면은 첨부 파일 보기라 글이 거의 없어요.
+    - 목록에서 제목 · 앞부분(lead) · 날짜 · 부처를 받아요. 목록의 앞부분은 말줄임('...')으로 끝나요.
+    - 본문(12/10 도연): 원문이 중간에 끊기면 안 돼서, 새로 넣을 글만 본문 화면을 한 번 더 받아요.
+      본문 화면은 첨부 문서를 쪽마다 HTML로 바꿔 둔 '문서 보기' 틀이에요(틀 주소의 fn · rs → <fn>.xml의 쪽 수
+      → <fn>.files/<쪽>.html). 쪽마다 문단 글자만 모아 이어요. 글자는 고치지 않아요.
+      앞은 목록의 앞부분이 시작하는 자리부터(머리 표 '보도자료 · 보도시점 · 배포'는 뺌), 뒤는 '담당 부서' 표 앞까지예요
+      (담당자 이름 · 전화번호 표와 그 뒤 붙임 문서는 넣지 않아요. 화면의 '실제 게시물 열기'에서 봐요).
+      본문을 못 받으면(틀이 없음 · 화면 모양이 바뀜 · 응답 오류) 전처럼 목록의 앞부분을 넣어요.
+      정책브리핑 화면의 안내: 글자는 공공누리 제1유형(출처표시). 옮겨 싣는 쓰임은 준법 검토 필요예요.
     - 화면 모양이 바뀌면 0건이 나와요. 그때는 parse_list를 고쳐요.
 
 받는 부처(가안, 12/10 석이): 경제 · 산업 · 금융 쪽 일곱 곳. 보도자료가 하루 수십 ~ 수백 건이라
@@ -22,6 +29,9 @@
     uv run python -m report.collect.press_kr --dry-run           건수만(DB에 안 넣음)
     uv run python -m report.collect.press_kr                     DB의 가장 새 보도자료 날부터 오늘까지(처음엔 오늘만)
     uv run python -m report.collect.press_kr --from 2026-12-09   그날부터 다시
+    uv run python -m report.collect.press_kr --refill --dry-run  앞부분만 들어온 글이 몇 개인지, 본문을 받을 수 있는지만
+    uv run python -m report.collect.press_kr --refill            앞부분만 들어온 글의 원문을 전체 본문으로 채워요
+                                                                 (말줄임으로 끝나는 보도자료만, 원문 칸을 덮어써요)
 
 화면에는 날짜, 부처, 건수만 찍어요. 원문은 찍지 않아요.
 """
@@ -57,6 +67,15 @@ DEPTS: List[Tuple[str, str, str]] = [
     ("A", "A00019", "기후에너지환경부"),
     ("C", "C00001", "공정거래위원회"),
 ]
+
+MAX_BODY_PAGES = 40  # 본문 문서 한 건에서 받을 쪽 수 상한
+BODY_END = "담당 부서"  # 이 글자로 시작하는 문단부터는 담당자 표 · 붙임이라 넣지 않아요
+_VIEWER = re.compile(r"/docViewer/iframe_skin/doc\.html\?fn=([0-9A-Za-z]+)&(?:amp;)?rs=(/docViewer/result/[0-9A-Za-z./_-]+)")
+_PAGE_CNT = re.compile(r"<filespage_cnt>\s*(\d+)\s*</filespage_cnt>")
+_PARA = re.compile(r"<(?:p|td)\b[^>]*>(.*?)(?=</p>|<p\b|<table|</td>)", re.S | re.I)
+_ANY_TAG = re.compile(r"<[^>]+>")
+_SENTENCE_END = ".?!。”’\"'」』)]>:;"
+_CUT_END = re.compile(r"(\.{3,}|…)\s*$")
 
 _NEWS_ID = re.compile(r"pressReleaseView\.do\?[^\"']*newsId=(\d+)")
 _DATE = re.compile(r"(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})")
@@ -189,12 +208,95 @@ def published_for(day: dt.date, now: dt.datetime) -> dt.datetime:
     return dt.datetime(day.year, day.month, day.day, PAST_HOUR, tzinfo=KST)
 
 
-def to_statement(item: Dict[str, str], now: dt.datetime) -> Optional[dict]:
+def page_paragraphs(page_html: str) -> List[str]:
+    """문서 보기의 한 쪽 HTML → 문단 글자 목록(글자는 그대로, 빈 문단은 뺌)."""
+    out = []
+    for m in _PARA.finditer(page_html):
+        t = html.unescape(_ANY_TAG.sub("", m.group(1))).replace("\xa0", " ")
+        t = re.sub(r"[ \t\r\n\f\v]+", " ", t).strip()
+        if t:
+            out.append(t)
+    return out
+
+
+def join_pages(pages: List[List[str]]) -> List[str]:
+    """쪽마다의 문단을 하나로 이어요. 문장이 쪽 끝에서 끊긴 문단은 다음 쪽 첫 문단과 붙여요."""
+    out: List[str] = []
+    for paras in pages:
+        for i, p in enumerate(paras):
+            if i == 0 and out and out[-1][-1] not in _SENTENCE_END:
+                out[-1] = out[-1] + " " + p
+            else:
+                out.append(p)
+    return out
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def trim_body(paras: List[str], lead: str) -> List[str]:
+    """앞: 목록의 앞부분이 시작하는 문단부터(못 찾으면 처음부터). 뒤: '담당 부서' 문단 앞까지."""
+    for i, p in enumerate(paras):
+        if p.startswith(BODY_END):
+            paras = paras[:i]
+            break
+    key = _squash(_CUT_END.sub("", lead or ""))
+    if key:
+        for i, p in enumerate(paras):
+            q = _squash(p)
+            # 앞부분의 첫머리와 같은 글로 시작하는 문단(문단이 짧으면 앞부분이 그 문단으로 시작)
+            if q.startswith(key[:12]) or (len(q) >= 4 and key.startswith(q)):
+                return paras[i:]
+    return paras
+
+
+def fetch_body(fetch: Fetch, news_id: str, lead: str = "") -> Optional[str]:
+    """보도자료 한 건의 본문 글자. 받지 못하면 None(부르는 쪽이 목록의 앞부분을 써요)."""
+    try:
+        view = get_ok(fetch, f"{VIEW_URL}?newsId={news_id}", HEADERS).body.decode("utf-8", errors="replace")
+        m = _VIEWER.search(view)
+        if not m:
+            return None
+        fn, rs = m.group(1), m.group(2)
+        meta = get_ok(fetch, f"{BASE}{rs}/{fn}.xml", HEADERS).body.decode("utf-8", errors="replace")
+        cnt = _PAGE_CNT.search(meta)
+        pages = min(int(cnt.group(1)) if cnt else 1, MAX_BODY_PAGES)
+        got: List[List[str]] = []
+        for n in range(1, pages + 1):
+            page = get_ok(fetch, f"{BASE}{rs}/{fn}.files/{n}.html", HEADERS).body.decode("utf-8", errors="replace")
+            paras = page_paragraphs(page)
+            got.append(paras)
+            if any(p.startswith(BODY_END) for p in paras):
+                break  # 담당자 표가 나온 쪽 뒤는 붙임이라 받지 않아요
+    except (RuntimeError, OSError, ValueError):
+        return None
+    body = trim_body(join_pages(got), lead)
+    return "\n".join(body) if body else None
+
+
+def with_title(title: str, body: str) -> str:
+    """제목 + 본문. 본문 첫 문단이 제목과 같은 글이면 한 번만 둬요."""
+    paras = body.split("\n")
+    if paras and _squash(paras[0]) == _squash(title):
+        paras = paras[1:]
+    return title + ("\n\n" + "\n".join(paras) if paras else "")
+
+
+def is_cut(text: str) -> bool:
+    """원문이 말줄임으로 끝나는지(목록의 앞부분만 들어온 글)."""
+    return bool(_CUT_END.search(text or ""))
+
+
+def to_statement(item: Dict[str, str], now: dt.datetime, body: Optional[str] = None) -> Optional[dict]:
     day = parse_date(item.get("date", ""))
     if day is None or not item.get("title"):
         return None
     published = published_for(day, now)
-    text = item["title"] + ("\n\n" + item["lead"] if item.get("lead") else "")
+    if body:
+        text = with_title(item["title"], body)
+    else:
+        text = item["title"] + ("\n\n" + item["lead"] if item.get("lead") else "")
     return {
         "source": SOURCE,
         "source_ref": REF_PREFIX + item["news_id"],
@@ -230,14 +332,66 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
             items.extend(fresh)
             if len(got) < PAGE_SIZE or not fresh:
                 break
-        rows = [r for r in (to_statement(i, now) for i in items) if r]
+        # 이미 DB에 있는 글은 본문을 다시 받지 않아요(넣기는 '있으면 건너뛰기'라 어차피 안 바뀌어요).
+        known = sink.known_refs("statements", SOURCE, [REF_PREFIX + i["news_id"] for i in items]) \
+            if hasattr(sink, "known_refs") else set()
+        rows, full = [], 0
+        for i in items:
+            body = None if REF_PREFIX + i["news_id"] in known else fetch_body(fetch, i["news_id"], i.get("lead", ""))
+            full += 1 if body else 0
+            row = to_statement(i, now, body)
+            if row:
+                rows.append(row)
         added = sink.insert("statements", rows)
-        log(f"{start}~{today} {name}: 받은 글 {len(items)}개, 넣을 글 {len(rows)}개, 넣음 {added}개")
+        log(f"{start}~{today} {name}: 받은 글 {len(items)}개, 넣을 글 {len(rows)}개(본문 받음 {full}개), 넣음 {added}개")
         total += added
     return total
 
 
+def refill(fetch: Fetch, sink, log: Callable[[str], None], dry: bool = False) -> int:
+    """앞부분만 들어온 보도자료(원문이 말줄임으로 끝남)의 원문을 전체 본문으로 채워요.
+
+    원문 칸을 덮어쓰는 일이라 관리자가 시킬 때만 돌려요. 우리말 칸(korean_text)이 원문과 같은 글이면 같이 채워요.
+    요약 · 분류 · 둥지는 건드리지 않아요. 원문은 찍지 않고 번호와 글자 수만 찍어요.
+
+    Returns:
+        채운 줄 수(dry면 채울 수 있는 줄 수).
+    """
+    rows = sink.rows("statements", {
+        "select": "source_ref,original_text,korean_text", "source": f"eq.{SOURCE}",
+        "source_ref": f"like.{REF_PREFIX}*", "order": "published_at.desc", "limit": "1000",
+    })
+    cut = [r for r in rows if is_cut(r.get("original_text") or "")]
+    log(f"보도자료 {len(rows)}개 가운데 앞부분만 들어온 글 {len(cut)}개")
+    done = 0
+    for r in cut:
+        old = r["original_text"]
+        title, _, lead = old.partition("\n\n")
+        body = fetch_body(fetch, r["source_ref"][len(REF_PREFIX):], lead)
+        if not body:
+            log(f"  {r['source_ref']}: 본문을 받지 못함(그대로 둠)")
+            continue
+        new = with_title(title, body)
+        if len(new) <= len(old):
+            log(f"  {r['source_ref']}: 받은 본문이 더 길지 않음(그대로 둠)")
+            continue
+        values = {"original_text": new}
+        if (r.get("korean_text") or "") == old:
+            values["korean_text"] = new
+        if not dry:
+            sink.update_text("statements", SOURCE, r["source_ref"], values)
+        log(f"  {r['source_ref']}: {len(old)}자 → {len(new)}자" + (" (보기만)" if dry else ""))
+        done += 1
+    return done
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    args = list(argv or [])
+    if "--refill" in args:
+        from report.collect.feeds import Sink, urllib_fetch
+        n = refill(urllib_fetch, Sink.from_env(), print, dry="--dry-run" in args)
+        print(f"{'채울 수 있는' if '--dry-run' in args else '채운'} 글 {n}개")
+        return 0
     return run_cli("정책브리핑 보도자료 수집(경제 쪽 부처, 공개 목록 화면)", collect, argv, min_every=600)
 
 

@@ -140,6 +140,29 @@ class Sink:
             return None
         return dt.datetime.fromisoformat(str(rows[0][time_col]).replace("Z", "+00:00"))
 
+    def rows(self, table: str, query: Dict[str, str]) -> List[dict]:
+        """조건에 맞는 줄 읽기(PostgREST 질의 그대로)."""
+        return self._get(table, query)
+
+    def known_refs(self, table: str, source: str, refs: List[str]) -> set:
+        """refs 가운데 이미 DB에 있는 source_ref. 있는 글의 본문을 다시 받지 않으려고 봐요."""
+        found: set = set()
+        for i in range(0, len(refs), 100):
+            part = ",".join(f'"{r}"' for r in refs[i:i + 100])
+            got = self._get(table, {"select": "source_ref", "source": f"eq.{source}", "source_ref": f"in.({part})"})
+            found.update(r["source_ref"] for r in got)
+        return found
+
+    def update_text(self, table: str, source: str, source_ref: str, values: Dict[str, str]) -> int:
+        """한 줄의 글 칸만 고쳐요(앞부분만 들어온 원문을 전체 본문으로 채울 때만 써요)."""
+        query = urllib.parse.urlencode({"source": f"eq.{source}", "source_ref": f"eq.{source_ref}"})
+        headers = dict(self._headers, Prefer="return=representation")
+        status, body = self._send("PATCH", f"{self._base}/{table}?{query}", headers,
+                                  json.dumps(values, ensure_ascii=False).encode("utf-8"))
+        if status not in (200, 204):
+            raise RuntimeError(f"{table} 고치기 실패({status})")
+        return len(body or [])
+
     def stock_codes(self, market: str) -> Dict[str, str]:
         """키움 코드 → 종목 id(우리 종목 1,505개 가운데 국내 · 해외)."""
         rows = self._get("stocks", {"select": "id,kiwoom_code", "market": f"eq.{market}"})
@@ -202,6 +225,9 @@ class DrySink:
         if not self._real:
             raise RuntimeError("종목 코드표를 읽으려면 Supabase 값이 필요해요")
         return self._real.stock_codes(market)
+
+    def known_refs(self, table: str, source: str, refs: List[str]) -> set:
+        return self._real.known_refs(table, source, refs) if self._real else set()
 
     def insert(self, table: str, rows: List[dict]) -> int:
         self.would += len(rows)
