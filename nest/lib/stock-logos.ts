@@ -162,3 +162,11 @@ export const STOCK_LOGOS: Record<string, string> = {
 export function stockLogo(stockId: string): string | null {
   return STOCK_LOGOS[stockId] ?? null;
 }
+
+// 관련 종목 순서의 첫 기준(12/10 동동이 정함): 로고가 있는 종목이 먼저, 첫 글자 원뿐인 종목은 뒤예요.
+// 같은 쪽 안에서는 0을 돌려줘서 부르는 곳이 시가총액순으로 이어 세워요. 신호 · 투표 · 등락은 읽지 않아요.
+export function logoFirst(aStockId: string, bStockId: string): number {
+  const a = aStockId in STOCK_LOGOS ? 0 : 1;
+  const b = bStockId in STOCK_LOGOS ? 0 : 1;
+  return a - b;
+}
