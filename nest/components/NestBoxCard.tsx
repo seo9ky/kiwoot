@@ -175,6 +175,72 @@ function useSummaryLines() {
   return { boxRef, titleRef, lines };
 }
 
+// 요약 글: 줄 수 안에 다 들어가면 그대로, 넘치면 '… 더보기'까지 들어가는 데서 글을 끊어요(12/10 석이 요청:
+// '…'만 있으면 뒤에 글이 더 있는지 알기 어려워요). 카드 전체가 둥지로 가는 링크라 '더보기'는 따로 누르는 버튼이 아니에요.
+// 끊을 자리는 보이지 않는 같은 폭의 글 상자로 재요(글자 수를 반씩 좁혀 가며). 재기 전이나 못 잰 때는 line-clamp의 '…'로 보여요.
+const MORE_MARK = "… ";
+const MORE_WORD = "더보기";
+
+function SummaryText({ text, lines }: { text: string; lines: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const host = el?.parentElement;
+    if (!el || !host) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      if (width <= 0) return;
+      const max = lines * SUMMARY_LINE + 1;
+      const probe = document.createElement("span");
+      probe.className = "break-keep";
+      probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;display:block;width:${width}px`;
+      host.appendChild(probe);
+      probe.textContent = text;
+      if (probe.offsetHeight <= max) {
+        setCut(null);
+      } else {
+        let lo = 0;
+        let hi = text.length;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          probe.textContent = text.slice(0, mid).trimEnd() + MORE_MARK + MORE_WORD;
+          if (probe.offsetHeight <= max) lo = mid;
+          else hi = mid - 1;
+        }
+        setCut(lo);
+      }
+      probe.remove();
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [text, lines]);
+
+  return (
+    <span
+      ref={ref}
+      className="min-w-0 flex-1 overflow-hidden break-keep"
+      style={{
+        display: "-webkit-box",
+        WebkitBoxOrient: "vertical",
+        WebkitLineClamp: lines,
+      }}
+    >
+      {cut === null ? (
+        text
+      ) : (
+        <>
+          {text.slice(0, cut).trimEnd()}
+          {MORE_MARK}
+          <span className="text-[#8a86a3]">{MORE_WORD}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 function useViewCount(nestId: number): number | null {
   const [views, setViews] = useState<number | null>(viewMemo.get(nestId) ?? null);
   useEffect(() => {
@@ -269,22 +335,13 @@ export function NestBoxCard({
         <p ref={titleRef} className="mt-[8px] line-clamp-2 max-h-[34px] shrink-0 text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
           {title}
         </p>
-        {/* 들어가는 줄 수만 보이고, 더 길면 마지막 줄 끝이 '…'이에요(useSummaryLines). 글 전체는 둥지 화면에 있어요. */}
+        {/* 들어가는 줄 수만 보이고, 더 길면 마지막 줄 끝이 '… 더보기'예요(useSummaryLines · SummaryText). 글 전체는 둥지 화면에 있어요. */}
         {nest.oneLine && summaryLines > 0 && (
           <p className="mt-[4px] flex min-h-0 shrink overflow-hidden text-[10px] leading-[14px] text-[#555]">
             <span aria-hidden className="w-[9px] shrink-0">
               •
             </span>
-            <span
-              className="min-w-0 overflow-hidden break-keep"
-              style={{
-                display: "-webkit-box",
-                WebkitBoxOrient: "vertical",
-                WebkitLineClamp: summaryLines,
-              }}
-            >
-              {nest.oneLine}
-            </span>
+            <SummaryText text={nest.oneLine} lines={summaryLines} />
           </p>
         )}
         <div className="mt-[7px] flex h-[20px] shrink-0 items-center gap-[4px]">
