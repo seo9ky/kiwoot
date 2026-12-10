@@ -103,6 +103,8 @@ export function ProfileHome() {
   );
   const saved = useMemo(() => scrappedPosts(posts), [posts]);
   const [editing, setEditing] = useState(false);
+  // 내 모이(DB 변경 41번 my_moi(): 모이 받기로 받은 수 + 내 채팅이 받은 모이). 41번 전이거나 못 읽으면 전처럼 '받은 모이'예요.
+  const [myMoi, setMyMoi] = useState<number | null>(null);
   const following = useSyncExternalStore(subscribeStorage, followingCount, () => 0);
 
   useEffect(() => {
@@ -147,6 +149,9 @@ export function ProfileHome() {
       if (!home) return setLoad({ kind: "error" });
       if (!home.joined) return router.replace("/join");
       setLoad({ kind: "ready", home, partial: false });
+      const moi = await db.rpc("my_moi");
+      const total = (moi.data as { total?: unknown } | null)?.total;
+      if (live && !moi.error && typeof total === "number") setMyMoi(total);
     })();
     return () => {
       live = false;
@@ -189,7 +194,7 @@ export function ProfileHome() {
 
           <dl className="flex h-[52px] items-end px-[24px] pb-[6px]">
             <Stat label="의견" value={home.chatCount} />
-            <Stat label="받은 모이" value={home.feedsReceived} />
+            {myMoi !== null ? <Stat label="내 모이" value={myMoi} /> : <Stat label="받은 모이" value={home.feedsReceived} />}
             <Stat label="팔로잉" value={following} />
           </dl>
 
