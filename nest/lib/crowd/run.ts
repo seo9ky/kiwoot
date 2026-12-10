@@ -206,7 +206,7 @@ function keepRecent(list: RecentChat[], now: number): RecentChat[] {
 // 가상 이용자는 crowd_join()으로 모두 프로필이 있어요.
 let crowdCache: { users: string[]; at: number } | null = null;
 
-async function readCrowd(admin: Admin) {
+export async function readCrowd(admin: Admin) {
   if (crowdCache && Date.now() - crowdCache.at < 30 * 60_000) return crowdCache;
   const { data, error } = await admin.from("crowd_users").select("user_id").order("user_id").limit(1000);
   if (error || !data) return null;

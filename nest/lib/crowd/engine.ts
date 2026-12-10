@@ -295,6 +295,21 @@ export function hotRoomRosterOf(stockId: string, users: readonly string[]): stri
   return shuffled(users, rand).slice(0, size);
 }
 
+/**
+ * 종목방에 그 분(minute)에 '들어와 있는' 사람(12/10 저녁 석이 요청: 종목방 참여자 수가 실시간으로 바뀌게).
+ * 그 방의 무리(hotRoomRosterOf) 가운데, 둥지와 같은 규칙(presenceOf: 사람마다 6~20분 단위로 들어왔다 나감, 서울 새벽에는 덜)으로 골라요.
+ * 씨앗은 종목 id라 늘 같고, 둥지 번호와 겹치지 않게 큰 수로 옮겨요. 웹 서버가 DB crowd_room_seen()에 남기고 SQL이 세요.
+ */
+export function roomPresenceOf(
+  stockId: string,
+  users: readonly string[],
+  minute: number,
+  profileOf?: EngineBook["profileOf"],
+): string[] {
+  const key = 2_000_000_000 + (seedOf(`room-present:${stockId}`) % 1_000_000_000);
+  return presenceOf(key, hotRoomRosterOf(stockId, users), minute, profileOf);
+}
+
 /** 04 종목방의 글 묶음(방마다 순서를 섞어 늘 같음). 둥지 지킴이 규칙을 그대로 통과한 글만, 겹치지 않게 */
 export function hotRoomPoolOf(room: HotRoom, book: EngineBook): string[] {
   const seen = new Set<string>();
