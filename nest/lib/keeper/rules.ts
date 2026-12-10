@@ -307,38 +307,123 @@ const MASK_RULES: MaskRule[] = [
 // 항목은 정규식 조각이에요. 글자 사이에 기호 허용을 끼워 넣어요.
 // 12/10 비슷한 표기를 넓혔어요(현수 요청, 가안): 자리마다 바뀔 수 있는 글자를 [ ]로 묶어요.
 // 정상 낱말과 겹치는 표기('시바'견, '졸라', 숫자 '십팔')는 넣지 않아요.
+// 12/10 우회 표기를 넓혔어요(가안): 글자 사이 숫자('시1발'), 늘여 쓰기('씨이발'), 영문 섞기('시bal'),
+// 빠져 있던 낱말('씹', '이 새끼', '등신', '찐따' 등). 띄어 쓴 꼴과 영문 자판 꼴은 아래 따로 봐요.
+const SI = "[시씨쉬쒸씌](?:이|ㅣ)*"; // '씨이발' · '시ㅣ발'처럼 늘여 쓴 꼴
 const PROFANITY: string[][] = [
-  ["시", "발(?!점|역|전)"],
-  ["씨", "발"],
-  ["씨", "바"],
-  ["씨", "팔"],
-  ["시", "팔"],
-  ["[씨시쉬쒸씌]", "빨"],
-  ["[쉬쒸씌]", "[발바팔]"],
+  [SI, "발(?!점|역|전|표|라|굽|가락|목|등|톱)"],
+  ["[씨쉬쒸씌](?:이|ㅣ)*", "바(?!다|람|구니|지|코드)"],
+  [SI, "[팔빨](?!자|찌|목|짱|꿈치|레|다|아|았|면|고|려|리|기|지)"],
+  ["시", "바(?=$|[\\s!?.~ㅋ])"], // '시바견'은 빼요
+  [SI, "(?:bal|bar|val)"],
+  ["씨", "[부브]", "[랄럴]"],
+  ["씹", "[새쌔색창할년놈탱팔빨]"], // '껌 씹다' 같은 정상 글은 빼요
   ["ㅅ", "ㅂ"],
   ["ㅆ", "ㅂ"],
   ["ㅆ", "ㅃ"],
-  ["[병븅빙]", "[신싄쉰]"],
+  ["[병븅빙]", "[신싄쉰](?!청|호|용|규|고|문|분|입|중|경|뢰|념|생|선|발|도|상|나|라)"],
+  ["[븅병빙]", "딱"],
   ["ㅂ", "ㅅ"],
   ["ㅄ"],
-  ["[지즤]", "[랄럴]"],
+  ["[지즤]", "[랄럴](?!탄)"],
   ["ㅈ", "ㄹ"],
-  ["존", "[나니내]"],
+  ["존", "[나니내](?!이트|라|무|비|리|면|가|요|와)"],
   ["ㅈ", "ㄴ"],
-  ["좆"],
+  ["[좆좃](?!다|은|아|아요|아해|고|던|지|으|기)"],
+  ["ㅈ", "[같까]"],
   ["개", "[새샛쌔쌧쎄쏏섀색쌕섹]", "[끼기키꺄갸캬히퀴]"],
   ["개", "[세셋]", "[끼키꺄캬히퀴]"], // '개세기'(세는 일)는 정상 글이라 '기 · 갸'는 빼요
-  ["미", "친", "(?:놈|년)"],
+  ["개", "소", "리"],
+  ["개", "같", "[은네다아]"], // '개같이 일했다'(몹시)는 빼요
+  ["(?<![가-힣])(?:이|저|그|요|조|니|네|느그|미친|썩을|망할)", "\\s?", "[새쌔]", "[끼기퀴]"], // '고양이 새끼'는 빼요
+  ["[새쌔]", "[끼퀴]", "(?:야|들아)(?=$|[\\s!?.~ㅋ])"],
+  ["미", "친", "(?:놈|년|새|것)"],
   ["또", "라", "이"],
   ["엠", "창"],
   ["느", "금"],
-  ["니", "애", "미"],
+  ["(?<![가-힣])(?:니|느그|너희?|네)", "\\s?", "[애에]", "[미비]"],
+  ["등", "신(?!불|상|대)"],
+  ["찐", "따"],
+  ["머", "저", "리"],
+  ["썅"],
+  ["[쌍썅]", "(?:놈|년)"],
+  ["엿", "\\s?", "(?:이나\\s?)?", "먹", "어(?:라)?(?=$|[\\s!.~])"],
 ];
-const SEP = "[\\p{P}\\p{S}_]*";
-const PROFANITY_PATTERN = new RegExp(
-  PROFANITY.map((parts) => parts.join(SEP)).join("|"),
+// 글자 사이에 끼운 기호 · 숫자(띄어쓰기는 넘지 않아요: '3시 발표' 같은 글을 잘못 가리지 않게)
+const SEP = "[\\p{P}\\p{S}_0-9]*";
+const PROFANITY_SRC = PROFANITY.map((parts) => parts.join(SEP)).join("|");
+const PROFANITY_PATTERN = new RegExp(PROFANITY_SRC, "gu");
+
+// 띄어 쓴 꼴('ㅅ ㅂ', '씨 발', '병 신'): 앞뒤가 한글 낱말에 붙지 않을 때만 봐요('3시 발표' · '수박씨 발라'는 정상).
+const SPACED_PROFANITY: string[][] = [
+  [SI, "[발빨팔]"],
+  ["[씨쉬]", "바"],
+  ["[ㅅㅆ]", "[ㅂㅃ]"],
+  ["ㅂ", "ㅅ"],
+  ["ㅈ", "[ㄴㄹ]"],
+  ["[병븅빙]", "[신싄]"],
+  ["존", "[나니]"],
+  ["지", "랄"],
+  ["개", "[새샛쌔]", "[끼기키꺄]"],
+  ["미", "친", "(?:놈|년|새끼)"],
+];
+const SPACED_SEP = "[\\s\\p{P}\\p{S}_0-9]+";
+const SPACED_PATTERN = new RegExp(
+  `(?<![가-힣ㄱ-ㅎㅏ-ㅣ])(?:${SPACED_PROFANITY.map((p) => p.join(SPACED_SEP)).join("|")})(?:아|야|들|놈|년)?(?![가-힣ㄱ-ㅎㅏ-ㅣ])`,
   "gu",
 );
+
+// 가운뎃손가락 표시('ㅗ' 하나, '凸')
+const FINGER_PATTERN = /(?<![가-힣ㄱ-ㅎㅏ-ㅣ])(?:ㅗ+|凸+)(?![가-힣ㄱ-ㅎㅏ-ㅣ])/gu;
+
+// 영문 자판으로 친 한글(한/영 키를 바꾸지 않은 꼴, 예: 'tlqkf'). 두벌식 자판 자리 그대로 바꿔요.
+const QWERTY: Record<string, string> = {
+  q: "ㅂ", w: "ㅈ", e: "ㄷ", r: "ㄱ", t: "ㅅ", y: "ㅛ", u: "ㅕ", i: "ㅑ", o: "ㅐ", p: "ㅔ",
+  a: "ㅁ", s: "ㄴ", d: "ㅇ", f: "ㄹ", g: "ㅎ", h: "ㅗ", j: "ㅓ", k: "ㅏ", l: "ㅣ",
+  z: "ㅋ", x: "ㅌ", c: "ㅊ", v: "ㅍ", b: "ㅠ", n: "ㅜ", m: "ㅡ",
+  Q: "ㅃ", W: "ㅉ", E: "ㄸ", R: "ㄲ", T: "ㅆ", O: "ㅒ", P: "ㅖ",
+};
+/** 영문 낱말을 두벌식 한글로. 모두 온전한 글자로 묶일 때만 돌려줘요('news' 같은 영어 낱말은 낱자가 남아 빠져요). */
+export function fromQwerty(word: string): string | null {
+  const jamo = Array.from(word)
+    .map((c) => QWERTY[c] ?? QWERTY[c.toLowerCase()])
+    .join("");
+  if (jamo.length !== word.length) return null;
+  const out = composeJamo(jamo);
+  return /^[가-힣]+$/u.test(out) ? out : null;
+}
+
+/** 욕설이 든 곳(글자 위치). 띄어 쓴 꼴 · 영문 자판 꼴까지 봐요. */
+function profanitySpans(text: string): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const re of [PROFANITY_PATTERN, SPACED_PATTERN, FINGER_PATTERN]) {
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) spans.push([m.index, m.index + m[0].length]);
+  }
+  for (const m of text.matchAll(/[A-Za-z]{3,}/g)) {
+    const ko = fromQwerty(m[0]);
+    if (ko && new RegExp(PROFANITY_SRC, "u").test(ko)) spans.push([m.index, m.index + m[0].length]);
+  }
+  return spans;
+}
+
+/** 욕설 낱말이 들었는지 */
+export function hasProfanity(text: string): boolean {
+  return profanitySpans(composeJamo(text)).length > 0;
+}
+
+/** 욕설이 든 곳만 ●●●로 */
+function maskProfanity(text: string): string {
+  const spans = profanitySpans(text).sort((a, b) => a[0] - b[0]);
+  let out = "";
+  let at = 0;
+  for (const [s, e] of spans) {
+    if (e <= at) continue;
+    out += text.slice(at, Math.max(at, s)) + (s >= at ? MASK : "");
+    at = e;
+  }
+  return out + text.slice(at);
+}
 
 // 욕설이 누구를 향했는지(노션 3-1). 탐지용 낱말이라 화면에 나오지 않아요. 규칙으로 어림한 것이라 가안이에요.
 // 노션은 분류 모델이 대상(공인 · 이용자 · 집단)을 가른다고 적었는데, 지금 모델은 대상을 가르지 않아서 규칙으로 먼저 해요.
@@ -347,7 +432,7 @@ const PROFANITY_PATTERN = new RegExp(
 // - 공인: 정부 · 기관 · 직함(아래 목록)
 // - 그 밖: 혼잣말로 봐요(통과)
 const USER_WORD =
-  /^(?:너|넌|널|너가|니가|너는|너도|너나|너네|니네|너희|너희들|니들|당신|당신이|당신은|님|님아|님들|님은|님이|윗분|윗님|댁|댁이|이놈|저놈|이년|저년|이새끼|저새끼|이분|저분)$/u;
+  /^(?:너|넌|널|니|너가|니가|너는|너도|너나|너네|니네|너희|너희들|니들|당신|당신이|당신은|님|님아|님들|님은|님이|윗분|윗님|댁|댁이|이놈|저놈|이년|저년|이새끼|저새끼|이분|저분)$/u;
 const USER_VERB = /(?:꺼져|꺼지|닥쳐|닥치|입닥|주제에|수준하고는|대가리)/u;
 const GROUP_WORDS = [
   "개미들",
@@ -398,7 +483,7 @@ export function abuseTarget(text: string): AbuseTarget {
     /^\s*야(?:[\s!,.]|$)/u.test(text) ||
     words.some((w) => USER_WORD.test(w)) ||
     USER_VERB.test(flat) ||
-    new RegExp(`(?:${PROFANITY.map((p) => p.join(SEP)).join("|")})(?:야|아|들아|들|놈|년)(?:$|[\\s!?.~])`, "u").test(composeJamo(text))
+    new RegExp(`(?:${PROFANITY_SRC})(?:야|아|들아|들|놈|년)(?:$|[\\s!?.~])`, "u").test(composeJamo(text))
   ) {
     // 욕설 뒤 '들'은 사람 묶음일 수도 있어서, 집단 낱말이 함께 있으면 집단으로 봐요.
     if (GROUP_WORDS.some((g) => flat.includes(g))) return "group";
@@ -738,8 +823,7 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
 
   // ④ 욕설(노션 3-1): 누구를 향했는지로 갈라요
   const composed = composeJamo(masked);
-  if (PROFANITY_PATTERN.test(composed)) {
-    PROFANITY_PATTERN.lastIndex = 0;
+  if (hasProfanity(composed)) {
     const target = abuseTarget(text);
     if (target === "user") {
       push({ rule: "abuse_user", category: "abuse", state: "hidden", points: 3, reason: "이용자를 향한 욕설" });
@@ -750,13 +834,12 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
         // 선거 기간: 공인을 향한 욕설이 든 글도 가려요(벌점 없음, 가안)
         push({ rule: "profanity_election", category: "abuse", state: "hidden", points: 0, reason: "선거 기간 공인을 향한 욕설" });
       } else {
-        masked = composed.replace(PROFANITY_PATTERN, MASK);
+        masked = maskProfanity(composed);
         push({ rule: "profanity", category: "abuse", state: "partly_masked", points: 0, reason: "욕설 낱말" });
       }
     }
     // self(혼잣말 비속어)는 통과예요.
   }
-  PROFANITY_PATTERN.lastIndex = 0;
 
   // ② 링크: 보낼 수 없어요
   if (MESSENGER_LINK.test(masked)) {
