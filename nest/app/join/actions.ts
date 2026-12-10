@@ -31,7 +31,7 @@ export async function checkJoinNickname(raw: string): Promise<NickCheck> {
 }
 
 export type JoinResult =
-  | { ok: true; nickname: string; avatar: string }
+  | { ok: true; nickname: string; avatar: string | null }
   | {
       ok: false;
       code:
@@ -44,17 +44,18 @@ export type JoinResult =
     };
 
 // 가입 5단계 '확인': 프로필을 만들고(이미 있으면 그 닉네임 그대로) 고른 그림과 가입 시각을 남겨요.
+// 그림은 고르지 않아도 돼요(avatar null, 12/10 석이 요청). 그러면 DB의 그림 칸은 그대로이고 화면은 기본 그림이에요(DB 변경 39번).
 export async function joinCommunity(input: {
   accessToken: string;
   nickname: string;
-  avatar: string;
+  avatar: string | null;
 }): Promise<JoinResult> {
   const pub = getSupabase();
   const admin = getSupabaseAdmin();
   if (!pub || !admin) return { ok: false, code: "no_config" };
   if (typeof input.accessToken !== "string" || typeof input.nickname !== "string")
     return { ok: false, code: "error" };
-  if (!isFaceKey(input.avatar)) return { ok: false, code: "bad_avatar" };
+  if (input.avatar !== null && !isFaceKey(input.avatar)) return { ok: false, code: "bad_avatar" };
   const { data: auth, error } = await pub.auth.getUser(input.accessToken);
   if (error || !auth.user) return { ok: false, code: "not_signed_in" };
 
@@ -68,7 +69,7 @@ export async function joinCommunity(input: {
   if (joined.error?.code === "PGRST202" || joined.error?.code === "42883")
     return { ok: false, code: "not_ready" };
   const row = joined.data as { ok: boolean; nickname?: string; avatar?: string; code?: string } | null;
-  if (joined.error || !row?.ok || !row.nickname || !row.avatar)
+  if (joined.error || !row?.ok || !row.nickname)
     return { ok: false, code: row?.code === "bad_avatar" ? "bad_avatar" : "error" };
-  return { ok: true, nickname: row.nickname, avatar: row.avatar };
+  return { ok: true, nickname: row.nickname, avatar: isFaceKey(row.avatar) ? row.avatar : null };
 }
