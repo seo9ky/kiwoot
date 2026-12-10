@@ -180,5 +180,55 @@ class LoadTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in pick(stocks, None, ["000002"])], ["K2"])
 
 
+
+class FakeUsPages:
+    """usa06012 가짜: 하루 한 줄씩, 한 쪽에 5줄. forward면 strt_dt부터 앞으로, 아니면 과거로(지어낸 가격)."""
+
+    def __init__(self, days, forward=False):
+        self.days, self.forward, self.bodies = sorted(days), forward, []
+
+    def pages(self, api_id, path, body, max_pages=200):
+        self.bodies.append(dict(body))
+        start = dt.datetime.strptime(body["strt_dt"], "%Y%m%d").date()
+        if self.forward:
+            seq = [d for d in self.days if d >= start]
+        else:
+            seq = [d for d in reversed(self.days) if d <= start]
+        for i in range(0, len(seq), 5):
+            yield {"return_code": 0, "result_list": [
+                {"dt": d.strftime("%Y%m%d"), "cur_prc": "+101.2500", "open_pric": "100.0000", "high_pric": "102.0000",
+                 "low_pric": "99.5000", "acc_trde_qty": "12345"} for d in seq[i:i + 5]]}
+
+
+class UsDailyTest(unittest.TestCase):
+    DAYS = [dt.date(2026, 11, 1) + dt.timedelta(days=i) for i in range(30)]
+
+    def test_backward_like_domestic(self):
+        from report.kiwoom.daily import fetch_us_daily
+        fake = FakeUsPages(self.DAYS)
+        rows = fetch_us_daily(fake, "ND", "TSTA", self.DAYS[10], self.DAYS[20])
+        self.assertEqual([r["trade_date"] for r in rows], self.DAYS[10:21])
+        self.assertEqual(rows[0]["close"], 101.25)
+        self.assertEqual(rows[0]["volume"], 12345)
+        self.assertEqual(fake.bodies[0], {"stex_tp": "ND", "stk_cd": "TSTA", "strt_dt": "20261121",
+                                          "upd_stkpc_tp": "1", "exrt_appl_tp": "0"})
+        self.assertEqual(len(fake.bodies), 1)
+
+    def test_forward_start_date(self):
+        from report.kiwoom.daily import fetch_us_daily
+        fake = FakeUsPages(self.DAYS, forward=True)
+        rows = fetch_us_daily(fake, "NY", "TSTB", self.DAYS[10], self.DAYS[20])
+        self.assertEqual([r["trade_date"] for r in rows], self.DAYS[10:21])
+        self.assertEqual([b["strt_dt"] for b in fake.bodies], ["20261121", "20261111"])  # 앞으로 가면 since로 다시
+
+    def test_pick_us_and_exchange(self):
+        from report.kiwoom.daily import US_EXCHANGE
+        stocks = [{"market": "국내", "sector_id": "N01", "kiwoom_code": "000001"},
+                  {"market": "해외", "sector_id": "N01", "kiwoom_code": "TSTA", "kiwoom_market": "NASDAQ"}]
+        self.assertEqual([s["kiwoom_code"] for s in pick(stocks, None, None, "해외")], ["TSTA"])
+        self.assertEqual([s["kiwoom_code"] for s in pick(stocks, None, None)], ["000001"])
+        self.assertEqual(US_EXCHANGE["NASDAQ"], "ND")
+
+
 if __name__ == "__main__":
     unittest.main()

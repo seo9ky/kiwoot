@@ -157,13 +157,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
 
     load_root_env()
-    from report.build import Engine, domestic_by_sector, prepare, run_nest, stock_rows_for
+    from report.build import Engine, prepare, run_nest, stock_rows_for, stocks_by_sector
     rest = Rest.from_env()
     statements, index, cal = prepare(rest)
     if not index["KOSPI"] or not index["KOSDAQ"]:
         sys.exit("지수 일봉이 없어요. 먼저 키움 지수 받기(report/CLAUDE.md '키움 주가 받기')를 해요.")
     engine = Engine(rest, statements, cal, index)
-    stocks = domestic_by_sector()
+    stocks = stocks_by_sector()
     by_id = {s.id: s for s in statements}
 
     rows = load_rows(rest, lo, hi, sources)
