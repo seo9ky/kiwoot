@@ -102,7 +102,6 @@ export function NestOpenAlert() {
   // 알림창이 생기면 내려오고, 정해 둔 시간 뒤 올라가요.
   useEffect(() => {
     if (!banner) return;
-    setDragY(0);
     const raf = requestAnimationFrame(() => setShown(true));
     const t = setTimeout(() => setShown(false), ALERT_SHOW_MS);
     return () => {

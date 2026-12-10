@@ -106,8 +106,8 @@ test("둥지 섹터에 관심 있는 사람이 무리에 더 많이 들어와요
 
 test("자주 들어오는 시각이면 들어와 있는 사람이 늘어요", () => {
   const roster = rosterOf(12, USERS);
-  const busy = (u) => ({ sectors: [], weightAt: () => HOUR_WEIGHT.active, register: REGISTER_BY_AGE["30대"] });
-  const idle = (u) => ({ sectors: [], weightAt: () => HOUR_WEIGHT.idle, register: REGISTER_BY_AGE["30대"] });
+  const busy = () => ({ sectors: [], weightAt: () => HOUR_WEIGHT.active, register: REGISTER_BY_AGE["30대"] });
+  const idle = () => ({ sectors: [], weightAt: () => HOUR_WEIGHT.idle, register: REGISTER_BY_AGE["30대"] });
   const minute = 29_000_000 + 600; // 서울 낮
   assert.ok(presenceOf(12, roster, minute, busy).length > presenceOf(12, roster, minute, idle).length);
 });
