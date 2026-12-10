@@ -12,7 +12,7 @@ const POLL_MS = 10_000;
 /** 마우스로 이만큼(px) 옆으로 움직여야 스토리 줄 끌기로 봐요(그 아래는 누르기). */
 const DRAG_MIN = 8;
 
-// 바뀜을 알아보는 표: 최근에 열린 10개의 번호 · 닫힘, 그 둥지들의 섹터 줄 수, 그림이 있는 둥지 수.
+// 바뀜을 알아보는 표: 최근에 열린 50개(스토리 줄은 열린 둥지 전부라 넉넉히, 12/10)의 번호 · 닫힘, 그 둥지들의 섹터 줄 수, 그림이 있는 둥지 수.
 // 둥지는 열린 뒤 섹터 · 그림이 조금 늦게 채워져서(watch.py: 열기 → 채우기 → 그림), 그것도 같이 봐요.
 async function readSignature(): Promise<string | null> {
   const db = getSupabaseBrowser();
@@ -21,7 +21,7 @@ async function readSignature(): Promise<string | null> {
     .from("nests")
     .select("id, closed_at")
     .order("opened_at", { ascending: false })
-    .limit(10)
+    .limit(50)
     .returns<{ id: number; closed_at: string | null }[]>();
   if (top.error || !top.data) return null;
   const ids = top.data.map((n) => n.id);

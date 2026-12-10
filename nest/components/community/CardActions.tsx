@@ -16,14 +16,16 @@ const noSubscribe = () => () => {};
 
 export function CardActions() {
   // 서버에서는 기본 그림이고, 브라우저에서는 이 브라우저에 남긴 내 그림 → DB의 내 그림 순서로 바꿔요.
+  // 12/10 석이 요청: 가입 전(새 이용자 · 초기화한 브라우저)에는 이 브라우저에 옛 그림이 남아 있어도 늘 기본 그림이에요.
+  // 가입했는데 그림을 고르지 않았어도 기본 그림이에요.
   const saved = useSyncExternalStore(noSubscribe, myAvatar, () => null);
-  const [fromDb, setFromDb] = useState<string | null>(null);
-  const avatar = fromDb ?? saved;
+  const [db, setDb] = useState<{ joined: boolean; avatar: string | null } | null>(null);
+  const avatar = db ? (db.joined ? db.avatar : null) : saved;
 
   useEffect(() => {
     let live = true;
     joinState().then((s) => {
-      if (live && s?.avatar) setFromDb(s.avatar);
+      if (live && s) setDb({ joined: s.joined, avatar: s.avatar });
     });
     return () => {
       live = false;
