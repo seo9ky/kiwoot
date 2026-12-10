@@ -5,7 +5,7 @@
 import datetime as dt
 import unittest
 
-from report.past_nests import as_of, clip_end, kst_range, run, targets
+from report.past_nests import as_of, clip_end, kst_range, period, run, targets
 from report.same_event import Post
 
 T0 = dt.datetime(2026, 3, 2, 0, 0, tzinfo=dt.timezone.utc)
@@ -39,6 +39,18 @@ class TargetsTest(unittest.TestCase):
         lo, hi = kst_range(dt.date(2026, 1, 1), dt.date(2026, 9, 30))
         self.assertEqual(lo.isoformat(), "2026-01-01T00:00:00+09:00")
         self.assertEqual(hi.isoformat(), "2026-10-01T00:00:00+09:00")
+
+    def test_period_defaults_to_24h_ago_and_includes_replay_months(self):
+        now = dt.datetime(2026, 12, 9, 3, 0, tzinfo=dt.timezone.utc)
+        lo, hi = period(dt.date(2026, 1, 1), None, now)
+        self.assertEqual(lo.isoformat(), "2026-01-01T00:00:00+09:00")
+        self.assertEqual(hi, now - dt.timedelta(hours=24))
+        lo, hi = period(dt.date(2026, 10, 1), dt.date(2026, 12, 7), now)
+        self.assertEqual(hi.isoformat(), "2026-12-08T00:00:00+09:00")
+        # 끝 날을 가깝게 줘도 멈추지 않고 24시간 전으로 잘라요(12/10)
+        lo, hi = period(dt.date(2026, 10, 1), dt.date(2026, 12, 8), now)
+        self.assertEqual(hi, now - dt.timedelta(hours=24))
+        self.assertIsNone(period(dt.date(2026, 12, 9), None, now))
 
 
 class AsOfTest(unittest.TestCase):

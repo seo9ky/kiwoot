@@ -1,10 +1,13 @@
-"""지난 발언으로 닫힌 둥지 만들기: 08 둥지 보관함에 2026년 1~9월 둥지를 채워요(12/9 석이 요청).
+"""지난 발언으로 닫힌 둥지 만들기: 08 둥지 보관함에 2026년 1월부터 어제까지의 둥지를 채워요(12/9 석이 요청).
 
 무엇을:
-    정해 둔 기간(기본 2026-01-01 ~ 2026-09-30, 한국시간)에 정부 계정이 올린 발언(기본 출처 X · 트루스소셜) 가운데
+    정해 둔 기간(기본 2026-01-01부터 게시한 지 24시간이 지난 발언까지, 한국시간)에 정부 계정이 올린 발언(기본 출처 X · 트루스소셜) 가운데
     분류됐고 섹터가 있는 발언마다, '그때 열렸다 24시간 뒤 닫힌' 둥지를 만들고 리포트를 채워요.
     - 연 시각 = 게시 시각, 닫힌 시각 = 게시 + 24시간(DB 함수 open_past_nest, DB 변경 33번). 지금 열리지 않아요.
     - 리포트는 지금 둥지와 같은 규칙(report/build.py의 run_nest): 그 발언보다 앞선 기준일의 근거용 발언만 써요.
+    - 10월부터의 발언(role=replay)도 만들어요. replay는 근거로 쓰지 않을 뿐(백테스트 점검용), 둥지는 똑같이 있어야 해요(12/9 석이).
+    - 게시한 지 24시간이 안 지난 발언은 만들지 않아요. 그건 report.watch가 지금 열린 둥지로 열어요.
+    - 시연에서 다시 흘려 보낼 발언에 닫힌 둥지가 이미 있으면, 운영자 화면 '다시 열기'(reopen_nest)로 열어요.
 
 watch와 같은 거르기:
     1. 같은 사건(report/same_event.py): 최근 48시간 안에 만든 둥지와 같은 발표 · 사건이면 만들지 않아요.
@@ -16,7 +19,7 @@ watch와 같은 거르기:
     uv run python -m report.past_nests --limit 5           앞에서 5개만 만들어 화면 확인
     uv run python -m report.past_nests                     나머지 모두(이미 둥지가 있는 발언은 건너뛰어요)
     uv run python -m report.thumbnail                      원 안 그림(Claude API, 둥지마다 한 번)
-옵션: --from 2026-01-01 --to 2026-09-30 --sources x,truth --no-ask(같은 사건을 글자로만 견줌)
+옵션: --from 2026-01-01 --to 2026-09-30(빼면 24시간 전까지) --sources x,truth --no-ask(같은 사건을 글자로만 견줌)
 
 - 화면에는 건수와 발언 · 둥지 번호만 찍어요. 원문은 찍지 않아요.
 - 키: 맨 위 .env(SUPABASE_SECRET_KEY, 같은 사건 확인에 ANTHROPIC_API_KEY). 키움은 부르지 않아요.
@@ -36,7 +39,6 @@ from report.same_event import Ask, Post, decide, peers_from_nests, post_from_row
 KST = dt.timezone(dt.timedelta(hours=9))
 OPEN_HOURS = 24
 DEFAULT_FROM = dt.date(2026, 1, 1)
-DEFAULT_TO = dt.date(2026, 9, 30)
 DEFAULT_SOURCES = ("x", "truth")
 
 # 종목 줄 수를 세는 함수(시험에서는 가짜): 발언 번호 → 그 발언으로 둥지를 열면 생길 종목 줄 수
@@ -57,6 +59,14 @@ def clip_end(lo: dt.datetime, hi: dt.datetime, now: dt.datetime) -> Optional[dt.
     잘라서 남는 기간이 없으면 None."""
     cut = min(hi, now - dt.timedelta(hours=OPEN_HOURS))
     return cut if cut > lo else None
+
+
+def period(start: dt.date, end: Optional[dt.date], now: dt.datetime) -> Optional[Tuple[dt.datetime, dt.datetime]]:
+    """만들 기간(시각). end를 빼면 오늘(한국시간)까지로 잡고, 끝은 늘 '지금부터 24시간 전'으로 잘라요(clip_end).
+    잘라서 남는 기간이 없으면 None."""
+    lo, hi = kst_range(start, end or now.astimezone(KST).date())
+    cut = clip_end(lo, hi, now)
+    return None if cut is None else (lo, cut)
 
 
 def targets(rows: Iterable[dict], has_nest: Iterable[int]) -> List[Post]:
@@ -151,21 +161,22 @@ def load_peers(rest: Rest, lo: dt.datetime, hi: dt.datetime) -> List[Post]:
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="지난 발언으로 닫힌 둥지 만들기(08 둥지 보관함)")
     p.add_argument("--from", dest="start", type=dt.date.fromisoformat, default=DEFAULT_FROM)
-    p.add_argument("--to", dest="end", type=dt.date.fromisoformat, default=DEFAULT_TO)
+    p.add_argument("--to", dest="end", type=dt.date.fromisoformat, default=None, help="빼면 게시한 지 24시간이 지난 발언까지")
     p.add_argument("--sources", default=",".join(DEFAULT_SOURCES), help="statements.source(쉼표로)")
     p.add_argument("--limit", type=int, default=None, help="만들 둥지 수 한도")
     p.add_argument("--dry-run", action="store_true", help="번호 · 건수만(DB에 안 써요, Claude도 안 불러요)")
     p.add_argument("--no-ask", action="store_true", help="같은 사건을 글자로만 견줘요(Claude 안 부름)")
     args = p.parse_args(argv)
 
-    lo, hi = kst_range(args.start, args.end)
+    now = dt.datetime.now(dt.timezone.utc)
+    # 12/9: --to를 빼면 게시한 지 24시간이 지난 발언까지예요(10월부터의 replay 발언도 닫힌 둥지로).
     # 12/10: 날짜 단위로 막던 것을 시각 단위로 바꿨어요(끝 날의 앞부분은 이미 24시간이 지났을 수 있어요).
-    cut = clip_end(lo, hi, dt.datetime.now(dt.timezone.utc))
-    if cut is None:
+    span = period(args.start, args.end, now)
+    if span is None:
         sys.exit("끝 날이 너무 가까워요: 게시한 지 24시간이 안 지난 발언은 지금 둥지(report.watch)로 열어요.")
-    if cut < hi:
-        print(f"끝을 {cut.astimezone(KST):%m-%d %H:%M}(한국시간, 지금부터 24시간 전)으로 잘라요. 그 뒤 발언은 지금 둥지로 열어요.")
-        hi = cut
+    lo, hi = span
+    if args.end is not None and hi < kst_range(args.start, args.end)[1]:
+        print(f"끝을 {hi.astimezone(KST):%m-%d %H:%M}(한국시간, 지금부터 24시간 전)으로 잘라요. 그 뒤 발언은 지금 둥지로 열어요.")
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
 
     load_root_env()
@@ -182,7 +193,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     has_nest = {r["statement_id"] for r in rest.select("nests", {"select": "statement_id"})}
     cands = targets(rows, has_nest)
     peers = load_peers(rest, lo, hi)
-    print(f"{args.start} ~ {args.end} · 출처 {','.join(sources)} · 분류된 발언 {len(rows)}건 · 후보(섹터 있음 · 둥지 없음) {len(cands)}건")
+    print(f"{lo.astimezone(KST):%Y-%m-%d %H:%M} ~ {hi.astimezone(KST):%Y-%m-%d %H:%M} (한국시간) · 출처 {','.join(sources)} · 분류된 발언 {len(rows)}건 · 후보(섹터 있음 · 둥지 없음) {len(cands)}건")
 
     def count_rows(sid: int) -> int:
         target = by_id.get(sid)
