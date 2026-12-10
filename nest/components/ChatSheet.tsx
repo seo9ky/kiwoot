@@ -1115,8 +1115,9 @@ export function ChatSheet({
     setMenu({ id: line.id, up, byKeyboard });
   }
 
-  async function giveFeed() {
-    const target = menu;
+  // 줄 끝 모이 아이콘은 그 줄의 id를 넘겨요(12/10 동동 요청). 메뉴에서 부르면 메뉴의 줄이에요.
+  async function giveFeed(id?: ChatLine["id"]) {
+    const target = id !== undefined ? { id } : menu;
     const db = getSupabaseBrowser();
     if (!db || !target || busy) return;
     setBusy("feed");
@@ -1160,8 +1161,8 @@ export function ChatSheet({
   }
 
   // 모이 취소(12/7 석이 요청, DB 변경 25번 take_back_feed()).
-  async function takeBackFeed() {
-    const target = menu;
+  async function takeBackFeed(id?: ChatLine["id"]) {
+    const target = id !== undefined ? { id } : menu;
     const db = getSupabaseBrowser();
     if (!db || !target || busy) return;
     setBusy("unfeed");
@@ -1281,8 +1282,8 @@ export function ChatSheet({
     handlers.current = {
       reason: (l) => void showReason(l),
       openMenu,
-      feed: () => void giveFeed(),
-      unfeed: () => void takeBackFeed(),
+      feed: (l) => void giveFeed(l?.id),
+      unfeed: (l) => void takeBackFeed(l?.id),
       report: () => void sendReport(),
       edit: () => startEdit(),
       remove: () => void removeChat(),
@@ -1293,8 +1294,8 @@ export function ChatSheet({
     () => ({
       reason: (l) => handlers.current?.reason(l),
       openMenu: (l, el, k) => handlers.current?.openMenu(l, el, k),
-      feed: () => handlers.current?.feed(),
-      unfeed: () => handlers.current?.unfeed(),
+      feed: (l) => handlers.current?.feed(l),
+      unfeed: (l) => handlers.current?.unfeed(l),
       report: () => handlers.current?.report(),
       edit: () => handlers.current?.edit(),
       remove: () => handlers.current?.remove(),

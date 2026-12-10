@@ -6,6 +6,7 @@ import { ModePill } from "@/components/community/HostMenuScreens";
 import { KrBadge } from "@/components/community/Flags";
 import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
+import { FavStocks } from "@/components/community/HostStars";
 
 // 피그마 03 · 영웅문S# 앱 홈 · 주식 탭. 키웃키웃이 들어가기 전의 영웅문S# 화면이라 피그마 그대로 옮겼어요.
 // 값(계좌, 종목, 등락률, 지수, 상장 종목, 랭킹)은 모두 피그마의 시연용 값이에요.
@@ -280,10 +281,8 @@ function Body() {
 
       <div className={`${CARD} gap-[14px] pt-[28px] pb-[22px]`}>
         <Title>즐겨보는 종목</Title>
-        <div className="flex gap-[7px]">
-          <Chip on>최근조회</Chip>
-          <Chip>관심종목</Chip>
-        </div>
+        {/* 알약 두 개를 누르면 최근조회 · 관심종목이 바뀌어요(12/10 동동 요청). 관심종목은 종목 채팅방의 별로 담은 것(HostStars.tsx). */}
+        <FavStocks>
         <StockRow s={{ name: "삼성전자", logo: SAMSUNG, flag: true, rate: "+2.24%", up: true, price: "205,500원" }} />
         <Viewing count="10,268명" />
         <StockRow s={{ name: "SK하이닉스", logo: HYNIX, flag: true, rate: "+3.81%", up: true, price: "1,388,000원" }} />
@@ -291,6 +290,7 @@ function Body() {
         <StockRow
           s={{ name: "키움증권", logo: { kind: "img", src: `${A}/logo-kiwoom.png` }, flag: false, rate: "+0.62%", up: true, price: "242,500원" }}
         />
+        </FavStocks>
         <More />
       </div>
 

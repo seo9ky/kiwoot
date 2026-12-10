@@ -276,6 +276,7 @@ function RoomList({
           rate={room.rate}
           people={withInfo(room, info).people}
           chat={room.chat}
+          logo={room.logo}
           market={market}
           onClosed={closeRoom}
         />
@@ -401,6 +402,7 @@ export function ChatRoomsBody() {
           rate={room.rate}
           people={withInfo(room, info).people}
           chat={room.chat}
+          logo={room.logo}
           market={market}
           onClosed={closeRoom}
         />
