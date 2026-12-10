@@ -53,6 +53,8 @@ import {
   type RecentChat,
 } from "@/lib/crowd/engine";
 import { HOST_ROOMS } from "@/lib/demo-community";
+import { engineProfileOf } from "@/lib/crowd/personas";
+import { CROWD_PERSONAS } from "@/lib/crowd/personas-data";
 
 // 가상 이용자 활동 엔진(시연 커뮤니티 채우기 기획서 3 · 4절)을 실제로 돌려요. 서버(비밀 키)에서만 불러요.
 // - 한 바퀴: /api/crowd/tick(Vercel 예약 실행, 1분마다)이 runTick을 불러요. 설정 'crowd'가 켜져 있을 때만 돌아요.
@@ -139,6 +141,8 @@ const BOOK: EngineBook = {
   troll: CROWD_TROLL_LINES,
   trollReplies: CROWD_TROLL_REPLIES,
   fights: CROWD_FIGHTS,
+  // 12/10 오후(가안): 페르소나(관심 섹터 · 자주 들어오는 시각 · 말하는 방식의 몫). 목록이 비면 예전처럼 무작위
+  profileOf: (userId) => engineProfileOf(CROWD_PERSONAS, userId),
 };
 
 const sleepUntil = (at: number) =>
