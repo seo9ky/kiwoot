@@ -2,13 +2,13 @@
 
 키웃키웃을 내 컴퓨터에서 돌리는 방법이에요. macOS 기준이에요.
 
-단계마다 누가 하는지 붙였어요. **누구나**는 키 없이 할 수 있고, **관리자**는 키가 있는 관리자 컴퓨터에서만 해요.
+단계마다 누가 하는지 붙였어요. **누구나**는 키 없이 할 수 있고, **관리자**(12/9부터 석이 · 도연 · 현수, 12/10부터 `star983055` · `swlee129-dev`도)는 키가 있는 관리자 컴퓨터에서만 해요. 관리자 일은 [`docs/admin-guide.md`](admin-guide.md)에 모았어요.
 
 > 터미널에 명령을 붙여 넣을 때 줄 끝에 `# 설명`을 붙이지 마세요. zsh는 그것도 명령으로 읽어요.
 
 ## 1. 저장소 받기 · 누구나
 
-비공개 저장소라 먼저 관리자에게 초대를 받아요.
+저장소는 공개라 누구나 받을 수 있어요. 가지를 올리려면 석이에게 쓰기 권한 초대를 받아요.
 
 ```bash
 git clone https://github.com/seo9ky/kiwoot.git
@@ -127,10 +127,10 @@ uv run python -m report.schedule --install
 | `zsh: command not found: uv` | 2단계대로 uv를 설치하고 새 터미널을 열어요 |
 | `VIRTUAL_ENV=… does not match the project environment path` | conda 같은 다른 가상 환경이 켜져 있다는 경고예요. uv는 저장소의 `.venv`를 쓰니 넘어가도 돼요 |
 | `anthropic 패키지가 없어요` 또는 `ModuleNotFoundError` | 저장소 맨 위에서 `uv sync`를 돌리고, 명령 앞에 `uv run`을 붙여요 |
-| `… 값이 없어요. 석이가 저장소 맨 위 .env에 넣어요` | `.env`에 그 값이 없어요. 관리자가 3단계대로 채워요 |
+| `… 값이 없어요. 관리자가 저장소 맨 위 .env에 넣어요` | `.env`에 그 값이 없어요. 관리자가 3단계대로 채워요 |
 | Supabase `404` · `PGRST125` | `NEXT_PUBLIC_SUPABASE_URL`에는 프로젝트 주소만 적어요. 끝의 `/rest/v1/`는 코드가 정리해요 |
 | Supabase `403` · `42501` | 필요한 DB 변경 파일이 아직 적용되지 않았어요. [`supabase/CLAUDE.md`](../supabase/CLAUDE.md)의 순서를 보고 관리자가 적용해요 |
-| 키움 `429` · `TimeoutError`가 5번 이어져요 | 5번 다시 시도한 뒤 멈춘 거예요. 잠시 뒤 같은 명령을 다시 돌리면 빠진 날짜만 이어서 받아요 |
+| 키움 `429` · 한도 초과 · `TimeoutError`가 5번 이어져요 | 5번 다시 시도한 뒤 멈춘 거예요. 잠시 뒤 같은 명령을 다시 돌리면 빠진 날짜만 이어서 받아요 |
 
 ## 지킬 것
 

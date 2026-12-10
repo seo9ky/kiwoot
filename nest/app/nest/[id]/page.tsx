@@ -9,6 +9,7 @@ import { isOpen } from "@/lib/clock";
 import { getNest, MIN_CASES } from "@/lib/nests";
 import { parseNestId } from "@/lib/room";
 import { readTally } from "@/lib/votes";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 05 열린 둥지 · 06 실시간 채팅 · 07 닫힌 둥지(피그마 05·06·07 기준, 12/6).
 // 위는 키무새 게시물과 관련 종목, 아래는 실시간 채팅 시트예요.
@@ -20,9 +21,7 @@ export default function NestPage({ params }: PageProps<"/nest/[id]">) {
       <NestHeader />
       <Suspense
         fallback={
-          <p className="px-[19px] py-6 text-sm text-zinc-400">
-            둥지를 불러오는 중…
-          </p>
+          <KimusaeLoading scene="nest" />
         }
       >
         <NestBody params={params} />
@@ -58,7 +57,9 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
     name: r.name,
     sector: sectorOf.get(r.sectorId)?.name ?? "",
     level: sectorOf.get(r.sectorId)?.matchLevel ?? null,
+    note: sectorOf.get(r.sectorId)?.note ?? null,
     domestic: r.domestic,
+    code: r.code,
     cases: r.cases,
     up: r.up,
     down: r.down,
@@ -77,7 +78,6 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
         stocks={stocks}
         minCases={MIN_CASES}
         initialTally={open ? null : tally}
-        isDemo={nest.isDemo}
         post={
           <NestPost
             nestId={nest.id}
@@ -88,7 +88,6 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
             sourceUrl={nest.sourceUrl}
             sectors={nest.sectors.map((s) => s.name)}
             open={open}
-            isDemo={nest.isDemo}
             country={nest.country}
           />
         }

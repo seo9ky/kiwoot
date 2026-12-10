@@ -85,7 +85,8 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
     key = key or need("GOVINFO_API_KEY")
     today = today or now_utc().astimezone(KST).date()
     if start is None:
-        last = sink.latest("statements", SOURCE, "published_at")
+        # 백악관 RSS 글(whitehouse.py, source_ref가 wh-로 시작)은 같은 출처 이름을 써서 빼고 봐요
+        last = sink.latest("statements", SOURCE, "published_at", {"source_ref": "not.like.wh-*"})
         start = (last.date() - dt.timedelta(days=LOOKBACK_DAYS)) if last else today - dt.timedelta(days=FIRST_DAYS)
 
     # 1. 그날 뒤로 발행된 묶음(package) 목록. offsetMark로 쪽을 넘겨요.

@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\""
+    "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\"",
+    "crowd:users": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=../.env scripts/crowd-users.mjs",
+    "crowd:personas": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/crowd-personas.mjs",
+    "crowd:backfill": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=../.env scripts/crowd-backfill.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

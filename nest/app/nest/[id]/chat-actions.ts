@@ -3,14 +3,16 @@
 import { after } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { applyRules, CATEGORY_TEXT, normalize } from "@/lib/keeper/rules";
+import { applyRules, CATEGORY_TEXT, countRepeats, type RecentPageRow } from "@/lib/keeper/rules";
+import { judgeText, verdict, type Rules } from "@/lib/keeper/verdict";
 import {
   categoriesFromHits,
   OPERATOR_TEXT,
   reviewedByOperator,
 } from "@/lib/keeper/reasons";
 import { ensureProfileFor } from "@/lib/profile-server";
-import { isBlankChat } from "@/lib/chat-text";
+import { isBlankChat, warningText, type SanctionKind } from "@/lib/chat-text";
+import { keeperElection } from "@/lib/keeper/settings";
 import {
   callJudge,
   JUDGE_LATE_MS,
@@ -32,7 +34,7 @@ import {
 // → 4 가린 뒤의 글만 채널 'nest:<id>'로 내보내요. 원문은 채널로 나가지 않아요.
 
 type PostChatRow =
-  | { ok: false; code: string; ends_at?: string }
+  | { ok: false; code: string; ends_at?: string; seconds?: number }
   | {
       ok: true;
       message: {
@@ -43,12 +45,8 @@ type PostChatRow =
         created_at: string;
       };
       points_total: number;
-      sanction: {
-        kind: "mute" | "stop";
-        minutes: number | null;
-        ends_at: string;
-        reason: string;
-      } | null;
+      warning?: boolean; // 첫 위반이라 경고만(DB 변경 41번)
+      sanction: SanctionRow | null;
     };
 
 const GATE_CODES = [
@@ -57,11 +55,15 @@ const GATE_CODES = [
   "stopped",
   "muted",
   "frozen",
+  "slow",
+  "muted_all",
+  "suspended",
+  "banned",
   "too_fast",
 ] as const;
 
 type SanctionRow = {
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
   ends_at: string;
   reason: string;
@@ -110,8 +112,10 @@ export async function sendChat(input: {
   const userId = auth.user.id;
 
   // 2 판정: 규칙은 바로, 모델은 0.3초까지만 기다려요. 그동안 프로필(닉네임)을 준비해요.
-  const rules = applyRules(body);
-  const judging = startJudge(body, rules);
+  // 선거 기간(설정값)에는 공인을 향한 욕설 낱말이 든 글도 가려요(노션 3-1).
+  const election = await keeperElection(admin);
+  const firstRules = applyRules(body, { election });
+  const judging = startJudge(body, firstRules);
   const [profile, early] = await Promise.all([
     ensureProfileFor(
       admin,
@@ -123,6 +127,9 @@ export async function sendChat(input: {
   if (!profile.ok) return { ok: false, code: profile.code };
   const nickname = profile.nickname;
   const answer: JudgeAnswer | null = early === "late" ? null : early;
+  // 같은 글 되풀이(도배, 12/10 가안): 이 사람이 1분 안에 같은 글을 두 번 넘게 보냈으면 이번 글을 가려요.
+  const repeats = await recentRepeats(admin, input.nestId, nickname, body);
+  const rules = repeats > 0 ? applyRules(body, { election, repeats }) : firstRules;
   const { state, shownBody, points, reason, ruleHits } = verdict(rules, answer);
 
   // 3 저장(문 앞 확인 포함)
@@ -155,7 +162,13 @@ export async function sendChat(input: {
     const code = (GATE_CODES as readonly string[]).includes(row.code)
       ? (row.code as (typeof GATE_CODES)[number])
       : "error";
-    return { ok: false, code, endsAt: row.ends_at, nickname };
+    return {
+      ok: false,
+      code,
+      endsAt: row.ends_at,
+      seconds: row.seconds,
+      nickname,
+    };
   }
 
   const line: ChatLine = {
@@ -194,6 +207,8 @@ export async function sendChat(input: {
       code: "blocked",
       nickname: profileName,
       messageId: line.id,
+      sanction: toSanction(row.sanction),
+      warning: Boolean(row.warning),
     };
   }
 
@@ -201,58 +216,36 @@ export async function sendChat(input: {
     ok: true,
     line,
     nickname: profileName,
-    notice:
-      line.state === "shown"
+    warning: Boolean(row.warning),
+    notice: row.warning
+      ? warningText(reason)
+      : line.state === "shown"
         ? null
         : `${reason ?? "둥지 지킴이 판정"} 때문에 ${line.state === "hidden" ? "가린 채팅이 됐어요" : "일부를 가렸어요"}.`,
-    sanction: row.sanction
-      ? {
-          kind: row.sanction.kind,
-          minutes: row.sanction.minutes,
-          endsAt: row.sanction.ends_at,
-          reason: row.sanction.reason,
-        }
-      : null,
+    sanction: toSanction(row.sanction),
   };
 }
 
-type Rules = ReturnType<typeof applyRules>;
+// 최근 30줄에서 같은 사람 · 같은 글 · 1분 안의 줄 수. 못 읽으면 0(막지 않아요).
+async function recentRepeats(
+  admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  nestId: number,
+  nickname: string,
+  body: string,
+): Promise<number> {
+  const { data, error } = await admin.rpc("chat_page", { p_nest_id: nestId, p_before_id: null, p_limit: 30 });
+  if (error || !Array.isArray(data)) return 0;
+  return countRepeats(data as RecentPageRow[], nickname, body, Date.now());
+}
 
 function startJudge(body: string, rules: Rules) {
-  return callJudge(
-    rules.state === "shown"
-      ? normalize(body).trim()
-      : (rules.shownBody ?? body),
-    JUDGE_LATE_MS,
-  );
+  return callJudge(judgeText(body, rules), JUDGE_LATE_MS);
 }
 
 function lateAfterWait() {
   return new Promise<"late">((resolve) =>
     setTimeout(() => resolve("late"), JUDGE_WAIT_MS),
   );
-}
-
-// 규칙 결과에 모델 판정을 더해요(모델은 KEEPER_MODEL_ACTS가 켜졌을 때만 가려요).
-function verdict(rules: Rules, answer: JudgeAnswer | null) {
-  let state = rules.state;
-  let shownBody = rules.shownBody;
-  let points = rules.points;
-  let reason = rules.reason;
-  const ruleHits = rules.hits.map((h) => h.rule);
-  if (
-    answer &&
-    modelActs() &&
-    answer.flags.length > 0 &&
-    (state === "shown" || state === "partly_masked")
-  ) {
-    state = "hidden";
-    shownBody = null;
-    points = Math.max(points, MODEL_POINTS);
-    reason = "둥지 지킴이 판정";
-    ruleHits.push(...answer.flags.map((f) => `model:${f}`));
-  }
-  return { state, shownBody, points, reason, ruleHits };
 }
 
 // 늦게 온 판정: 점수를 적고, 모델이 걸면 그 글을 가려요(새 글 · 고친 글 같이 써요).
@@ -318,7 +311,14 @@ function toSanction(row: SanctionRow | null | undefined) {
 }
 
 type EditChatRow =
-  | { ok: false; code: string; ends_at?: string; sanction?: SanctionRow | null }
+  | {
+      ok: false;
+      code: string;
+      ends_at?: string;
+      seconds?: number;
+      warning?: boolean;
+      sanction?: SanctionRow | null;
+    }
   | {
       ok: true;
       message: {
@@ -329,6 +329,7 @@ type EditChatRow =
         created_at: string;
         edited_at: string;
       };
+      warning?: boolean;
       sanction: SanctionRow | null;
     };
 
@@ -371,7 +372,7 @@ export async function editChat(input: {
   if (authError || !auth.user) return { ok: false, code: "not_signed_in" };
   const userId = auth.user.id;
 
-  const rules = applyRules(body);
+  const rules = applyRules(body, { election: await keeperElection(admin) });
   const judging = startJudge(body, rules);
   const early = await Promise.race([judging, lateAfterWait()]);
   const answer: JudgeAnswer | null = early === "late" ? null : early;
@@ -404,11 +405,17 @@ export async function editChat(input: {
   if (!row.ok) {
     await sendSanctionEvent(channel, row.sanction ?? null);
     if (row.code === "blocked")
-      return { ok: false, code: "blocked", messageId: input.messageId };
+      return {
+        ok: false,
+        code: "blocked",
+        messageId: input.messageId,
+        sanction: toSanction(row.sanction),
+        warning: Boolean(row.warning),
+      };
     const code = (EDIT_CODES as readonly string[]).includes(row.code)
       ? (row.code as (typeof EDIT_CODES)[number])
       : "error";
-    return { ok: false, code, endsAt: row.ends_at };
+    return { ok: false, code, endsAt: row.ends_at, seconds: row.seconds };
   }
 
   const line: ChatLine = {
@@ -432,8 +439,10 @@ export async function editChat(input: {
     ok: true,
     line,
     nickname: null,
-    notice:
-      line.state === "shown"
+    warning: Boolean(row.warning),
+    notice: row.warning
+      ? warningText(v.reason)
+      : line.state === "shown"
         ? null
         : `${v.reason ?? "둥지 지킴이 판정"} 때문에 ${line.state === "hidden" ? "가린 채팅이 됐어요" : "일부를 가렸어요"}.`,
     sanction: toSanction(row.sanction),

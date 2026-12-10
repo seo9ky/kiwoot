@@ -6,14 +6,14 @@
     e(잔차): +1%, +1%, −1%, −1%를 되풀이
 그러면 120일 추정 구간에서 e의 평균은 0이고 지수 수익률과 곱한 합도 0이라,
 최소제곱이 α·β를 그대로 돌려주고, σ = √(120 × 0.01² / 118) 이에요(자유도 L−2).
-판정 기준선 = 1.96 × √2 × σ ≈ 0.0279525 예요.
+판정 기준선 = √2 × σ ≈ 0.0142615 예요(12/9부터. 그 전은 1.96 × √2 × σ).
 """
 import math
 import unittest
 from datetime import date, datetime, time, timedelta, timezone
 
 from report import reaction
-from report.reaction import Reaction, base_date_for, count_signal, judge, judgement_dates
+from report.reaction import Params, Reaction, base_date_for, count_signal, judge, judgement_dates
 
 ALPHA, BETA, S = 0.001, 1.5, 0.01
 N_DAYS = 200
@@ -60,12 +60,12 @@ def build(event_extra=(0.0, 0.0), first=0):
 
 
 SIGMA = math.sqrt(120 * S**2 / 118)
-LIMIT = 1.96 * math.sqrt(2) * SIGMA
+LIMIT = math.sqrt(2) * SIGMA
 
 
 class JudgeTest(unittest.TestCase):
     def test_hand_values(self):
-        self.assertAlmostEqual(LIMIT, 0.0279525, places=6)
+        self.assertAlmostEqual(LIMIT, 0.0142615, places=6)
         stock, idx = build((0.015, 0.015))
         r = judge(stock, idx, CAL, CAL[EVENT])
         self.assertEqual(r.est_days, 120)
@@ -73,14 +73,16 @@ class JudgeTest(unittest.TestCase):
         self.assertAlmostEqual(r.beta, BETA, places=10)
         self.assertAlmostEqual(r.sigma, SIGMA, places=10)
         self.assertAlmostEqual(r.car2, 0.03, places=10)
-        self.assertEqual(r.verdict, "up")  # 0.03 > 0.02795
+        self.assertEqual(r.verdict, "up")  # 0.03 > 0.01426
 
     def test_none_and_down(self):
-        stock, idx = build((0.013, 0.013))  # 0.026 < 0.02795
+        stock, idx = build((0.007, 0.007))  # 0.014 < 0.01426
         self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "none")
+        stock, idx = build((0.0075, 0.0075))  # 0.015 > 0.01426
+        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "up")
         stock, idx = build((-0.015, -0.015))
         self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "down")
-        stock, idx = build((-0.013, -0.013))
+        stock, idx = build((-0.007, -0.007))
         self.assertEqual(judge(stock, idx, CAL, CAL[EVENT]).verdict, "none")
 
     def test_window_excludes_gap_and_event(self):
@@ -97,13 +99,29 @@ class JudgeTest(unittest.TestCase):
 
     def test_skip_same_sector_dates(self):
         stock, idx = build((0.015, 0.015))
+        # 12/10 규칙: 뺀 날만큼 더 과거로 가서 120일을 채워요. 달력은 0번째부터라 수익률은 1~20번째가 더 있어요
         skip20 = {CAL[k] for k in range(21, 41)}
-        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip20).est_days, 100)
-        skip41 = {CAL[k] for k in range(21, 62)}
-        r = judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip41)
+        r = judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip20)
+        self.assertEqual((r.verdict != "insufficient", r.est_days), (True, 120))  # 41~140번째 100일 + 1~20번째 20일
+        skip60 = {CAL[k] for k in range(21, 81)}
+        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip60).est_days, 80)  # 81~140 60일 + 1~20 20일
+        skip61 = {CAL[k] for k in range(21, 82)}
+        r = judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip61)
         self.assertEqual((r.verdict, r.est_days), ("insufficient", 79))
-        skip40 = {CAL[k] for k in range(21, 61)}
-        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip40).est_days, 80)
+
+    def test_extend_stops_at_span(self):
+        # 늘리는 범위를 120거래일로 막으면 처음 규칙(그 앞 120거래일에서 빼기만)과 같아요
+        stock, idx = build((0.015, 0.015))
+        skip20 = {CAL[k] for k in range(21, 41)}
+        old = Params(max_span_days=120)
+        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip20, params=old).est_days, 100)
+
+    def test_no_skip_same_as_before(self):
+        # 뺄 날이 없으면 −139번째부터 −20번째까지 120일 그대로예요
+        stock, idx = build((0.015, 0.015))
+        a = judge(stock, idx, CAL, CAL[EVENT])
+        b = judge(stock, idx, CAL, CAL[EVENT], params=Params(max_span_days=120))
+        self.assertEqual((a.est_days, a.sigma, a.verdict), (b.est_days, b.sigma, b.verdict))
 
     def test_listing_too_short(self):
         stock, idx = build((0.015, 0.015), first=21)  # 기준일 앞 139일
@@ -187,7 +205,7 @@ class CountTest(unittest.TestCase):
             count_signal([Reaction(CAL[1], "up"), Reaction(CAL[1], "down")])
 
     def test_threshold_multiple(self):
-        self.assertAlmostEqual(reaction.Params().threshold_multiple, 2.77186, places=5)
+        self.assertAlmostEqual(reaction.Params().threshold_multiple, 1.41421, places=5)
 
 
 if __name__ == "__main__":

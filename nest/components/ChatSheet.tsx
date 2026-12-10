@@ -9,6 +9,7 @@ import {
   useState,
   useTransition,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -26,6 +27,7 @@ import {
   type ChatLine,
   type FeedEvent,
   type FreezeEvent,
+  type SlowEvent,
   type SanctionEvent,
   type SendResult,
 } from "@/lib/chat-types";
@@ -41,9 +43,22 @@ import {
 import {
   freezeLineText,
   isBlankChat,
+  sanctionApplies,
   sanctionLineText,
+  sanctionNoteKind,
+  sanctionNoteText,
+  slowLineText,
+  toSanctionKind,
   type AppealReason,
+  type SanctionKind,
 } from "@/lib/chat-text";
+import { sanctionReasonTexts } from "@/lib/keeper/reasons";
+import { CATEGORY_NAMES } from "@/lib/keeper/categories";
+import {
+  livePeople,
+  toPastSanctions,
+  type PastSanction,
+} from "@/lib/live-stats";
 import {
   draftNickname,
   saveDraftNickname,
@@ -64,6 +79,7 @@ import {
   type NoteKind,
 } from "@/components/chat/KimusaeNote";
 import { SheetHeader, type Counts } from "@/components/chat/SheetHeader";
+import { useLiveStats } from "@/components/live-stats";
 import {
   FreezeCard,
   penaltyChatText,
@@ -73,12 +89,17 @@ import {
   type MyPenalty,
   type MySanction,
 } from "@/components/chat/StatusCards";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 05 · 06 실시간 채팅 시트(피그마 05 아래 시트, 06 채팅 펼침, 06-1 새 채팅 바, 06-2 얼리기, 06-3 내 조치, 06-4 이의제기).
 // 화면은 채팅 테이블을 직접 읽지 않아요: 지난 글은 recent_chat()으로, 새 글은 채널 'nest:<id>'로 가린 뒤 글만 받아요.
 // 채널에 붙은 뒤(다시 붙을 때와 화면으로 돌아올 때도) 최근 글을 다시 읽어 합쳐요. 서버 것이 이기고, 읽는 동안 온 알림은 다시 적용해요.
 // 머리의 수: 모이·채팅은 nest_activity(). 사람 수는 열린 둥지면 지금 채팅방에 있는 사람(채널 'nest:<id>:people'의 presence, DB 변경 21번),
 // 닫힌 둥지면 참여한 사람 nest_people()(DB 변경 20번 전이면 빼요).
+// 열린 둥지는 10초마다 nest_live_stats()(DB 변경 36번)로 모이·채팅 수를 다시 읽고, 사람 수는
+// 지금 들어와 있는 사람 + 최근 5분 안에 활동한 가상 이용자(crowd_recent)예요(시연 커뮤니티 채우기 4절).
+// 남의 조치 안내 줄: 들어올 때 nest_sanction_notes()로 지난 줄을 다시 그리고 걸린 구분을 붙여요(가안).
+// 채널의 'sanction' 알림이 오면 먼저 구분 없이 그리고, 다시 읽어 구분이 붙은 줄로 바꿔요. 내 조치는 06-3 카드가 있어서 줄로 그리지 않아요.
 
 export type { SheetMode } from "@/lib/sheet-drag";
 
@@ -106,6 +127,10 @@ const FAIL_TEXT: Record<FailCode, string> = {
   stopped: "채팅 정지 중이에요. 이 둥지가 닫힐 때까지 보낼 수 없어요.",
   muted: "채팅 금지 중이에요.",
   frozen: "채팅창이 얼어 있어요. 잠시 뒤에 보내 주세요.",
+  slow: "슬로우 모드예요. 잠시 뒤에 보내 주세요.",
+  muted_all: "모든 둥지에서 7일 채팅 금지 중이에요.",
+  suspended: "이용이 정지됐어요. 운영자가 확인하고 있어요.",
+  banned: "이용이 영구 정지됐어요.",
   too_fast: "너무 빨리 보내고 있어요. 1초 뒤에 다시 보내 주세요.",
   blocked: "보낼 수 없는 내용이라 전송을 막았어요.",
   no_message: "채팅을 찾지 못했어요.",
@@ -181,13 +206,26 @@ type Notice = {
   action?: { label: string; run: () => void };
 };
 
+// 실패하면 내 조치 · 얼림을 다시 읽는 코드(이용 정지 · 7일 금지 · 슬로우 모드 포함, DB 변경 42번)
+const RELOAD_CODES: readonly string[] = [
+  "muted",
+  "stopped",
+  "frozen",
+  "slow",
+  "muted_all",
+  "suspended",
+  "banned",
+  "blocked",
+];
+
 type LineInfo = { feeds: number; badge: boolean; mine: boolean };
 
 type SanctionNote = {
   key: string;
   afterId: number;
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
+  at: number; // 알림을 받은 시각(ms). 이보다 늦게 시작한 다시 읽기가 오면 그 줄로 바꿔요.
 };
 
 type TimelineItem = {
@@ -261,6 +299,31 @@ function readMine(nestId: number): number[] {
   }
 }
 
+// 슬로우 모드(과열 첫 단계, DB 변경 42번 nest_slowmodes · 'slow' 알림)
+type SlowInfo = {
+  key: string;
+  startsAt: string;
+  endsAt: string;
+  seconds: number;
+};
+type SlowRow = { id: number; seconds: number; starts_at: string; ends_at: string };
+
+function mergeSlows(prev: SlowInfo[], rows: SlowRow[]): SlowInfo[] {
+  const fromDb: SlowInfo[] = rows.map((r) => ({
+    key: `slow-db-${r.id}`,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    seconds: r.seconds,
+  }));
+  const ends = new Set(fromDb.map((f) => Date.parse(f.endsAt)));
+  const events = prev.filter(
+    (f) => f.key.startsWith("slow-ev-") && !ends.has(Date.parse(f.endsAt)),
+  );
+  return [...fromDb, ...events]
+    .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+    .slice(0, 10);
+}
+
 type FreezeRow = {
   id: number;
   minutes: number | null;
@@ -294,6 +357,8 @@ export function ChatSheet({
   closedNote,
   mode,
   onMode,
+  halfHeight = null,
+  freezeExtra = null,
 }: {
   nestId: number;
   open: boolean;
@@ -301,6 +366,10 @@ export function ChatSheet({
   closedNote: string;
   mode: SheetMode;
   onMode: (m: SheetMode) => void;
+  // 반쯤 올린 높이(px, 홈 막대 자리 포함). NestRoom이 관련 종목 2종목 아래에 맞춰 재요(12/10). 없으면 SHEET_HEIGHT.half.
+  halfHeight?: number | null;
+  // 얼리기 카드 바로 아래에 같이 그릴 것(양쪽 신호 카드, 12/10). 얼어 있는 동안만 보여요.
+  freezeExtra?: ReactNode;
 }) {
   const router = useRouter();
   const [load, setLoad] = useState<"loading" | "ready" | "error" | "no_config">(
@@ -326,11 +395,16 @@ export function ChatSheet({
   const [editorOpen, setEditorOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // 채팅 규칙 줄: 둥지에 들어올 때마다 펼친 채로 시작하고, 줄을 누르면 접혀요(12/7 석이 요청).
-  const [rulesFolded, setRulesFolded] = useState(false);
+  const [rulesClosed, setRulesClosed] = useState(false);
   const [freezes, setFreezes] = useState<FreezeInfo[]>([]);
+  const [slows, setSlows] = useState<SlowInfo[]>([]);
   const [sanction, setSanction] = useState<MySanction | null>(null);
   const [penalty, setPenalty] = useState<Omit<MyPenalty, "state"> | null>(null);
   const [notes, setNotes] = useState<SanctionNote[]>([]);
+  // 다시 읽은 남의 조치 줄(nest_sanction_notes). 내 조치는 빼요.
+  const [pastNotes, setPastNotes] = useState<PastSanction[]>([]);
+  // 최근 5분 안에 활동한 가상 이용자 수(nest_live_stats). 모르면 null.
+  const [crowd, setCrowd] = useState<number | null>(null);
   const [info, setInfo] = useState<Record<number, LineInfo>>({});
   const [mineIds, setMineIds] = useState<number[]>([]);
   const [myStates, setMyStates] = useState<Record<number, ChatLine["state"]>>(
@@ -555,10 +629,17 @@ export function ChatSheet({
       const nowIso = new Date().toISOString();
       const { data: session } = await db.auth.getSession();
       const signed = Boolean(session.session);
-      const [fz, mine, pen] = await Promise.all([
+      const [fz, sl, mine, pen] = await Promise.all([
         db
           .from("nest_freezes")
           .select("id, minutes, starts_at, ends_at, reasons")
+          .eq("nest_id", nestId)
+          .order("starts_at", { ascending: false })
+          .limit(10),
+        // 42번 전에는 표가 없어 오류가 와요(그때는 슬로우 모드 줄 없이 보여요)
+        db
+          .from("nest_slowmodes")
+          .select("id, seconds, starts_at, ends_at")
           .eq("nest_id", nestId)
           .order("starts_at", { ascending: false })
           .limit(10),
@@ -583,6 +664,8 @@ export function ChatSheet({
         setFreezes((prev) =>
           mergeFreezes(prev, (fz.data ?? []) as FreezeRow[]),
         );
+      if (!sl.error)
+        setSlows((prev) => mergeSlows(prev, (sl.data ?? []) as SlowRow[]));
       if (pen && !pen.error) {
         const p = (pen.data ?? [])[0] as
           | { message_id: number | null; created_at: string; reason: string }
@@ -600,7 +683,7 @@ export function ChatSheet({
       if (!mine || mine.error) return;
       type Row = {
         id: number;
-        kind: "mute" | "stop";
+        kind: string;
         minutes: number | null;
         starts_at: string | null;
         ends_at: string;
@@ -608,9 +691,16 @@ export function ChatSheet({
         nest_id: number;
         appeal_state: MySanction["appealState"];
       };
-      const active = ((mine.data ?? []) as Row[]).find(
-        (s) => s.kind === "mute" || s.nest_id === nestId,
+      // 이 둥지를 막는 조치: 모든 둥지 조치(7일 · 임시 · 영구 정지)를 먼저, 그다음 이 둥지의 채팅 금지 · 정지
+      const rows = ((mine.data ?? []) as Row[]).filter((s) =>
+        sanctionApplies(
+          { kind: toSanctionKind(s.kind), nestId: s.nest_id },
+          nestId,
+        ),
       );
+      const active =
+        rows.find((s) => s.nest_id !== nestId || s.kind !== "mute") ??
+        rows[0];
       const before = sanctionRef.current;
       if (before && !active) {
         const { data: again } = await db
@@ -629,7 +719,7 @@ export function ChatSheet({
         active
           ? {
               id: active.id,
-              kind: active.kind,
+              kind: toSanctionKind(active.kind),
               minutes: active.minutes,
               startsAt: active.starts_at,
               endsAt: active.ends_at,
@@ -642,6 +732,45 @@ export function ChatSheet({
       // 못 읽으면 지난 상태 그대로 둬요(서버가 보내기 전에 다시 막아요).
     }
   }, [nestId, say]);
+
+  // 남의 조치 안내 줄 다시 읽기(열린 둥지만). 읽기를 시작하기 전에 알림으로 그린 줄은 읽은 줄로 바꿔요.
+  // 함수가 없으면(36번 전) 그만 읽고, 알림으로 그린 줄만 예전처럼 남겨요.
+  const notesOff = useRef(false);
+  const loadNotes = useCallback(async () => {
+    if (notesOff.current) return;
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    const start = Date.now();
+    try {
+      const { data, error } = await db.rpc("nest_sanction_notes", {
+        p_nest_id: nestId,
+      });
+      if (error) {
+        if (missingFunction(error)) notesOff.current = true;
+        return;
+      }
+      setPastNotes(toPastSanctions(data).filter((n) => !n.mine));
+      setNotes((prev) => prev.filter((n) => n.at > start));
+    } catch {
+      // 못 읽으면 지난 줄 없이 보여요.
+    }
+  }, [nestId]);
+
+  // 열린 둥지의 수를 10초마다 다시 읽어요(components/live-stats.ts). 못 읽으면 예전처럼 nest_activity()의 수 그대로예요.
+  useLiveStats(
+    nestId,
+    open,
+    (s) => {
+      if (s.closed) return;
+      setCounts((prev) => ({
+        feeds: s.feeds,
+        chats: s.chats,
+        people: prev?.people ?? null,
+      }));
+      setCrowd(s.crowdRecent);
+    },
+    open,
+  );
 
   // 연결: 지난 글(로그인 없이) → 로그인 → 채널. 채널에 붙을 때마다 최근 글을 다시 읽어 빈틈을 메워요.
   useEffect(() => {
@@ -709,7 +838,10 @@ export function ChatSheet({
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       void sync(false);
-      if (open) void loadMine();
+      if (open) {
+        void loadMine();
+        void loadNotes();
+      }
       requestCounts();
     };
 
@@ -732,6 +864,7 @@ export function ChatSheet({
         const token = await ensureSignedIn(db);
         if (cancelled) return;
         if (!token) {
+          void loadNotes();
           setAuthState("failed");
           say("채팅에 들어가지 못했어요. 지금은 읽기만 돼요.", {
             sticky: true,
@@ -840,6 +973,28 @@ export function ChatSheet({
                 );
               },
             )
+            .on(
+              "broadcast",
+              { event: CHANNEL_EVENTS.slow },
+              ({ payload }) => {
+                const ev = payload as SlowEvent;
+                const ends = Date.parse(ev.endsAt);
+                if (!Number.isFinite(ends)) return;
+                setSlows((prev) =>
+                  prev.some((f) => Date.parse(f.endsAt) === ends)
+                    ? prev
+                    : [
+                        {
+                          key: `slow-ev-${ends}`,
+                          startsAt: new Date().toISOString(),
+                          endsAt: ev.endsAt,
+                          seconds: Number(ev.seconds) || 0,
+                        },
+                        ...prev,
+                      ].slice(0, 10),
+                );
+              },
+            )
             .on("broadcast", { event: CHANNEL_EVENTS.feed }, ({ payload }) => {
               const ev = payload as FeedEvent;
               setInfo((prev) => ({
@@ -865,15 +1020,14 @@ export function ChatSheet({
                     {
                       key: `s-${seq}-${prev.length}`,
                       afterId: last,
-                      kind:
-                        ev.kind === "stop"
-                          ? ("stop" as const)
-                          : ("mute" as const),
+                      kind: toSanctionKind(ev.kind),
                       minutes: ev.minutes ?? null,
+                      at: Date.now(),
                     },
                   ].slice(-30),
                 );
                 void loadMine(); // 나일 수도 있어요
+                void loadNotes(); // 걸린 구분을 붙여요
               },
             )
             .on("broadcast", { event: CHANNEL_EVENTS.closed }, () => {
@@ -885,6 +1039,7 @@ export function ChatSheet({
               // 처음 붙을 때와 다시 붙을 때마다: 빈틈 메우기
               void sync(false);
               void loadMine();
+              void loadNotes();
               requestCounts();
             });
         }
@@ -908,6 +1063,7 @@ export function ChatSheet({
     open,
     connectKey,
     loadMine,
+    loadNotes,
     requestInfo,
     requestCounts,
     setMore,
@@ -1046,8 +1202,9 @@ export function ChatSheet({
     setMenu({ id: line.id, up, byKeyboard });
   }
 
-  async function giveFeed() {
-    const target = menu;
+  // 줄 끝 모이 아이콘은 그 줄의 id를 넘겨요(12/10 동동 요청). 메뉴에서 부르면 메뉴의 줄이에요.
+  async function giveFeed(id?: ChatLine["id"]) {
+    const target = id !== undefined ? { id } : menu;
     const db = getSupabaseBrowser();
     if (!db || !target || busy) return;
     setBusy("feed");
@@ -1091,8 +1248,8 @@ export function ChatSheet({
   }
 
   // 모이 취소(12/7 석이 요청, DB 변경 25번 take_back_feed()).
-  async function takeBackFeed() {
-    const target = menu;
+  async function takeBackFeed(id?: ChatLine["id"]) {
+    const target = id !== undefined ? { id } : menu;
     const db = getSupabaseBrowser();
     if (!db || !target || busy) return;
     setBusy("unfeed");
@@ -1212,8 +1369,8 @@ export function ChatSheet({
     handlers.current = {
       reason: (l) => void showReason(l),
       openMenu,
-      feed: () => void giveFeed(),
-      unfeed: () => void takeBackFeed(),
+      feed: (l) => void giveFeed(l?.id),
+      unfeed: (l) => void takeBackFeed(l?.id),
       report: () => void sendReport(),
       edit: () => startEdit(),
       remove: () => void removeChat(),
@@ -1224,8 +1381,8 @@ export function ChatSheet({
     () => ({
       reason: (l) => handlers.current?.reason(l),
       openMenu: (l, el, k) => handlers.current?.openMenu(l, el, k),
-      feed: () => handlers.current?.feed(),
-      unfeed: () => handlers.current?.unfeed(),
+      feed: (l) => handlers.current?.feed(l),
+      unfeed: (l) => handlers.current?.unfeed(l),
       report: () => handlers.current?.report(),
       edit: () => handlers.current?.edit(),
       remove: () => handlers.current?.remove(),
@@ -1282,7 +1439,14 @@ export function ChatSheet({
     if (!atBottom.current) return;
     const el = listRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight });
-  }, [lastId, mode, showFreezeCard, showSanctionCard, notes.length]);
+  }, [
+    lastId,
+    mode,
+    showFreezeCard,
+    showSanctionCard,
+    notes.length,
+    pastNotes.length,
+  ]);
 
   // 이전 채팅을 위에 붙인 뒤 보던 자리를 지켜요.
   const firstId = lines[0]?.id ?? 0;
@@ -1343,9 +1507,11 @@ export function ChatSheet({
     if (closing) blocked = { kind: "wait", text: "둥지가 닫혔어요" };
     else if (sanction && sanctionOn)
       blocked =
-        sanction.kind === "stop"
-          ? { kind: "stop" }
-          : { kind: "mute", endsAt: sanction.endsAt };
+        sanction.kind === "mute"
+          ? { kind: "mute", endsAt: sanction.endsAt }
+          : sanction.kind === "week"
+            ? { kind: "week", endsAt: sanction.endsAt }
+            : { kind: sanction.kind };
     else if (latestFreeze && frozen)
       blocked = { kind: "freeze", endsAt: latestFreeze.endsAt };
     else if (authState === "failed")
@@ -1394,8 +1560,7 @@ export function ChatSheet({
             setEditing(null);
             setText("");
           }
-          if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
-            await loadMine();
+          if (RELOAD_CODES.includes(result.code)) await loadMine();
         }
       } catch {
         say("고치지 못했어요. 잠시 뒤 다시 해 주세요.");
@@ -1446,14 +1611,19 @@ export function ChatSheet({
           say(result.notice);
           if (result.sanction) await loadMine();
         } else {
-          say(FAIL_TEXT[result.code]);
+          say(
+            result.code === "slow" && result.seconds
+              ? `슬로우 모드예요. ${result.seconds}초에 한 번 보낼 수 있어요.`
+              : result.code === "blocked" && result.warning
+                ? "보낼 수 없는 내용이라 전송을 막았어요. 첫 경고예요."
+                : FAIL_TEXT[result.code],
+          );
           if (result.code === "blocked") {
             setText("");
             if (result.messageId) rememberMine(result.messageId, "blocked");
           }
           if (result.code.startsWith("nickname_")) setEditorOpen(true);
-          if (["muted", "stopped", "frozen", "blocked"].includes(result.code))
-            await loadMine();
+          if (RELOAD_CODES.includes(result.code)) await loadMine();
         }
       } catch {
         say(FAIL_TEXT.error);
@@ -1479,7 +1649,7 @@ export function ChatSheet({
       start: sheet.getBoundingClientRect().height,
       heights: {
         mini: SHEET_HEIGHT.mini + pad,
-        half: SHEET_HEIGHT.half + pad,
+        half: halfHeight ?? SHEET_HEIGHT.half + pad,
         full: window.innerHeight,
       },
     };
@@ -1527,15 +1697,49 @@ export function ChatSheet({
         });
       }
     }
+    if (open) {
+      for (const p of pastNotes) {
+        if (
+          hasMore &&
+          (!first || Date.parse(p.startsAt) < Date.parse(first.createdAt))
+        )
+          continue;
+        items.push({
+          key: `past-${p.id}`,
+          afterId: afterIdAt(lines, p.startsAt),
+          kind: sanctionNoteKind(p.kind),
+          text: sanctionNoteText(
+            p.kind,
+            p.minutes,
+            sanctionReasonTexts(p.hits, p.byReports, CATEGORY_NAMES),
+          ),
+        });
+      }
+    }
     for (const n of notes)
       items.push({
         key: n.key,
         afterId: n.afterId,
-        kind: n.kind,
+        kind: sanctionNoteKind(n.kind),
         text: sanctionLineText(n.kind, n.minutes),
       });
+    if (open) {
+      for (const f of slows) {
+        if (
+          hasMore &&
+          (!first || Date.parse(f.startsAt) < Date.parse(first.createdAt))
+        )
+          continue;
+        items.push({
+          key: f.key,
+          afterId: afterIdAt(lines, f.startsAt),
+          kind: "slow",
+          text: slowLineText(f.seconds),
+        });
+      }
+    }
     return placeNotes(lines, items);
-  }, [lines, freezes, notes, hasMore, open]);
+  }, [lines, freezes, slows, notes, pastNotes, hasMore, open]);
 
   const barLine =
     newBarId !== null ? (lines.find((l) => l.id === newBarId) ?? null) : null;
@@ -1558,7 +1762,9 @@ export function ChatSheet({
   const sheetHeight =
     mode === "full"
       ? "calc(100dvh - env(safe-area-inset-top))"
-      : `calc(${SHEET_HEIGHT[mode]}px + env(safe-area-inset-bottom))`;
+      : mode === "half" && halfHeight !== null
+        ? `${halfHeight}px`
+        : `calc(${SHEET_HEIGHT[mode]}px + env(safe-area-inset-bottom))`;
 
   return (
     <section
@@ -1572,7 +1778,12 @@ export function ChatSheet({
         expanded={mode === "full"}
         toggleLabel={mode === "full" ? "채팅 줄이기" : "채팅 펼치기"}
         closesAt={closesAt}
-        counts={counts && { ...counts, people: open ? here : counts.people }}
+        counts={
+          counts && {
+            ...counts,
+            people: open ? livePeople(here, crowd) : counts.people,
+          }
+        }
         onToggle={() => onMode(TAP[mode])}
         onDragStart={dragStart}
         onDragMove={dragMove}
@@ -1597,51 +1808,35 @@ export function ChatSheet({
         </p>
       )}
 
-      {/* 채팅 규칙 줄(12/7 석이 요청): 열린 둥지에서 시트를 중간 · 전체로 올렸을 때 늘 위에 한 줄로 보여요.
-          줄을 누르면 접혀서 목록 오른쪽 위의 작은 경고 단추만 남고, 그 단추를 누르면 다시 펼쳐져요. */}
-      {open && mode !== "mini" && !rulesFolded && (
-        <button
-          type="button"
-          onClick={() => setRulesFolded(true)}
-          aria-label="채팅 규칙: 투자 권유, 리딩 제공, 개인정보 공유, 욕설 모두 금지. 눌러서 접기"
-          className="flex h-[34px] w-full shrink-0 items-center gap-[5px] bg-[#f3f4f8] px-[14px] text-left text-[13px] leading-[16px] font-medium tracking-[-0.3px] whitespace-nowrap max-[370px]:text-[12px]"
+      {/* 채팅 규칙 줄(12/7 석이 요청): 열린 둥지에서 시트를 중간 · 전체로 올렸을 때 맨 위에 한 줄로 보여요.
+          12/10 석이 요청: 오른쪽 X를 누르면 줄이 아예 사라져요(05-3 종목 채팅방의 안내 줄 닫기와 같은 방식).
+          기억은 이 화면을 보는 동안만이라, 둥지에서 나갔다가 다시 들어오면 다시 보여요. 전에는 줄을 누르면 접히고
+          목록 오른쪽 위에 작은 경고 단추가 남았어요. */}
+      {open && mode !== "mini" && !rulesClosed && (
+        <div
+          className="flex h-[34px] w-full shrink-0 items-center gap-[5px] bg-[#f3f4f8] pr-[8px] pl-[14px] text-[13px] leading-[16px] font-medium tracking-[-0.3px] whitespace-nowrap max-[370px]:text-[12px]"
           style={{ color: NAVY }}
         >
           <RuleIcon />
-          <span className="min-w-0 flex-1 truncate">
+          <p className="min-w-0 flex-1 truncate">
             투자 권유, 리딩 제공, 개인정보 공유, 욕설 모두 금지
-          </span>
-          <svg
-            viewBox="0 0 12 12"
-            className="size-[12px] shrink-0 text-[#8a93a8]"
-            aria-hidden
+          </p>
+          <button
+            type="button"
+            onClick={() => setRulesClosed(true)}
+            aria-label="채팅 규칙 안내 닫기"
+            className="relative flex size-[24px] shrink-0 items-center justify-center after:absolute after:-inset-[5px] after:content-[''] active:opacity-60"
           >
-            <path
-              d="M2.5 7.5 6 4l3.5 3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
+              <path d="m1 1 10 10M11 1 1 11" stroke="#8a93a8" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       )}
 
       {mode !== "mini" && (
         <>
           <div className="relative min-h-0 flex-1">
-            {open && rulesFolded && (
-              <button
-                type="button"
-                onClick={() => setRulesFolded(false)}
-                aria-label="채팅 규칙 펼치기"
-                className="absolute top-[8px] right-[12px] z-10 flex size-[28px] items-center justify-center rounded-full border border-[#e3e6ee] bg-white/95 shadow-[0px_2px_8px_0px_rgba(0,30,90,0.12)]"
-                style={{ color: NAVY }}
-              >
-                <RuleIcon />
-              </button>
-            )}
             <div
               ref={listRef}
               onScroll={onScroll}
@@ -1665,7 +1860,7 @@ export function ChatSheet({
                 <Empty text="채팅 서버 설정 전이에요." />
               )}
               {load === "loading" && lines.length === 0 && (
-                <Empty text="채팅을 불러오는 중…" />
+                <KimusaeLoading scene="chat" size={72} full={false} />
               )}
               {load === "error" && lines.length === 0 && (
                 <p className="px-[25px] py-[10px] text-[14px] text-[#999]">
@@ -1724,7 +1919,10 @@ export function ChatSheet({
               )}
               {!open && load === "ready" && <ClosedNote text={closedNote} />}
               {showFreezeCard && latestFreeze && (
-                <FreezeCard freeze={latestFreeze} />
+                <>
+                  <FreezeCard freeze={latestFreeze} />
+                  {freezeExtra}
+                </>
               )}
               {showSanctionCard && sanction && (
                 <SanctionCard

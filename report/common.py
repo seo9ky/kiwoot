@@ -35,7 +35,7 @@ def need(*names: str) -> str:
     for key in names:
         if os.environ.get(key):
             return os.environ[key]
-    sys.exit(f"{names[0]} 값이 없어요. 석이가 저장소 맨 위 .env에 넣어요(값은 대화·커밋에 적지 않아요).")
+    sys.exit(f"{names[0]} 값이 없어요. 관리자가 저장소 맨 위 .env에 넣어요(값은 대화·커밋에 적지 않아요, docs/admin-guide.md 3절).")
 
 
 Send = Callable[[str, str, Dict[str, str], Optional[bytes]], Tuple[int, object]]

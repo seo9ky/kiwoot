@@ -5,7 +5,7 @@
 import datetime as dt
 import unittest
 
-from report.past_nests import as_of, date_range, kst_range, run, targets
+from report.past_nests import as_of, clip_end, kst_range, period, run, targets
 from report.same_event import Post
 
 T0 = dt.datetime(2026, 3, 2, 0, 0, tzinfo=dt.timezone.utc)
@@ -28,20 +28,29 @@ class TargetsTest(unittest.TestCase):
         rows = [row(3, hours=5), row(1, hours=9), row(2, topic=None), row(4, sectors=()), row(5, hours=1)]
         self.assertEqual([p.id for p in targets(rows, has_nest=[5])], [3, 1])
 
+    def test_clip_end(self):
+        lo, hi = kst_range(dt.date(2026, 12, 9), dt.date(2026, 12, 9))
+        now = dt.datetime(2026, 12, 10, 16, 0, tzinfo=dt.timezone(dt.timedelta(hours=9)))
+        self.assertEqual(clip_end(lo, hi, now), now - dt.timedelta(hours=24))
+        self.assertEqual(clip_end(lo, hi, now + dt.timedelta(days=2)), hi)
+        self.assertIsNone(clip_end(lo, hi, lo + dt.timedelta(hours=23)))
+
     def test_kst_range(self):
         lo, hi = kst_range(dt.date(2026, 1, 1), dt.date(2026, 9, 30))
         self.assertEqual(lo.isoformat(), "2026-01-01T00:00:00+09:00")
         self.assertEqual(hi.isoformat(), "2026-10-01T00:00:00+09:00")
 
-    def test_date_range_defaults_to_24h_ago_and_includes_replay_months(self):
+    def test_period_defaults_to_24h_ago_and_includes_replay_months(self):
         now = dt.datetime(2026, 12, 9, 3, 0, tzinfo=dt.timezone.utc)
-        lo, hi = date_range(dt.date(2026, 1, 1), None, now)
+        lo, hi = period(dt.date(2026, 1, 1), None, now)
         self.assertEqual(lo.isoformat(), "2026-01-01T00:00:00+09:00")
         self.assertEqual(hi, now - dt.timedelta(hours=24))
-        lo, hi = date_range(dt.date(2026, 10, 1), dt.date(2026, 12, 7), now)
+        lo, hi = period(dt.date(2026, 10, 1), dt.date(2026, 12, 7), now)
         self.assertEqual(hi.isoformat(), "2026-12-08T00:00:00+09:00")
-        with self.assertRaises(ValueError):
-            date_range(dt.date(2026, 10, 1), dt.date(2026, 12, 8), now)
+        # 끝 날을 가깝게 줘도 멈추지 않고 24시간 전으로 잘라요(12/10)
+        lo, hi = period(dt.date(2026, 10, 1), dt.date(2026, 12, 8), now)
+        self.assertEqual(hi, now - dt.timedelta(hours=24))
+        self.assertIsNone(period(dt.date(2026, 12, 9), None, now))
 
 
 class AsOfTest(unittest.TestCase):

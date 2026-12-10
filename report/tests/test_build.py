@@ -2,7 +2,7 @@
 import datetime as dt
 import unittest
 
-from report.build import Calendar, candidates, coverage, nest_rows, react, Prices
+from report.build import Calendar, Engine, US_CLOSE, US_TZ, candidates, coverage, nest_rows, react, Prices
 from report.reaction import Reaction
 from report.similar import Match, Stmt
 
@@ -49,7 +49,7 @@ class NestRowsTest(unittest.TestCase):
         def reaction_of(stock, day, sector):
             return Reaction(day, verdicts[stock["id"]][day.day - 1])
 
-        sectors, similar, signals = nest_rows(7, [none, found], stocks, reaction_of, lambda s: s.published_at.date())
+        sectors, similar, signals = nest_rows(7, [none, found], stocks, reaction_of, lambda s, market: s.published_at.date())
         self.assertEqual(sectors, [
             {"nest_id": 7, "sector_id": "N01", "sort_no": 0, "match_level": 1},
             {"nest_id": 7, "sector_id": "N02", "sort_no": 1, "match_level": None},
@@ -92,3 +92,50 @@ class CandidatesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UsMarketTest(unittest.TestCase):
+    """미국 종목(12/10): 시장마다 기준일 · 지수가 달라요. 지어낸 시각 · 날짜 · 가격."""
+
+    def test_us_calendar_base_date(self):
+        days = [dt.date(2026, 12, 7), dt.date(2026, 12, 8), dt.date(2026, 12, 9)]
+        cal = Calendar.build(days, dt.date(2026, 12, 9), US_CLOSE, US_TZ)
+        # 한국시간 12/8 22:00 = 뉴욕 12/8 08:00 → 장 마감 전이라 미국 기준일은 12/8
+        t = dt.datetime(2026, 12, 8, 13, 0, tzinfo=dt.timezone.utc)
+        self.assertEqual(cal.base_date(t), dt.date(2026, 12, 8))
+        # 뉴욕 12/8 17:00(마감 뒤) → 다음 거래일 12/9
+        t = dt.datetime(2026, 12, 8, 22, 0, tzinfo=dt.timezone.utc)
+        self.assertEqual(cal.base_date(t), dt.date(2026, 12, 9))
+
+    def test_nest_rows_days_per_market(self):
+        hist = tuple(stmt(i, day=i) for i in range(1, 7))
+        found = Match("N01", 1, hist, 6, 6)
+        stocks = {"N01": [{"id": "K1", "market": "국내"}, {"id": "U1", "market": "해외"}]}
+        seen = {"K1": [], "U1": []}
+
+        def reaction_of(stock, day, sector):
+            seen[stock["id"]].append(day)
+            return Reaction(day, "none")
+
+        def base_date_of(s, market):
+            d = s.published_at.date()
+            return d + dt.timedelta(days=10) if market == "해외" else d  # 미국 기준일을 일부러 다르게
+
+        _, _, signals = nest_rows(1, [found], stocks, reaction_of, base_date_of)
+        self.assertEqual(seen["K1"][0], hist[0].published_at.date())
+        self.assertEqual(seen["U1"][0], hist[0].published_at.date() + dt.timedelta(days=10))
+        self.assertEqual([x["cases"] for x in signals], [6, 6])
+
+    def test_engine_uses_spy_for_us(self):
+        kr = Calendar.build([dt.date(2026, 12, 1)], dt.date(2026, 12, 3))
+        index = {"KOSPI": {dt.date(2026, 12, 1): 1.0}, "KOSDAQ": {}, "SPY": {dt.date(2026, 12, 1): 2.0}}
+        engine = Engine(None, [], kr, index)
+        self.assertIs(engine.index_of({"market": "해외", "kiwoom_market": "NASDAQ"}), index["SPY"])
+        self.assertIs(engine.index_of({"market": "국내", "kiwoom_market": "코스피"}), index["KOSPI"])
+        self.assertEqual(engine.cals["해외"].tz, US_TZ)
+        self.assertEqual(engine.cals["해외"].days[0], dt.date(2026, 12, 1))
+
+    def test_engine_without_spy_is_approx(self):
+        kr = Calendar.build([dt.date(2026, 12, 1)], dt.date(2026, 12, 3))
+        engine = Engine(None, [], kr, {"KOSPI": {}, "KOSDAQ": {}})
+        self.assertIsNotNone(engine.cals["해외"].approx_from)  # SPY가 없으면 모두 어림 → 판정하지 않아요

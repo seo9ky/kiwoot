@@ -1,9 +1,10 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { BackButton, HEADER_ROW } from "@/components/KiwootHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { joinCommunity } from "@/app/join/actions";
 import { rememberMyAvatar } from "@/lib/avatars";
 import { forgetJoinState, joinState } from "@/lib/join";
@@ -14,14 +15,21 @@ import {
   type ActivityFilter,
   type ProfileHome as Home,
 } from "@/lib/profile-home";
-import { avatarFor, faceSrc, PICKABLE_FACES, postTime } from "@/lib/room";
+import { activityTime, localActivities, parseHostPosts, parseScrapTimes, scrappedPosts, type LocalActivity } from "@/lib/host-posts";
+import { SCRAP_AT_KEY, SCRAP_KEY } from "@/lib/marks";
+import { avatarFor, DEFAULT_AVATAR_KEY, faceSrc, PICKABLE_FACES, postTime } from "@/lib/room";
+import { storageGet } from "@/lib/safe-storage";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
+import { KimusaeLoading } from "@/components/KimusaeLoading";
 
 // 가입 7 프로필 홈(12/7 석이 요청, 피그마 '가입 7 · 프로필 홈' 기준). 04 머리 줄의 사람 아이콘에서 와요.
 // 가입 전이면 가입 화면으로 보내요. 숫자는 DB my_profile_home()(DB 변경 28번)이 센 값이에요.
 // 피그마와 다른 점: '팔로워' 자리는 사람끼리 팔로우하는 기능이 없어 '받은 모이'(내 채팅이 받은 모이 수),
 // '팔로잉'은 이 브라우저의 키무새 팔로우(0 · 1), 칩은 '게시글 · 댓글 · 체결내역' 대신 키웃키웃 활동인 '채팅 · 투표'.
-// 설정 아이콘은 모양만 있어요. '프로필 편집'은 그림만 바꿔요(닉네임은 처음 한 번 정해요).
+// 12/9 동동 요청(석이 확인 필요): '최근활동'에 이 브라우저에 남긴 것도 같이 보여요 — 04 토론 카드의 내 댓글 · 좋아요 · 스크랩
+// (lib/host-posts.ts)과 둥지 스크랩(lib/marks.ts). 칩에 '댓글 · 좋아요 · 스크랩'을 더했어요. '투자정보' 탭에는 스크랩한 토론 글을 모아요.
+// 이 줄들은 DB가 아니라 이 브라우저의 기록이라 다른 기기에서는 보이지 않아요. 둥지 하트는 '내가 누른 것'을 읽는 DB 함수가 없어 넣지 않았어요.
+// 머리 줄 오른쪽의 설정 아이콘(모양만 있던 것)은 12/9 동동 요청으로 뺐어요(그림 파일은 그대로 둠). '프로필 편집'은 그림만 바꿔요(닉네임은 처음 한 번 정해요).
 
 type Load =
   | { kind: "loading" }
@@ -31,6 +39,12 @@ type Load =
 type Tab = "activity" | "invest" | "badge";
 
 const FOLLOW_KEY = "kiwoot-follow-kimusae";
+const POSTS_KEY = "kiwoot-host-posts";
+type Filter = ActivityFilter | LocalActivity["kind"];
+const SEP = "\u0001";
+// 이 브라우저 기록 세 가지를 글 하나로 읽어요(값이 같으면 같은 글이라 다시 그리지 않아요).
+const localSnapshot = () => [storageGet(POSTS_KEY) ?? "", storageGet(SCRAP_KEY) ?? "", storageGet(SCRAP_AT_KEY) ?? ""].join(SEP);
+const KIND_NAME = { chat: "채팅", vote: "투표", comment: "댓글", like: "좋아요", scrap: "스크랩" } as const;
 
 function subscribeStorage(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -48,8 +62,50 @@ export function ProfileHome() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [tab, setTab] = useState<Tab>("activity");
-  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [filter, setFilter] = useState<Filter>("all");
+  const localRaw = useSyncExternalStore(subscribeStorage, localSnapshot, () => SEP + SEP);
+  const [nestTitles, setNestTitles] = useState<Record<number, string>>({});
+  const { posts, scrapIds, scrapAt } = useMemo(() => {
+    const [p, ids, at] = localRaw.split(SEP);
+    let list: number[] = [];
+    try {
+      const raw = JSON.parse(ids || "[]");
+      if (Array.isArray(raw)) list = raw.filter((n): n is number => Number.isInteger(n) && n > 0);
+    } catch {
+      // 못 읽으면 스크랩 없음으로 봐요.
+    }
+    return { posts: parseHostPosts(p), scrapIds: list, scrapAt: parseScrapTimes(at) };
+  }, [localRaw]);
+
+  // 스크랩한 둥지의 제목(둥지 목록과 같은 nests 읽기). 못 읽으면 제목 없이 보여요.
+  useEffect(() => {
+    if (scrapIds.length === 0) return;
+    let live = true;
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    db.from("nests")
+      .select("id, title")
+      .in("id", scrapIds)
+      .then(({ data }) => {
+        if (!live || !Array.isArray(data)) return;
+        const next: Record<number, string> = {};
+        for (const r of data as { id: unknown; title: unknown }[])
+          if (typeof r.id === "number" && typeof r.title === "string") next[r.id] = r.title;
+        setNestTitles(next);
+      });
+    return () => {
+      live = false;
+    };
+  }, [scrapIds]);
+
+  const locals = useMemo(
+    () => localActivities(posts, scrapIds.map((id) => ({ id, title: nestTitles[id] ?? null, at: scrapAt[id] ?? null }))),
+    [posts, scrapIds, scrapAt, nestTitles],
+  );
+  const saved = useMemo(() => scrappedPosts(posts), [posts]);
   const [editing, setEditing] = useState(false);
+  // 내 모이(DB 변경 41번 my_moi(), 43번부터 모이 받기 + 출석 + 투표 + 내 채팅이 받은 공감(하루 상한)). 41번 전이거나 못 읽으면 전처럼 '받은 모이'예요.
+  const [myMoi, setMyMoi] = useState<number | null>(null);
   const following = useSyncExternalStore(subscribeStorage, followingCount, () => 0);
 
   useEffect(() => {
@@ -94,6 +150,9 @@ export function ProfileHome() {
       if (!home) return setLoad({ kind: "error" });
       if (!home.joined) return router.replace("/join");
       setLoad({ kind: "ready", home, partial: false });
+      const moi = await db.rpc("my_moi");
+      const total = (moi.data as { total?: unknown } | null)?.total;
+      if (live && !moi.error && typeof total === "number") setMyMoi(total);
     })();
     return () => {
       live = false;
@@ -105,20 +164,12 @@ export function ProfileHome() {
 
   return (
     <main className="flex min-h-dvh w-full flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)] pb-[env(safe-area-inset-bottom)]">
-      <header className="flex h-[44px] shrink-0 items-center justify-between px-[8px]">
-        <Link
-          href="/community"
-          aria-label="뒤로"
-          className="flex size-[44px] items-center justify-center"
-        >
-          <img src="/figma/join7/icon-back.svg" alt="" className="size-[24px]" />
-        </Link>
-        <span className="flex size-[44px] items-center justify-center" aria-hidden>
-          <img src="/figma/join7/icon-settings.svg" alt="" className="size-[24px]" />
-        </span>
+      {/* 머리 줄은 05 · 07 · 08과 같은 규격이에요(12/10 석이 요청, HEADER_ROW). 뒤로는 전처럼 04로. */}
+      <header className={HEADER_ROW}>
+        <BackButton href="/community" />
       </header>
 
-      {load.kind === "loading" && <p className="px-[24px] pt-[24px] text-[14px] text-[#999]">불러오는 중이에요.</p>}
+      {load.kind === "loading" && <KimusaeLoading scene="profile" />}
       {load.kind === "no_config" && (
         <p className="px-[24px] pt-[24px] text-[14px] text-[#999]">지금은 프로필을 볼 수 없어요.</p>
       )}
@@ -130,7 +181,7 @@ export function ProfileHome() {
         <>
           <section className="flex items-center gap-[14px] px-[24px] pt-[8px]">
             <img
-              src={avatarFor(nickname, home.avatar)}
+              src={avatarFor(nickname, home.avatar ?? DEFAULT_AVATAR_KEY)}
               alt=""
               className="size-[60px] shrink-0 rounded-full object-cover"
             />
@@ -138,8 +189,8 @@ export function ProfileHome() {
           </section>
 
           <dl className="flex h-[52px] items-end px-[24px] pb-[6px]">
-            <Stat label="의견" value={home.chatCount} />
-            <Stat label="받은 모이" value={home.feedsReceived} />
+            <Stat label="채팅" value={home.chatCount} />
+            {myMoi !== null ? <Stat label="내 모이" value={myMoi} /> : <Stat label="받은 모이" value={home.feedsReceived} />}
             <Stat label="팔로잉" value={following} />
           </dl>
 
@@ -162,15 +213,40 @@ export function ProfileHome() {
 
           {tab === "activity" && (
             <>
-              <div className="flex gap-[8px] px-[24px] pt-[14px]">
+              <div className="flex gap-[8px] overflow-x-auto px-[24px] pt-[14px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Chip on={filter === "all"} onClick={() => setFilter("all")}>전체</Chip>
-                <Chip on={filter === "chat"} onClick={() => setFilter("chat")}>채팅</Chip>
-                <Chip on={filter === "vote"} onClick={() => setFilter("vote")}>투표</Chip>
+                {(["chat", "vote", "comment", "like", "scrap"] as const).map((k) => (
+                  <Chip key={k} on={filter === k} onClick={() => setFilter(k)}>{KIND_NAME[k]}</Chip>
+                ))}
               </div>
-              <ActivityList home={home} filter={filter} partial={load.kind === "ready" && load.partial} />
+              <ActivityList home={home} locals={locals} filter={filter} partial={load.kind === "ready" && load.partial} />
             </>
           )}
-          {tab === "invest" && <Empty lines={["투자정보는 영웅문S#에서 볼 수 있어요."]} />}
+          {tab === "invest" &&
+            (saved.length === 0 ? (
+              <Empty lines={["스크랩한 토론 글이 여기에 모여요.", "투자정보는 영웅문S#에서 볼 수 있어요."]} />
+            ) : (
+              <>
+                <p className="px-[24px] pt-[16px] text-[13px] leading-[18px] text-[#999]">스크랩한 토론 글 {saved.length}개</p>
+                <ul className="pt-[4px]">
+                  {saved.map((p) => (
+                    <li key={p.title}>
+                      <Link href="/community" className="block border-b border-[#f2f2f2] px-[24px] py-[14px]">
+                        <span className="flex items-center gap-[8px] text-[12px] leading-[16px] text-[#999]">
+                          <span className="shrink-0 rounded-[4px] bg-[#f4f1ff] px-[6px] py-[1px] text-[#6e5cff]">스크랩</span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {p.author} · {p.tag}
+                          </span>
+                          <span className="shrink-0">{postTime(p.at)}</span>
+                        </span>
+                        <span className="mt-[6px] line-clamp-2 block text-[15px] leading-[21px] text-[#222]">{p.title}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <p className="px-[24px] py-[20px] text-center text-[13px] leading-[18px] text-[#aaa]">투자정보는 영웅문S#에서 볼 수 있어요.</p>
+              </>
+            ))}
           {tab === "badge" && <Badge earned={home.feedBadge} />}
 
           {editing && (
@@ -219,7 +295,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`h-[30px] rounded-full px-[14px] text-[14px] leading-[18px] ${
+      className={`h-[30px] shrink-0 rounded-full px-[14px] text-[14px] leading-[18px] whitespace-nowrap ${
         on ? "bg-[#333] font-bold text-white" : "bg-[#f4f4f4] font-medium text-[#999]"
       }`}
     >
@@ -241,24 +317,24 @@ function Empty({ lines }: { lines: string[] }) {
   );
 }
 
-function ActivityList({ home, filter, partial }: { home: Home; filter: ActivityFilter; partial: boolean }) {
-  const list = filterActivities(home.activities, filter);
-  if (partial || list.length === 0)
-    return <Empty lines={["아직 활동 내역이 없어요.", "활동을 시작하면 여기에 보여요."]} />;
+function ActivityList({ home, locals, filter, partial }: { home: Home; locals: LocalActivity[]; filter: Filter; partial: boolean }) {
+  // DB의 채팅 · 투표와 이 브라우저의 댓글 · 좋아요 · 스크랩을 합쳐 새것부터 보여요.
+  const fromDb = partial || filter === "comment" || filter === "like" || filter === "scrap" ? [] : filterActivities(home.activities, filter);
+  const fromLocal = filter === "all" ? locals : locals.filter((a) => a.kind === filter);
+  const list = [...fromDb, ...fromLocal].sort((a, b) => activityTime(b.at) - activityTime(a.at));
+  if (list.length === 0) return <Empty lines={["아직 활동 내역이 없어요.", "활동을 시작하면 여기에 보여요."]} />;
   return (
     <ul className="pt-[8px]">
       {list.map((a, i) => {
-        const text = activityText(a);
+        const text = "href" in a ? a.text : activityText(a);
         const dim = a.kind === "chat" && (a.deleted || a.state === "hidden" || a.body === null);
         return (
-          <li key={`${a.kind}-${a.nestId}-${a.at}-${i}`}>
-            <Link href={`/nest/${a.nestId}`} className="block border-b border-[#f2f2f2] px-[24px] py-[14px]">
+          <li key={`${a.kind}-${a.title}-${a.at}-${i}`}>
+            <Link href={"href" in a ? a.href : `/nest/${a.nestId}`} className="block border-b border-[#f2f2f2] px-[24px] py-[14px]">
               <span className="flex items-center gap-[8px] text-[12px] leading-[16px] text-[#999]">
-                <span className="shrink-0 rounded-[4px] bg-[#f4f1ff] px-[6px] py-[1px] text-[#6e5cff]">
-                  {a.kind === "chat" ? "채팅" : "투표"}
-                </span>
+                <span className="shrink-0 rounded-[4px] bg-[#f4f1ff] px-[6px] py-[1px] text-[#6e5cff]">{KIND_NAME[a.kind]}</span>
                 <span className="min-w-0 flex-1 truncate">{a.title}</span>
-                <span className="shrink-0">{postTime(a.at)}</span>
+                {a.at && <span className="shrink-0">{postTime(a.at)}</span>}
               </span>
               <span className={`mt-[6px] line-clamp-2 block text-[15px] leading-[21px] ${dim ? "text-[#aaa]" : "text-[#222]"}`}>
                 {text}
@@ -283,7 +359,7 @@ function Badge({ earned }: { earned: boolean }) {
             모이 배지 {earned ? "· 받았어요" : ""}
           </span>
           <span className="mt-[4px] block text-[13px] leading-[18px] text-[#888]">
-            최근 30일 동안 내 채팅이 모이를 10개 넘게 받으면 채팅 닉네임 옆에 붙어요.
+            최근 30일 모이가 많은 사람(모이를 모은 사람 15명 가운데 1명꼴)에게 붙어요. 모이는 리포트 끝 모이 받기 · 출석 · 투표 · 내 채팅이 받은 공감(하루 10개까지)으로 모아요.
           </span>
         </span>
       </div>
@@ -324,6 +400,7 @@ function EditSheet({
       setError("바꾸지 못했어요. 잠시 뒤 다시 해 주세요.");
       return;
     }
+    if (!res.avatar) return;
     rememberMyAvatar(res.nickname, res.avatar);
     forgetJoinState();
     onSaved(res.avatar);

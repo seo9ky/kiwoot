@@ -318,11 +318,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         try:
             if r["source"] == "sec":
                 if not agent:
-                    sys.exit("SEC_USER_AGENT 값이 없어요. 석이가 저장소 맨 위 .env에 넣어요.")
+                    sys.exit("SEC_USER_AGENT 값이 없어요. 관리자가 저장소 맨 위 .env에 넣어요.")
                 text = sec_text(r, urllib_fetch, agent)
             else:
                 if not dart_key:
-                    sys.exit("DART_API_KEY 값이 없어요. 석이가 저장소 맨 위 .env에 넣어요.")
+                    sys.exit("DART_API_KEY 값이 없어요. 관리자가 저장소 맨 위 .env에 넣어요.")
                 text = dart_text(r, urllib_fetch, dart_key)
         except (RuntimeError, OSError) as e:
             missing += 1

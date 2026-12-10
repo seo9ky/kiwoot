@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { getSupabaseBrowser } from "./supabase-browser";
-import { isFaceKey } from "./room";
-import { storageGet, storageSet } from "./safe-storage";
+import { DEFAULT_AVATAR_KEY, isFaceKey } from "./room";
+import { storageGet, storageRemove, storageSet } from "./safe-storage";
 
 // 채팅 줄 얼굴(12/7): 가입할 때 고른 그림을 닉네임으로 찾아 둬요(DB 변경 26번 profile_avatars()).
 // 화면 여러 곳이 같은 닉네임을 물어도 한 번만 묻고, 모아서 한 번에 물어요.
@@ -36,7 +36,7 @@ async function flush() {
   for (const n of names) cache.set(n, null);
   if (!error && Array.isArray(data)) {
     for (const row of data as { nickname: string; avatar: string | null }[])
-      if (isFaceKey(row.avatar)) cache.set(row.nickname, row.avatar);
+      if (isFaceKey(row.avatar) || row.avatar === DEFAULT_AVATAR_KEY) cache.set(row.nickname, row.avatar);
   }
   notify();
 }
@@ -64,9 +64,11 @@ export function useChosenAvatar(nickname: string | null | undefined): string | n
 }
 
 // 가입을 마친 이 브라우저의 내 그림. 다른 사람 화면은 DB에서 읽어요.
-export function rememberMyAvatar(nickname: string, key: string) {
-  storageSet(MY_AVATAR_KEY, key);
-  cache.set(nickname, key);
+// 그림을 고르지 않고 가입하면(key null) 이 브라우저의 옛 그림을 지우고 기본 그림으로 둬요(12/10).
+export function rememberMyAvatar(nickname: string, key: string | null) {
+  if (key) storageSet(MY_AVATAR_KEY, key);
+  else storageRemove(MY_AVATAR_KEY);
+  cache.set(nickname, key ?? DEFAULT_AVATAR_KEY);
   notify();
 }
 

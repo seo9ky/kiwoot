@@ -5,7 +5,7 @@ report/CLAUDE.md '키움 주가 받기'의 (3) "장 마감 뒤 하루 한 번 �
 
 하는 일 (차례대로)
     1. 지수 일봉(코스피·코스닥): DB의 마지막 날 10일 앞부터 받아 덮어써요.
-    2. 국내 종목 일봉: 종목마다 DB의 마지막 날부터 이어 받아요(load_daily.load_stock과 같음. 수정주가가 바뀐 종목은 처음부터).
+    2. 국내 · 미국 종목 일봉(미국은 12/10부터, 지수 대신 SPY): 종목마다 DB의 마지막 날부터 이어 받아요(load_daily.load_stock과 같음. 수정주가가 바뀐 종목은 처음부터).
     3. 과거 반응(reactions): 전체를 다시 계산해요. 이틀 창이 끝나지 않아 '근거 부족'이던 발언이 이때 판정돼요.
        바뀐 줄 수를 '전 → 후' 판정별로 찍어요.
     4. 지금 열린 둥지(닫히지 않았고 닫힐 시각 전)를 다시 채워요. 웹에 바로 보여요.
@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from report.build import Engine, domestic_by_sector, prepare, run_nest, run_reactions, select_all  # noqa: E402
+from report.build import Engine, prepare, run_nest, run_reactions, select_all, stocks_by_sector  # noqa: E402
 from report.common import Rest, load_root_env  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -96,10 +96,10 @@ def last_date(rest: Rest, table: str, filters: Dict[str, str]) -> Optional[str]:
 
 
 def update_prices(rest: Rest, until: dt.date) -> int:
-    """1·2단계: 지수와 국내 종목 일봉. 실패한 종목 수를 돌려줘요."""
+    """1·2단계: 지수(코스피 · 코스닥 · 미국 SPY)와 국내 · 미국 종목 일봉. 실패한 종목 수를 돌려줘요."""
     from report.kiwoom.client import Kiwoom, KiwoomError
-    from report.kiwoom.daily import INDEX_CODES, INDEX_SPEC, fetch_daily
-    from report.kiwoom.load_daily import DEFAULT_SINCE, load_stock, pick, read_stocks
+    from report.kiwoom.daily import INDEX_CODES, INDEX_SPEC, US_INDEX_NAME, fetch_daily
+    from report.kiwoom.load_daily import DEFAULT_SINCE, load_stock, load_us_index, pick, read_stocks
 
     kiwoom = Kiwoom.from_env()
     # 1. 지수: 가벼워서 마지막 날 앞 며칠을 다시 받아 덮어써요
@@ -111,8 +111,16 @@ def update_prices(rest: Rest, until: dt.date) -> int:
             rest.upsert("index_daily", [{"index_code": name, "trade_date": r["trade_date"].isoformat(), "close": r["close"]}
                                         for r in rows], "index_code,trade_date")
         print(f"  지수 {name}: {since}~{until} {len(rows)}일")
-    # 2. 종목: 종목마다 DB의 마지막 날부터 이어 받아요. 한 종목이 실패해도 다음 종목으로
-    stocks = pick(read_stocks(), None, None)
+    # 1-2. 미국 지수 대신 SPY(가안). 실패해도 국내는 이어서 받아요
+    last = last_date(rest, "index_daily", {"index_code": f"eq.{US_INDEX_NAME}"})
+    since = max(DEFAULT_SINCE, dt.date.fromisoformat(last) - dt.timedelta(days=INDEX_OVERLAP_DAYS)) if last else DEFAULT_SINCE
+    try:
+        print(f"  미국 지수 대신 {US_INDEX_NAME}: {since}~{until} {load_us_index(kiwoom, rest, since, until)}일")
+    except (KiwoomError, RuntimeError, OSError) as e:
+        print(f"  미국 지수 대신 {US_INDEX_NAME} 실패: {e}")
+    # 2. 종목(국내 다음 미국): 종목마다 DB의 마지막 날부터 이어 받아요. 한 종목이 실패해도 다음 종목으로
+    all_stocks = read_stocks()
+    stocks = pick(all_stocks, None, None) + pick(all_stocks, None, None, "해외")
     failed = 0
     for i, stock in enumerate(stocks, 1):
         try:
@@ -162,7 +170,7 @@ def main(argv: Optional[List[str]] = None) -> int:
               for r in select_all(rest, "reactions", {"select": "statement_id,stock_id,verdict"}, key="statement_id,stock_id")}
     statements, index, cal = prepare(rest)
     engine = Engine(rest, statements, cal, index)
-    stocks = domestic_by_sector()
+    stocks = stocks_by_sector()
     tally = run_reactions(engine, stocks)
     after = select_all(rest, "reactions", {"select": "statement_id,stock_id,verdict"}, key="statement_id,stock_id")
     changes = verdict_changes(before, after)

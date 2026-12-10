@@ -2,24 +2,39 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { checkJoinNickname, joinCommunity, type NickCheck } from "@/app/join/actions";
 import { PrivacyDoc, TermsDoc } from "@/components/join/docs";
 import { rememberMyAvatar } from "@/lib/avatars";
 import { forgetJoinState, joinState } from "@/lib/join";
 import { saveNickname } from "@/lib/nickname";
 import { NICKNAME_MAX, NICKNAME_TEXT } from "@/lib/nickname-text";
-import { faceSrc, PICKABLE_FACES } from "@/lib/room";
+import { DEFAULT_AVATAR_SRC, faceSrc, PICKABLE_FACES } from "@/lib/room";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
-// 커뮤니티 가입(12/7 석이 요청). 피그마 '②-1 동의 내용'(가입 4-1 · 4-2)을 먼저 받고
-// '② 커뮤니티 가입'(가입 1~6)으로 이어져요. 등록을 마치고 '확인'을 누르면 04 커뮤니티 탭으로 돌아가요.
+// 커뮤니티 가입(12/7 석이 요청). 12/10 석이 요청으로 순서를 바꿨어요:
+// 프로필(그림은 골라도 되고 안 골라도 됨) → 대표 계좌 → 커뮤니티 이용동의 → 이용약관 → 개인(신용)정보 동의서
+// → '프로필을 등록하시겠습니까?' → 등록 완료(내 프로필 바로가기 · 키무새 인사). '확인'을 누르면 04 커뮤니티 탭으로 돌아가요.
+// 동의서 두 화면은 끝까지 내려야 '동의'가 눌려요. 버튼 위는 흐리게 가려요(실제 앱 동의서 모양).
+// 12/10 석이 요청: 화면마다 왼쪽 위 뒤로, 이용동의 필수 항목 셋은 하나씩 켜고 끄기(처음에는 모두 켜짐).
 // 피그마와 다른 점(석이 요청): 위 진행 막대 없음, 그림은 새 얼굴 21장에서 고름, 동의는 버튼을 눌러야 넘어감,
 // 동의서 로고 자리에 키움증권 로고, '가안 · 준법 검토 전' 표시 없음(동의 글은 준법 검토 전, docs/decisions.md).
 // 가입 7 프로필 홈은 04 머리 줄의 사람 아이콘에서 들어가요(/profile, 12/7 석이가 정함).
 
-type Step = "terms" | "privacy" | "profile" | "account" | "agree" | "done";
+type Step = "profile" | "account" | "agree" | "terms" | "privacy" | "done";
 type Doc = "terms" | "privacy";
+// 이용동의 화면의 필수 항목 셋(12/10 석이 요청: 하나씩 누르고 풀 수 있게, 처음에는 셋 다 동의한 채로 시작).
+// 개인(신용)정보 두 항목은 같은 동의서(4-2)를 봐요.
+type Item = "terms" | "privacyCollect" | "privacyProvide";
+const ITEMS: { key: Item; doc: Doc; label: string }[] = [
+  { key: "terms", doc: "terms", label: "커뮤니티 이용 동의" },
+  { key: "privacyCollect", doc: "privacy", label: "개인(신용)정보 수집 · 이용 동의" },
+  { key: "privacyProvide", doc: "privacy", label: "개인(신용)정보 제공 동의" },
+];
+const ITEMS_OF: Record<Doc, Item[]> = {
+  terms: ["terms"],
+  privacy: ["privacyCollect", "privacyProvide"],
+};
 
 const NAVY = "bg-[#001e5a]";
 const BACK_TO = "/community";
@@ -30,12 +45,19 @@ function Shell({
   right,
   children,
   bottom,
+  bodyRef,
+  onScroll,
+  fade,
 }: {
   title?: string;
   left?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   bottom: ReactNode;
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  onScroll?: () => void;
+  /** 버튼 위를 흐리게 가려요(동의서 화면) */
+  fade?: boolean;
 }) {
   return (
     <main className="flex h-dvh w-full flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)]">
@@ -46,26 +68,27 @@ function Shell({
         )}
         <span className="absolute right-[8px] top-0">{right}</span>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {children}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={bodyRef}
+          onScroll={onScroll}
+          className={`h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${fade ? "pb-[40px]" : ""}`}
+        >
+          {children}
+        </div>
+        {fade && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[64px] bg-gradient-to-b from-white/0 via-white/70 to-white backdrop-blur-[3px] [mask-image:linear-gradient(to_bottom,transparent,black_60%)]"
+          />
+        )}
       </div>
-      <div className="shrink-0 border-t border-[#f0f0f2] px-[20px] pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[8px]">
+      <div
+        className={`shrink-0 px-[20px] pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[8px] ${fade ? "" : "border-t border-[#f0f0f2]"}`}
+      >
         {bottom}
       </div>
     </main>
-  );
-}
-
-function IconButton({ label, src, onClick }: { label: string; src: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="flex size-[44px] items-center justify-center rounded-[12px]"
-    >
-      <img src={src} alt="" className="size-[24px]" />
-    </button>
   );
 }
 
@@ -111,29 +134,45 @@ function Title({ children, sub }: { children: ReactNode; sub: string }) {
   );
 }
 
-const CLOSE = "/figma/06/icon-close-24.svg";
-const BACK = "/figma/03/icon-back.svg";
+// 시연용 대표 계좌번호(12/10 석이 요청): 지어낸 숫자 일부를 *로 가린 모양이에요. 실제 계좌가 아니에요.
+const DEMO_ACCOUNT = "52**-**71[위탁종합]";
 
-// ②-1 동의 화면(약관 · 동의서). 가입 4에서 항목을 눌러 다시 볼 때도 같은 화면이에요.
+// ②-1 동의 화면(약관 · 동의서). 이용동의 화면에서 항목을 눌러 다시 볼 때도 같은 화면이에요.
+// 끝까지 내려야 '동의'가 눌려요(12/10 석이 요청). 글이 짧아 내릴 것이 없으면 처음부터 눌려요. 이미 동의한 글도 그래요.
 function DocScreen({
   doc,
+  agreedBefore,
   onAgree,
-  onDisagree,
-  onClose,
+  onBack,
 }: {
   doc: Doc;
+  agreedBefore: boolean;
   onAgree: () => void;
-  onDisagree: () => void;
-  onClose: () => void;
+  onBack: () => void;
 }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [read, setRead] = useState(agreedBefore);
+  const check = () => {
+    const el = body.current;
+    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 12) setRead(true);
+  };
+  useEffect(() => {
+    const t = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(t);
+  }, []);
   return (
     <Shell
       title={doc === "terms" ? "커뮤니티 이용 동의" : "개인(신용)정보 수집 · 이용 동의"}
-      right={<IconButton label="닫기" src={CLOSE} onClick={onClose} />}
+      bodyRef={body}
+      onScroll={read ? undefined : check}
+      fade
       bottom={
         <div className="flex gap-[8px]">
-          <Secondary onClick={onDisagree}>미동의</Secondary>
-          <Primary onClick={onAgree}>동의</Primary>
+          <Secondary onClick={onBack}>이전</Secondary>
+          <Primary onClick={onAgree} disabled={!read}>
+            확인
+          </Primary>
+          {!read && <span className="sr-only">글을 끝까지 내리면 동의할 수 있어요.</span>}
         </div>
       }
     >
@@ -156,8 +195,22 @@ function nickText(r: Extract<NickCheck, { ok: false }>): string {
 
 export function JoinFlow() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("terms");
-  const [agreed, setAgreed] = useState({ terms: false, privacy: false });
+  const [step, setStep] = useState<Step>("profile");
+  // 필수 항목 체크(처음에는 셋 다 동의). 동의서를 끝까지 읽었는지(read)는 따로 둬요: 읽은 글은 다시 열 때 바로 '동의'가 눌려요.
+  const [checked, setChecked] = useState<Record<Item, boolean>>({
+    terms: true,
+    privacyCollect: true,
+    privacyProvide: true,
+  });
+  const [read, setRead] = useState<Record<Doc, boolean>>({ terms: false, privacy: false });
+  // 대표 계좌는 처음에 골라진 채예요. 다시 누르면 풀려요(12/10 석이 요청).
+  const [account, setAccount] = useState(true);
+  const setDocChecked = (doc: Doc, on: boolean) =>
+    setChecked((c) => {
+      const next = { ...c };
+      for (const k of ITEMS_OF[doc]) next[k] = on;
+      return next;
+    });
   const [viewing, setViewing] = useState<Doc | null>(null);
   const [nickname, setNickname] = useState("");
   const [lockedName, setLockedName] = useState<string | null>(null);
@@ -166,7 +219,7 @@ export function JoinFlow() {
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ nickname: string; avatar: string } | null>(null);
+  const [result, setResult] = useState<{ nickname: string; avatar: string | null } | null>(null);
   const seq = useRef(0);
 
   // 이미 가입했으면 04로 돌려보내고, 채팅 · 투표로 프로필만 있던 사람은 그 닉네임을 그대로 써요.
@@ -210,7 +263,7 @@ export function JoinFlow() {
   }
 
   async function register() {
-    if (nick.kind !== "ok" || !avatar || saving) return;
+    if (nick.kind !== "ok" || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -242,38 +295,89 @@ export function JoinFlow() {
     }
   }
 
-  // ②-1 · 가입 4에서 연 동의 화면
+  // 등록 확인 창(12/10, 실제 앱 '프로필을 등록하시겠습니까?' 모양). 동의서 두 번째 화면 위에 떠요.
+  const confirmBox = confirm && (
+    <div
+      role="dialog"
+      aria-modal
+      aria-labelledby="join-confirm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-[36px]"
+    >
+      <div className="w-full max-w-[368px] rounded-[24px] bg-white px-[24px] pb-[24px] pt-[30px]">
+        <h2 id="join-confirm" className="text-[21px] font-bold leading-[1.35] text-[#222]">
+          프로필을 등록하시겠습니까?
+        </h2>
+        <p className="mt-[12px] text-[16px] leading-[1.5] text-[#555]">
+          [내 프로필]에서 프로필 그림을 바꿀 수 있어요. 닉네임은 바꿀 수 없어요.
+        </p>
+        {error && (
+          <p role="alert" className="mt-[8px] text-[13px] leading-[1.4] text-[#e5336d]">
+            {error}
+          </p>
+        )}
+        <div className="mt-[28px] flex gap-[8px]">
+          <button
+            type="button"
+            onClick={() => setConfirm(false)}
+            className="h-[52px] w-[104px] shrink-0 rounded-[14px] bg-[#e5e6ea] text-[17px] font-bold text-[#222]"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={register}
+            disabled={saving}
+            className={`h-[52px] flex-1 rounded-[14px] text-[17px] font-bold text-white disabled:opacity-60 ${NAVY}`}
+          >
+            {saving ? "등록하는 중…" : "확인"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const askConfirm = () => {
+    setError(null);
+    setConfirm(true);
+  };
+
+  // 이용동의 화면에서 연 동의 화면(viewing) · 이용동의 다음의 동의서 두 화면(terms → privacy)
   if (step === "terms" || step === "privacy" || viewing) {
     const doc: Doc = viewing ?? (step === "terms" ? "terms" : "privacy");
     return (
-      <DocScreen
-        key={doc}
-        doc={doc}
-        onClose={viewing ? () => setViewing(null) : leave}
-        onDisagree={() => {
-          if (viewing) {
-            setAgreed((a) => ({ ...a, [doc]: false }));
-            setViewing(null);
-          } else leave();
-        }}
-        onAgree={() => {
-          setAgreed((a) => ({ ...a, [doc]: true }));
-          if (viewing) setViewing(null);
-          else setStep(doc === "terms" ? "privacy" : "profile");
-        }}
-      />
+      <>
+        <DocScreen
+          key={`${doc}-${viewing ? "view" : "step"}`}
+          doc={doc}
+          agreedBefore={read[doc]}
+          onBack={
+            viewing
+              ? () => setViewing(null)
+              : () => setStep(doc === "terms" ? "agree" : "terms")
+          }
+          onAgree={() => {
+            setDocChecked(doc, true);
+            setRead((r) => ({ ...r, [doc]: true }));
+            if (viewing) setViewing(null);
+            else if (doc === "terms") setStep("privacy");
+            else askConfirm();
+          }}
+        />
+        {!viewing && confirmBox}
+      </>
     );
   }
 
   if (step === "profile") {
-    const ready = nick.kind === "ok" && avatar !== null;
+    // 그림은 고르지 않아도 돼요(12/10 석이 요청). 그러면 기본 프로필 그림이에요.
+    const ready = nick.kind === "ok";
     return (
       <Shell
-        right={<IconButton label="닫기" src={CLOSE} onClick={leave} />}
         bottom={
-          <div className="flex">
+          <div className="flex gap-[8px]">
+            <Secondary onClick={leave}>이전</Secondary>
             <Primary disabled={!ready} onClick={() => setStep("account")}>
-              다음
+              확인
             </Primary>
           </div>
         }
@@ -286,7 +390,7 @@ export function JoinFlow() {
         <div className="mt-[24px] flex justify-center">
           <img
             src={avatar ? faceSrc(avatar) : "/figma/06/avatar-hidden.svg"}
-            alt={avatar ? "고른 프로필 그림" : "프로필 그림을 아직 고르지 않았어요"}
+            alt={avatar ? "고른 프로필 그림" : "기본 프로필 그림"}
             className="size-[96px] rounded-full bg-[#e9e9ee] object-cover"
           />
         </div>
@@ -305,7 +409,7 @@ export function JoinFlow() {
                   role="radio"
                   aria-checked={on}
                   aria-label={`새 얼굴 ${i + 1}번`}
-                  onClick={() => setAvatar(key)}
+                  onClick={() => setAvatar(on ? null : key)}
                   className={`relative aspect-square w-full rounded-full ${on ? "ring-[3px] ring-[#2d82fb] ring-offset-2" : ""}`}
                 >
                   <img src={faceSrc(key)} alt="" className="size-full rounded-full object-cover" />
@@ -373,135 +477,103 @@ export function JoinFlow() {
   }
 
   if (step === "account") {
+    // 대표 계좌(12/10 석이 요청: 실제 앱 화면처럼 체크 아이콘, 눌러서 고르고 풀 수 있음). 고른 계좌가 있어야 '확인'이 눌려요.
     return (
       <Shell
-        left={<IconButton label="이전" src={BACK} onClick={() => setStep("profile")} />}
         bottom={
           <div className="flex gap-[8px]">
             <Secondary onClick={() => setStep("profile")}>이전</Secondary>
-            <Primary onClick={() => setStep("agree")}>확인</Primary>
+            <Primary disabled={!account} onClick={() => setStep("agree")}>
+              확인
+            </Primary>
           </div>
         }
       >
-        <Title sub="커뮤니티에서 보여 줄 투자 정보와 활동 내역의 기준이 되는 계좌예요. 바꾸면 반영되는 데 1분쯤 걸려요.">
-          대표 계좌를 선택해 주세요
+        <Title sub="커뮤니티 내 투자정보와 활동내역의 기준 계좌로 사용돼요. 대표계좌 변경 시 반영되는데 1분 정도 소요돼요.">
+          대표 계좌를 선택해주세요
         </Title>
-        <div className="mt-[28px] px-[24px]">
-          <p className="text-[14px] text-[#555]">계좌 선택</p>
-          {/* 시연용: 실제 계좌를 읽지 않아요. 계좌 번호 자리만 둬요(피그마 가입 3). */}
-          <div
+        <div className="mt-[40px] px-[24px]">
+          <p className="text-[15px] font-medium text-[#333]">계좌선택</p>
+          {/* 시연용: 실제 계좌를 읽지 않아요. 계좌번호는 지어낸 숫자를 *로 가린 모양이에요(DEMO_ACCOUNT). */}
+          <button
+            type="button"
             role="radio"
-            aria-checked
-            className="mt-[10px] flex items-center rounded-[12px] border-[1.5px] border-[#2d82fb] px-[20px] py-[16px]"
+            aria-checked={account}
+            onClick={() => setAccount((a) => !a)}
+            className={`mt-[12px] flex w-full items-center rounded-[16px] border-[1.5px] px-[20px] py-[16px] text-left ${account ? "border-[#3f7be8]" : "border-[#e2e2e6]"}`}
           >
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] text-[#777]">키움증권</p>
-              <p className="mt-[2px] text-[17px] font-bold text-[#222]">
-                시연용 계좌 [위탁종합]
-              </p>
-            </div>
-            <span aria-hidden className="text-[22px] font-bold text-[#2d82fb]">
-              ✓
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] text-[#666]">키움증권</span>
+              <span className="mt-[2px] block text-[19px] font-bold text-[#333]">{DEMO_ACCOUNT}</span>
             </span>
-          </div>
+            <CheckMark on={account} size={26} />
+          </button>
         </div>
       </Shell>
     );
   }
 
   if (step === "agree") {
-    const items: { key: Doc; label: string }[] = [
-      { key: "terms", label: "커뮤니티 이용 동의" },
-      { key: "privacy", label: "개인(신용)정보 수집 · 이용 동의" },
-      { key: "privacy", label: "개인(신용)정보 제공 동의" },
-    ];
+    // 필수 항목 셋을 하나씩 누르거나 풀 수 있어요(12/10 석이 요청, 실제 앱 화면처럼 줄 앞 체크 아이콘). 처음에는 셋 다 동의한 채예요.
+    // 줄 글자를 누르면 그 동의서를 봐요. '확인'은 셋 다 동의했을 때만 눌리고, 동의서 두 화면(4-1 → 4-2)을 차례로 본 뒤 등록 확인이에요.
+    const all = ITEMS.every((it) => checked[it.key]);
+    const toggle = (k: Item) => setChecked((c) => ({ ...c, [k]: !c[k] }));
     return (
       <>
         <Shell
-          right={<IconButton label="닫기" src={CLOSE} onClick={leave} />}
           bottom={
-            <div className="flex">
-              <Primary
-                onClick={() => {
-                  setAgreed({ terms: true, privacy: true });
-                  setError(null);
-                  setConfirm(true);
-                }}
-              >
-                전체동의
-              </Primary>
+            <div className="flex flex-col gap-[8px]">
+              {!all && (
+                <p role="status" className="text-center text-[13px] leading-[1.4] text-[#e5336d]">
+                  필수 항목에 모두 동의해야 다음으로 넘어갈 수 있어요.
+                </p>
+              )}
+              <div className="flex gap-[8px]">
+                <Secondary onClick={() => setStep("account")}>이전</Secondary>
+                <Primary disabled={!all} onClick={() => setStep("terms")}>
+                  확인
+                </Primary>
+              </div>
             </div>
           }
         >
-          <Title sub="커뮤니티에 참여하려면 필수 항목에 동의해야 해요.">커뮤니티 이용동의</Title>
-          <ul className="mx-[24px] mt-[28px] rounded-[16px] border border-[#e6e6ea] px-[16px] py-[6px]">
-            {items.map((it) => (
-              <li key={it.label}>
+          <Title sub="커뮤니티 참여를 위해 필수 항목에 대한 동의가 필요해요.">커뮤니티 이용동의</Title>
+          <ul className="mx-[24px] mt-[40px] rounded-[16px] border border-[#e2e2e6] px-[16px] py-[8px]">
+            {ITEMS.map((it) => (
+              <li key={it.key} className="flex h-[44px] items-center gap-[4px] text-[16px]">
                 <button
                   type="button"
-                  onClick={() => setViewing(it.key)}
-                  className="flex h-[44px] w-full items-center gap-[8px] text-left text-[14px]"
+                  role="checkbox"
+                  aria-checked={checked[it.key]}
+                  aria-label={`[필수] ${it.label}`}
+                  onClick={() => toggle(it.key)}
+                  className="-ml-[6px] flex size-[36px] shrink-0 items-center justify-center"
                 >
-                  <span
-                    aria-label={agreed[it.key] ? "동의함" : "동의 안 함"}
-                    className={`w-[18px] text-center text-[15px] font-bold ${agreed[it.key] ? "text-[#2d82fb]" : "text-[#ccc]"}`}
-                  >
-                    ✓
-                  </span>
-                  <span className="text-[#e5336d]">[필수]</span>
-                  <span className="min-w-0 flex-1 truncate text-[#222]">{it.label}</span>
-                  <span aria-hidden className="text-[18px] text-[#aaa]">
-                    ›
-                  </span>
+                  <CheckMark on={checked[it.key]} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewing(it.doc)}
+                  aria-label={`${it.label} 보기`}
+                  className="flex h-full min-w-0 flex-1 items-center gap-[8px] text-left"
+                >
+                  <span className="text-[#a8456b]">[필수]</span>
+                  <span className="min-w-0 flex-1 truncate text-[#333]">{it.label}</span>
+                  <svg width="9" height="16" viewBox="0 0 9 16" fill="none" aria-hidden className="shrink-0">
+                    <path d="m1 1 7 7-7 7" stroke="#666" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </button>
               </li>
             ))}
           </ul>
         </Shell>
-        {confirm && (
-          <div
-            role="dialog"
-            aria-modal
-            aria-labelledby="join-confirm"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-[48px]"
-          >
-            <div className="w-full max-w-[344px] rounded-[24px] bg-white px-[24px] pb-[24px] pt-[28px]">
-              <h2 id="join-confirm" className="text-[20px] font-bold text-[#222]">
-                프로필을 등록할까요?
-              </h2>
-              <p className="mt-[8px] text-[15px] leading-[1.5] text-[#777]">
-                등록한 뒤에는 닉네임을 바꿀 수 없어요.
-              </p>
-              {error && (
-                <p role="alert" className="mt-[8px] text-[13px] leading-[1.4] text-[#e5336d]">
-                  {error}
-                </p>
-              )}
-              <div className="mt-[24px] flex gap-[8px]">
-                <button
-                  type="button"
-                  onClick={() => setConfirm(false)}
-                  className="h-[52px] w-[96px] shrink-0 rounded-[12px] bg-[#ececf0] text-[16px] font-bold text-[#222]"
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  onClick={register}
-                  disabled={saving}
-                  className={`h-[52px] flex-1 rounded-[12px] text-[16px] font-bold text-white disabled:opacity-60 ${NAVY}`}
-                >
-                  {saving ? "등록하는 중…" : "확인"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {confirmBox}
       </>
     );
   }
 
-  // 가입 6 · 등록 완료 → '확인'은 04 커뮤니티 탭으로(12/7 석이 요청, 피그마는 둥지 채팅으로)
+  // 가입 6 · 등록 완료 → '확인'은 04 커뮤니티 탭으로(12/7 석이 요청, 피그마는 둥지 채팅으로).
+  // 12/10 석이 요청: 실제 앱처럼 그림 아래 '내 프로필 >' 바로가기, 그 아래 키무새 인사(정해 둔 문장).
   return (
     <Shell
       bottom={
@@ -515,24 +587,68 @@ export function JoinFlow() {
         <br />
         완료되었어요.
       </h2>
-      <div className="mt-[44px] flex flex-col items-center">
+      <div className="mt-[40px] flex flex-col items-center">
         {result && (
           <>
             <img
-              src={faceSrc(result.avatar)}
+              src={result.avatar ? faceSrc(result.avatar) : DEFAULT_AVATAR_SRC}
               alt=""
-              className="size-[96px] rounded-full object-cover"
+              className="size-[104px] rounded-full object-cover ring-1 ring-[#e6e1f6]"
             />
             <p className="mt-[12px] text-[17px] font-bold text-[#222]">{result.nickname}</p>
           </>
         )}
+        <button
+          type="button"
+          onClick={() => router.replace("/profile")}
+          className="mt-[10px] flex h-[40px] items-center gap-[4px] px-[12px] text-[15px] text-[#444] active:opacity-60"
+        >
+          내 프로필
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden>
+            <path d="m1 1 6 6-6 6" stroke="#444" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </div>
-      <div className="mt-[36px] flex items-center justify-center gap-[8px] px-[24px]">
-        <img src="/figma/06/kimusae.svg" alt="키무새" className="size-[40px] rounded-full" />
-        <p className="rounded-[14px] bg-[#f4f1ff] px-[14px] py-[8px] text-[14px] text-[#222]">
-          반가워요! 이제 둥지에서 함께 이야기해요
-        </p>
-      </div>
+      <KimusaeHello nickname={result?.nickname ?? null} />
     </Shell>
+  );
+}
+
+// 체크 아이콘(12/10 석이 요청, 실제 앱 화면처럼 동그라미 없는 체크 선): 켜면 파랑, 끄면 연회색.
+function CheckMark({ on, size = 20 }: { on: boolean; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
+      <path
+        d="M4 12.5 9.5 18 20 6.5"
+        stroke={on ? "#3f7be8" : "#d4d4d8"}
+        strokeWidth={on ? 2.6 : 2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// 키무새 인사(12/10 석이 요청). 키무새의 말은 정해 둔 문장으로만 해요(루트 CLAUDE.md 4절).
+function KimusaeHello({ nickname }: { nickname: string | null }) {
+  const lines = [
+    nickname ? `${nickname}님, 둥지에 오신 걸 반가워요!` : "둥지에 오신 걸 반가워요!",
+    "정부 발언이 나오면 둥지가 24시간 열려요.",
+    "비슷한 발언 뒤 종목이 어떻게 움직였는지 건수로 보고, 투표와 채팅으로 함께해 주세요.",
+  ];
+  return (
+    <section aria-label="키무새 인사" className="mx-[24px] mt-[36px] mb-[24px] rounded-[20px] bg-[#f4f1ff] px-[18px] pb-[18px] pt-[16px]">
+      <div className="flex items-center gap-[8px]">
+        <img src="/figma/06/kimusae.svg" alt="" className="size-[36px] rounded-full bg-white" />
+        <span className="text-[15px] font-bold text-[#2d2b69]">키무새</span>
+      </div>
+      <div className="mt-[10px] flex flex-col items-start gap-[6px]">
+        {lines.map((t) => (
+          <p key={t} className="rounded-[14px] rounded-tl-[4px] bg-white px-[14px] py-[9px] text-[15px] leading-[1.45] text-[#222]">
+            {t}
+          </p>
+        ))}
+      </div>
+    </section>
   );
 }

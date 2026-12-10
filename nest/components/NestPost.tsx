@@ -1,14 +1,15 @@
-import { DemoBadge } from "@/components/Notice";
+import Link from "next/link";
 import { FollowButton } from "@/components/FollowButton";
 import { PostActions } from "@/components/PostActions";
-import { postTime } from "@/lib/room";
+import { PostSourceProvider, SourceToggle } from "@/components/PostSource";
+import { PostMeta } from "@/components/PostMeta";
 import { sectorIcon } from "@/lib/sector-icons";
 
 // 제목 앞에는 발언한 정부의 나라를 붙여요: '한국, …' · '미국, …'(12/7 석이 요청). 나라를 모르면(시연용 둥지) 붙이지 않아요.
 const COUNTRY_NAME = { KR: "한국", US: "미국" } as const;
 
 // 05 '키무새 게시물'(피그마 05 발언 카드). 작성자 줄 → 제목 → 요약 → 출처 → 관련 섹터.
-// 조회수는 DB에 없어서 넣지 않았어요(지어낸 숫자를 쓰지 않아요). 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7).
+// 작성자 줄 아래 시각 · 조회수는 PostMeta(12/10: 열린 둥지는 '몇 전', 조회수는 DB 변경 38번 nest_views). 섹터 칩 앞에는 피그마 섹터 그림(18px)을 둬요(12/7).
 export function NestPost({
   nestId,
   title,
@@ -18,7 +19,6 @@ export function NestPost({
   sourceUrl,
   sectors,
   open,
-  isDemo,
   country,
 }: {
   nestId: number;
@@ -29,7 +29,6 @@ export function NestPost({
   sourceUrl: string | null;
   sectors: string[];
   open: boolean;
-  isDemo: boolean;
   country: "KR" | "US" | null;
 }) {
   const bullets = [
@@ -41,113 +40,114 @@ export function NestPost({
   ];
 
   return (
-    <article className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] py-[20px] tracking-[-0.02em] max-[400px]:px-[16px]">
-      <div className="flex items-center gap-[10px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/06/kimusae.svg"
-          alt=""
-          className="size-[40px] shrink-0 rounded-full"
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-          <div className="flex items-center gap-[6px]">
-            <span className="text-[16px] leading-[23px] font-bold text-[#222]">
-              키무새
-            </span>
-            <span className="flex items-center gap-[3px] rounded-[4px] bg-[#eef6ff] py-px pr-[5px] pl-[6px]">
-              <span className="text-[12px] leading-[17px] font-medium text-[#2d82fb]">
-                공식
-              </span>
-              <svg viewBox="0 0 10 10" className="size-[10px]" aria-hidden>
-                <circle cx="5" cy="5" r="5" fill="#2d82fb" />
-                <path
-                  d="M3 5.1 4.4 6.4 7 3.8"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-            {isDemo && <DemoBadge />}
+    <PostSourceProvider
+      nestId={nestId}
+      url={sourceUrl}
+      title={country ? `${COUNTRY_NAME[country]}, ${title}` : title}
+      summary={bullets}
+    >
+      <article className="flex flex-col gap-[8px] rounded-[26px] bg-white px-[25px] py-[20px] tracking-[-0.02em] max-[400px]:px-[16px]">
+        <div className="flex items-center gap-[10px]">
+          {/* 키무새 그림과 이름을 누르면 키무새 프로필(/kimusae)로 가요. 읽기 도구에는 이름 링크 하나만 읽혀요. */}
+          <Link
+            href="/kimusae"
+            aria-hidden
+            tabIndex={-1}
+            className="shrink-0 rounded-full active:opacity-70"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/figma/06/kimusae.svg"
+              alt=""
+              className="size-[40px] rounded-full"
+            />
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+            <div className="flex items-center gap-[6px]">
+              <Link
+                href="/kimusae"
+                aria-label="키무새 프로필 보기"
+                className="relative text-[16px] leading-[23px] font-bold text-[#222] after:absolute after:-inset-x-[4px] after:-inset-y-[8px] after:content-[''] active:opacity-70"
+              >
+                키무새
+              </Link>
+              <OfficialBadge />
+            </div>
+            <PostMeta nestId={nestId} openedAt={openedAt} open={open} />
           </div>
-          <span className="text-[14px] leading-[18px] text-[#999]">
-            {postTime(openedAt)}
-            {!open && " · 닫힌 둥지"}
-          </span>
+          <FollowButton />
         </div>
-        <FollowButton />
-      </div>
 
-      <h1 className="text-[20px] leading-[28px] font-bold break-keep text-[#222]">
-        {country ? `${COUNTRY_NAME[country]}, ${title}` : title}
-      </h1>
+        <h1 className="text-[20px] leading-[28px] font-bold break-keep text-[#222]">
+          {country ? `${COUNTRY_NAME[country]}, ${title}` : title}
+        </h1>
 
-      {bullets.map((b, i) => (
-        <p key={i} className="flex text-[16px] leading-[24px] text-[#222]">
-          <span className="w-[14px] shrink-0">•</span>
-          <span className="min-w-0 break-words">
-            {b}
-            {sourceUrl && i === bullets.length - 1 && (
-              <>
-                {" "}
-                <SourceLink href={sourceUrl} />
-              </>
-            )}
-          </span>
-        </p>
-      ))}
-
-      {sourceUrl && bullets.length === 0 && <SourceLink href={sourceUrl} />}
-
-      <div className="flex items-start justify-between gap-[8px]">
-        <ul className="flex min-w-0 flex-wrap gap-[6px]">
-          {sectors.map((s) => (
-            <li
-              key={s}
-              className="flex items-center gap-[4px] rounded-[14px] bg-[#f0ebfc] px-[10px] py-[5px] text-[14px] leading-[19px] font-medium text-[#6a42de]"
-            >
-              {sectorIcon(s) && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={sectorIcon(s)!}
-                  alt=""
-                  width={18}
-                  height={18}
-                  className="size-[18px] shrink-0"
-                />
+        {bullets.map((b, i) => (
+          <p key={i} className="flex text-[16px] leading-[24px] text-[#222]">
+            <span className="w-[14px] shrink-0">•</span>
+            <span className="min-w-0 break-words">
+              {b}
+              {sourceUrl && i === bullets.length - 1 && (
+                <>
+                  {" "}
+                  <SourceToggle />
+                </>
               )}
-              {s}
-            </li>
-          ))}
-        </ul>
-        <AiBadge />
-      </div>
+            </span>
+          </p>
+        ))}
 
-      <PostActions nestId={nestId} />
-    </article>
+        {sourceUrl && bullets.length === 0 && <SourceToggle />}
+
+        <div className="flex items-start justify-between gap-[8px]">
+          <ul className="flex min-w-0 flex-wrap gap-[6px]">
+            {sectors.map((s) => (
+              <li
+                key={s}
+                className="flex items-center gap-[4px] rounded-[14px] bg-[#f0ebfc] px-[10px] py-[5px] text-[14px] leading-[19px] font-medium text-[#6a42de]"
+              >
+                {sectorIcon(s) && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={sectorIcon(s)!}
+                    alt=""
+                    width={18}
+                    height={18}
+                    className="size-[18px] shrink-0"
+                  />
+                )}
+                {s}
+              </li>
+            ))}
+          </ul>
+          <AiBadge />
+        </div>
+
+        <PostActions nestId={nestId} open={open} />
+      </article>
+    </PostSourceProvider>
   );
 }
 
-// 출처 링크는 문장 뒤에 이어 붙어요. 한글은 글자마다 줄이 바뀔 수 있어서
-// 글자 사이에 단어 잇기 문자(U+2060)를, 띄어쓰기 자리에 줄 안 바뀌는 공백을 넣어
-// 링크가 "원 / 문"처럼 갈라지지 않고 늘 한 덩어리로 다음 줄에 가요.
-const SOURCE_TEXT = Array.from("원문 보기 >")
-  .map((c) => (c === " " ? "\u00a0" : c))
-  .join("\u2060");
-
-function SourceLink({ href }: { href: string }) {
+// 키무새 이름 옆 '공식' 배지. 게시물 작성자 줄과 키무새 프로필이 같이 써요.
+export function OfficialBadge() {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="원문 보기"
-      className="relative text-[14px] leading-[19px] font-medium whitespace-nowrap text-[#6a42de] after:absolute after:inset-x-0 after:-inset-y-[12px] after:content-['']"
-    >
-      {SOURCE_TEXT}
-    </a>
+    <span className="flex shrink-0 items-center gap-[3px] rounded-[4px] bg-[#eef6ff] py-px pr-[5px] pl-[6px]">
+      <span className="text-[12px] leading-[17px] font-medium text-[#2d82fb]">
+        공식
+      </span>
+      <svg viewBox="0 0 10 10" className="size-[10px]" aria-hidden>
+        <circle cx="5" cy="5" r="5" fill="#2d82fb" />
+        <path
+          d="M3 5.1 4.4 6.4 7 3.8"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }
 

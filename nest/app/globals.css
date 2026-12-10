@@ -21,3 +21,181 @@ body {
     var(--font-noto-kr), -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
+
+/* 04 '손익금 상위 트레이더' 목록의 선: 왼쪽에서 오른쪽으로 그려져요(12/9 동동 요청, HostLists.tsx). 움직임을 줄인 기기에서는 바로 다 보여요. */
+@keyframes host-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.host-draw {
+  stroke-dasharray: 1;
+  animation: host-draw 1.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-draw {
+    animation: none;
+  }
+}
+
+/* 공유하기 → 카카오톡 '열기': 01 홈 화면의 카카오톡 아이콘 자리에서 화면이 커지며 열려요(12/9 동동 요청, HostMenuScreens.tsx). 움직임을 줄인 기기에서는 바로 다 보여요. */
+@keyframes host-app-open {
+  from {
+    transform: scale(0.16);
+    border-radius: 96px;
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(1);
+    border-radius: 0;
+    opacity: 1;
+  }
+}
+.host-app-open {
+  transform-origin: 16% 56%;
+  animation: host-app-open 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-app-open {
+    animation: none;
+  }
+}
+
+/* 공유하기 → SMS 보내기(12/10 동동 요청, HostMenuScreens.tsx의 SmsSent): 메시지가 아래 쓰던 자리에서 제자리로 올라오고, 그 뒤 '전송됨'이 떠요. 움직임을 줄인 기기에서는 바로 다 보여요. */
+@keyframes host-sms-send {
+  from {
+    transform: translateY(46vh) scale(0.92);
+    opacity: 0.3;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes host-sms-sent {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.host-sms-send {
+  transform-origin: 100% 100%;
+  animation: host-sms-send 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.host-sms-sent {
+  animation: host-sms-sent 0.25s ease-out 0.6s both;
+}
+/* 이어서 보낸 글: 입력 줄 쪽에서 짧게 올라와요. */
+@keyframes host-sms-more {
+  from {
+    transform: translateY(48px) scale(0.9);
+    opacity: 0.3;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.host-sms-more {
+  transform-origin: 100% 100%;
+  animation: host-sms-more 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.host-sms-more .host-sms-sent {
+  animation-delay: 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-sms-send,
+  .host-sms-more,
+  .host-sms-sent {
+    animation: none;
+  }
+}
+
+/* 키무새 로딩 화면(12/10 석이 요청, components/KimusaeLoading.tsx). 움직임을 줄인 기기에서는 모두 멈춰요. */
+@keyframes kimu-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4%); }
+}
+@keyframes kimu-head {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-7deg); }
+  60% { transform: rotate(4deg); }
+}
+@keyframes kimu-wing {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes kimu-rise {
+  0% { transform: translateY(30%); opacity: 0; }
+  25%, 70% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-40%); opacity: 0; }
+}
+@keyframes kimu-pop {
+  0%, 100% { transform: scale(0.6); opacity: 0; }
+  20%, 75% { transform: scale(1); opacity: 1; }
+}
+@keyframes kimu-grow {
+  0% { transform: scaleX(0); }
+  40%, 85% { transform: scaleX(1); }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes kimu-flip {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  40%, 60% { transform: translate(-18%, -26%) rotate(-10deg); }
+}
+@keyframes kimu-dot {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.kimu-anim {
+  animation-duration: var(--kimu-d, 1.6s);
+  animation-delay: var(--kimu-delay, 0s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kimu-anim {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+/* 로딩 화면은 0.35초 뒤에야 보여요(12/10 석이: 금방 바뀌는 전환에는 로딩 화면을 띄우지 않음). */
+@keyframes kimu-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.kimu-appear {
+  animation: kimu-appear 0.2s ease-out 0.35s both;
+}
+
+/* 종목방 미리보기 채팅(04 방 목록 · 종목 시트의 종목방 칸): 새 글이 오면 아래에서 올라와요(12/10 동동 요청). */
+@keyframes preview-roll {
+  from { transform: translateY(60%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.preview-roll {
+  animation: preview-roll 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-roll { animation: none; }
+}
+
+/* 키움 현재가 칸 깜빡임(12/10 석이 요청, 영웅문S#처럼): 값이 커지면 분홍, 작아지면 파랑 테두리가 0.5초 동안 사라져요.
+   같은 방향으로 이어 바뀌어도 다시 깜빡이게 같은 모양의 이름을 둘(-0 · -1) 번갈아 써요(components/community/quote-flash.ts). */
+@keyframes quote-flash-up-0 { from { box-shadow: inset 0 0 0 1.5px #e22d72; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+@keyframes quote-flash-up-1 { from { box-shadow: inset 0 0 0 1.5px #e22d72; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+@keyframes quote-flash-down-0 { from { box-shadow: inset 0 0 0 1.5px #1c4fde; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+@keyframes quote-flash-down-1 { from { box-shadow: inset 0 0 0 1.5px #1c4fde; } to { box-shadow: inset 0 0 0 1.5px transparent; } }
+.quote-flash-up-0 { animation: quote-flash-up-0 0.5s ease-out; }
+.quote-flash-up-1 { animation: quote-flash-up-1 0.5s ease-out; }
+.quote-flash-down-0 { animation: quote-flash-down-0 0.5s ease-out; }
+.quote-flash-down-1 { animation: quote-flash-down-1 0.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .quote-flash-up-0, .quote-flash-up-1, .quote-flash-down-0, .quote-flash-down-1 { animation: none; }
+}

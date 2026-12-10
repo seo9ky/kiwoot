@@ -14,6 +14,11 @@ import {
   reviewHeldVotes,
   reviewHeldVotesNest,
   reviewReportedChat,
+  reviewSuspension,
+  setCrowdEngine,
+  setElection,
+  slowNest,
+  startCrowdBurst,
   type OperatorResult,
 } from "./actions";
 
@@ -22,28 +27,45 @@ type Action =
   | "close"
   | "reopen"
   | "freeze"
+  | "slow"
   | "confirm"
   | "overturn"
   | "reportHide"
   | "reportKeep"
   | "appealAccept"
   | "appealReject"
+  | "suspendBan"
+  | "suspendRelease"
+  | "electionOn"
+  | "electionOff"
   | "heldNestClear"
-  | "heldNestExclude";
+  | "heldNestExclude"
+  | "crowdOn"
+  | "crowdOff"
+  | "burst";
 
 const RUN: Record<Action, (id: number) => Promise<OperatorResult>> = {
   open: openNest,
   close: closeNest,
   reopen: reopenNest,
   freeze: freezeNest,
+  slow: slowNest,
   confirm: (id) => reviewChat(id, "confirmed"),
   overturn: (id) => reviewChat(id, "overturned"),
   reportHide: (id) => reviewReportedChat(id, "hidden"),
   reportKeep: (id) => reviewReportedChat(id, "kept"),
   appealAccept: (id) => reviewAppeal(id, "accepted"),
   appealReject: (id) => reviewAppeal(id, "rejected"),
+  suspendBan: (id) => reviewSuspension(id, "ban"),
+  suspendRelease: (id) => reviewSuspension(id, "release"),
+  electionOn: () => setElection(true),
+  electionOff: () => setElection(false),
   heldNestClear: (id) => reviewHeldVotesNest(id, "cleared"),
   heldNestExclude: (id) => reviewHeldVotesNest(id, "excluded"),
+  // 가상 이용자 활동: id 자리에 세기 × 100을 넘겨요(100 = 세기 1).
+  crowdOn: (scalePct) => setCrowdEngine(true, scalePct / 100),
+  crowdOff: () => setCrowdEngine(false),
+  burst: startCrowdBurst,
 };
 
 // 서버 함수 부르기가 실패해도(연결 끊김 등) 화면이 멈추지 않게 결과로 바꿔요.

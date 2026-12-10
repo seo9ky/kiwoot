@@ -54,20 +54,19 @@ def kst_range(start: dt.date, end: dt.date) -> Tuple[dt.datetime, dt.datetime]:
     return lo, hi
 
 
-def date_range(start: dt.date, end: Optional[dt.date], now: dt.datetime,
-               hours: float = OPEN_HOURS) -> Tuple[dt.datetime, dt.datetime]:
-    """만들 기간. end를 빼면 '게시한 지 hours시간이 지난 발언'까지예요.
+def clip_end(lo: dt.datetime, hi: dt.datetime, now: dt.datetime) -> Optional[dt.datetime]:
+    """끝을 '지금부터 24시간 전'으로 잘라요. 그보다 늦게 올라온 발언은 지금 둥지(report.watch)가 열어요.
+    잘라서 남는 기간이 없으면 None."""
+    cut = min(hi, now - dt.timedelta(hours=OPEN_HOURS))
+    return cut if cut > lo else None
 
-    Raises:
-        ValueError: end를 줬는데 그날 끝이 hours시간 전보다 늦을 때(그 발언은 report.watch가 열어요).
-    """
-    cutoff = now - dt.timedelta(hours=hours)
-    if end is None:
-        return kst_range(start, start)[0], cutoff
-    lo, hi = kst_range(start, end)
-    if hi > cutoff:
-        raise ValueError("끝 날이 너무 가까워요: 게시한 지 24시간이 안 지난 발언은 지금 둥지(report.watch)로 열어요. --to를 빼면 24시간 전까지예요.")
-    return lo, hi
+
+def period(start: dt.date, end: Optional[dt.date], now: dt.datetime) -> Optional[Tuple[dt.datetime, dt.datetime]]:
+    """만들 기간(시각). end를 빼면 오늘(한국시간)까지로 잡고, 끝은 늘 '지금부터 24시간 전'으로 잘라요(clip_end).
+    잘라서 남는 기간이 없으면 None."""
+    lo, hi = kst_range(start, end or now.astimezone(KST).date())
+    cut = clip_end(lo, hi, now)
+    return None if cut is None else (lo, cut)
 
 
 def targets(rows: Iterable[dict], has_nest: Iterable[int]) -> List[Post]:
@@ -169,20 +168,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--no-ask", action="store_true", help="같은 사건을 글자로만 견줘요(Claude 안 부름)")
     args = p.parse_args(argv)
 
-    try:
-        lo, hi = date_range(args.start, args.end, dt.datetime.now(dt.timezone.utc))
-    except ValueError as e:
-        sys.exit(str(e))
+    now = dt.datetime.now(dt.timezone.utc)
+    # 12/9: --to를 빼면 게시한 지 24시간이 지난 발언까지예요(10월부터의 replay 발언도 닫힌 둥지로).
+    # 12/10: 날짜 단위로 막던 것을 시각 단위로 바꿨어요(끝 날의 앞부분은 이미 24시간이 지났을 수 있어요).
+    span = period(args.start, args.end, now)
+    if span is None:
+        sys.exit("끝 날이 너무 가까워요: 게시한 지 24시간이 안 지난 발언은 지금 둥지(report.watch)로 열어요.")
+    lo, hi = span
+    if args.end is not None and hi < kst_range(args.start, args.end)[1]:
+        print(f"끝을 {hi.astimezone(KST):%m-%d %H:%M}(한국시간, 지금부터 24시간 전)으로 잘라요. 그 뒤 발언은 지금 둥지로 열어요.")
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
 
     load_root_env()
-    from report.build import Engine, domestic_by_sector, prepare, run_nest, stock_rows_for
+    from report.build import Engine, prepare, run_nest, stock_rows_for, stocks_by_sector
     rest = Rest.from_env()
     statements, index, cal = prepare(rest)
     if not index["KOSPI"] or not index["KOSDAQ"]:
         sys.exit("지수 일봉이 없어요. 먼저 키움 지수 받기(report/CLAUDE.md '키움 주가 받기')를 해요.")
     engine = Engine(rest, statements, cal, index)
-    stocks = domestic_by_sector()
+    stocks = stocks_by_sector()
     by_id = {s.id: s for s in statements}
 
     rows = load_rows(rest, lo, hi, sources)

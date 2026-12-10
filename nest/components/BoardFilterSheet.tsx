@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -10,6 +12,9 @@ import {
 import { Img } from "@/components/community/Img";
 import {
   dayLabel,
+  dayRangeLabel,
+  pickDay,
+  type DayRange,
   monthGrid,
   NO_FILTER,
   searchSectors,
@@ -23,6 +28,9 @@ import {
 // 시트가 뜨면 초점이 시트로 가고, Tab은 시트 안에서만 돌고, Esc로 닫히고, 닫히면 연 버튼으로 돌아가요.
 
 const GRADIENT = "bg-linear-to-r from-[#6e5cff] to-[#c643fe]";
+// 미니 팝업 모양(12/10 석이 요청): 08 둥지 보관함은 필터 아이콘 아래 작은 목록에서 섹터 · 날짜를 고르면
+// 아래 시트 대신 화면 가운데 작은 창으로 떠요. 안의 내용(10 섹터 · 11 날짜)은 시트와 같아요.
+const PopupContext = createContext(false);
 export type SheetPage = "main" | "sector" | "date";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -35,6 +43,7 @@ export function BoardFilterSheet({
   returnFocus,
   onApply,
   onClose,
+  popup = false,
 }: {
   value: BoardFilter;
   sectors: string[]; // 섹터 이름 62개(정렬된 것)
@@ -44,6 +53,7 @@ export function BoardFilterSheet({
   returnFocus?: RefObject<HTMLElement | null>; // 연 버튼이 안 보이면 닫힌 뒤 초점이 갈 곳(조회 버튼)
   onApply: (f: BoardFilter) => void;
   onClose: () => void;
+  popup?: boolean; // 화면 가운데 작은 창으로(아래 시트 대신)
 }) {
   const [draft, setDraft] = useState<BoardFilter>(value);
   const [page, setPage] = useState<SheetPage>(start);
@@ -111,56 +121,63 @@ export function BoardFilterSheet({
   }, [page, direct, onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-center">
-      {/* 어두운 바탕을 누르면 닫혀요(손가락용). 화면 읽기 · 키보드는 시트의 닫기 버튼과 Esc를 써요. */}
-      <button
-        type="button"
-        aria-hidden
-        tabIndex={-1}
-        onClick={onClose}
-        className="absolute inset-0 bg-black/40"
-      />
-      <div
-        ref={box}
-        className="pointer-events-none relative flex w-full max-w-[440px] flex-col justify-end"
-      >
-        {page === "main" && (
-          <MainSheet
-            draft={draft}
-            setDraft={setDraft}
-            onSector={() => setPage("sector")}
-            onDate={() => setPage("date")}
-            onApply={() => onApply(draft)}
-            onClose={onClose}
-          />
-        )}
-        {page === "sector" && (
-          <SectorSheet
-            all={sectors}
-            initial={draft.sectors}
-            onApply={(s) => {
-              if (direct) return onApply({ ...draft, sectors: s });
-              setDraft({ ...draft, sectors: s });
-              setPage("main");
-            }}
-            onClose={back}
-          />
-        )}
-        {page === "date" && (
-          <DateSheet
-            initial={draft.day}
-            nestDays={nestDays}
-            today={today}
-            onApply={(d) => {
-              if (direct) return onApply({ ...draft, day: d });
-              setDraft({ ...draft, day: d });
-              setPage("main");
-            }}
-            onClose={back}
-          />
-        )}
+    <PopupContext.Provider value={popup}>
+      <div className="fixed inset-0 z-40 flex justify-center">
+        {/* 어두운 바탕을 누르면 닫혀요(손가락용). 화면 읽기 · 키보드는 시트의 닫기 버튼과 Esc를 써요. */}
+        <button
+          type="button"
+          aria-hidden
+          tabIndex={-1}
+          onClick={onClose}
+          className="absolute inset-0 bg-black/40"
+        />
+        <div
+          ref={box}
+          className={`pointer-events-none relative flex w-full max-w-[440px] flex-col ${popup ? "justify-center px-[20px]" : "justify-end"}`}
+        >
+          {page === "main" && (
+            <MainSheet
+              draft={draft}
+              setDraft={setDraft}
+              onSector={() => setPage("sector")}
+              onDate={() => setPage("date")}
+              onApply={() => onApply(draft)}
+              onClose={onClose}
+            />
+          )}
+          {page === "sector" && (
+            <SectorSheet
+              all={sectors}
+              initial={draft.sectors}
+              onApply={(s) => {
+                if (direct) return onApply({ ...draft, sectors: s });
+                setDraft({ ...draft, sectors: s });
+                setPage("main");
+              }}
+              onClose={back}
+            />
+          )}
+          {page === "date" && (
+            <DateSheet
+              initial={
+                draft.dayFrom && draft.dayTo
+                  ? { from: draft.dayFrom, to: draft.dayTo }
+                  : null
+              }
+              nestDays={nestDays}
+              today={today}
+              onApply={(r) => {
+                const next = { ...draft, dayFrom: r?.from ?? null, dayTo: r?.to ?? null };
+                if (direct) return onApply(next);
+                setDraft(next);
+                setPage("main");
+              }}
+              onClose={back}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </PopupContext.Provider>
   );
 }
 
@@ -186,17 +203,24 @@ function Sheet({
   onApply: () => void;
   children: ReactNode;
 }) {
+  const popup = useContext(PopupContext);
   return (
     <section
       role="dialog"
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
-      className="pointer-events-auto flex max-h-[92dvh] w-full flex-col overflow-clip rounded-t-[28px] bg-white pb-[max(env(safe-area-inset-bottom),12px)] tracking-[-0.02em] outline-none"
+      className={`pointer-events-auto flex w-full flex-col overflow-clip bg-white tracking-[-0.02em] outline-none ${
+        popup
+          ? "max-h-[min(78dvh,620px)] rounded-[24px] pt-[8px] pb-[12px] shadow-[0_12px_40px_rgba(34,20,90,0.22)]"
+          : "max-h-[92dvh] rounded-t-[28px] pb-[max(env(safe-area-inset-bottom),12px)]"
+      }`}
     >
-      <div className="flex h-[16px] shrink-0 items-center justify-center">
-        <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
-      </div>
+      {!popup && (
+        <div className="flex h-[16px] shrink-0 items-center justify-center">
+          <i className="h-[4px] w-[36px] rounded-[2px] bg-[#e2e2e2]" />
+        </div>
+      )}
       <div className="flex h-[48px] shrink-0 items-center justify-between px-[20px]">
         <div className="flex items-center gap-[8px] whitespace-nowrap">
           <h2 className="text-[18px] leading-[26px] font-bold text-[#222]">
@@ -284,16 +308,20 @@ function MainSheet({
       />
       <LinkRow
         title="섹터별 조회"
-        sub="여러 개를 고를 수 있어요"
+        sub="여러 개를 고르면 모두 든 둥지만 보여요"
         value={sectorValue ?? "전체 섹터"}
         active={sectorValue !== null}
         onClick={onSector}
       />
       <LinkRow
         title="날짜별 조회"
-        sub="전체 기간에서 골라요"
-        value={draft.day ? dayLabel(draft.day) : "전체 기간"}
-        active={draft.day !== null}
+        sub="하루 또는 기간을 골라요"
+        value={
+          draft.dayFrom && draft.dayTo
+            ? dayRangeLabel(draft.dayFrom, draft.dayTo)
+            : "전체 기간"
+        }
+        active={draft.dayFrom !== null}
         onClick={onDate}
       />
     </Sheet>
@@ -401,7 +429,7 @@ function SectorSheet({
   return (
     <Sheet
       title="섹터 선택"
-      sub={`${all.length}개 · 여러 개 선택`}
+      sub={`${all.length}개 · 여러 개를 고르면 모두 든 둥지만`}
       label="섹터 선택"
       closeLabel="섹터 선택 닫기"
       onClose={onClose}
@@ -461,7 +489,14 @@ function SectorSheet({
   );
 }
 
-// 11 날짜 선택: 하루를 골라요. 점은 둥지가 열린 날, 테두리는 오늘이에요.
+// 11 날짜 선택: 하루 또는 기간을 골라요(12/10 석이 요청, `pickDay`). 한 날을 누르면 그날 하루, 이어서 다른 날을
+// 누르면 두 날 사이 기간(양 끝 포함), 기간이 있을 때 누르면 새로 하루부터예요. 달을 넘겨 다른 달 날도 고를 수 있어요.
+// 점은 둥지가 열린 날, 테두리는 오늘이에요.
+// 12/10 석이 요청: 달력은 늘 6주 자리라(5주인 달은 빈 줄) 창 높이와 아래 버튼 자리가 달마다 같아요.
+// 2026년 1월 앞으로는 넘어가지 않고(둥지가 2026년 1월 발언부터 있어요), 오늘 뒤 날짜와 2026년 1월 1일 앞 날짜는
+// 고를 수 없어요. 고를 수 없는 날은 흐린 글씨에 취소선, 누르지 못해요(이번 달이 아닌 날의 흐린 글씨보다 더 옅게).
+const FIRST_DAY = "2026-01-01";
+const GRID_WEEKS = 6;
 function DateSheet({
   initial,
   nestDays,
@@ -469,17 +504,20 @@ function DateSheet({
   onApply,
   onClose,
 }: {
-  initial: string | null;
+  initial: DayRange;
   nestDays: ReadonlySet<string>;
   today: string;
-  onApply: (d: string | null) => void;
+  onApply: (r: DayRange) => void;
   onClose: () => void;
 }) {
-  const [picked, setPicked] = useState<string | null>(initial);
-  const start = (initial ?? today).split("-").map(Number);
+  const [picked, setPicked] = useState<DayRange>(initial);
+  const start = (initial?.to ?? today).split("-").map(Number);
   const [ym, setYm] = useState({ y: start[0], m: start[1] });
   const [ty, tm] = today.split("-").map(Number);
   const canNext = ym.y < ty || (ym.y === ty && ym.m < tm);
+  const [fy, fm] = FIRST_DAY.split("-").map(Number);
+  const canPrev = ym.y > fy || (ym.y === fy && ym.m > fm);
+  const weeks = monthGrid(ym.y, ym.m);
   const move = (delta: number) =>
     setYm(({ y, m }) => {
       const n = y * 12 + (m - 1) + delta;
@@ -493,21 +531,28 @@ function DateSheet({
       closeLabel="날짜 선택 닫기"
       onClose={onClose}
       onReset={() => setPicked(null)}
-      applyText={picked ? `${dayLabel(picked)} 적용` : "전체 기간 적용"}
+      applyText={
+        picked ? `${dayRangeLabel(picked.from, picked.to)} 적용` : "전체 기간 적용"
+      }
       onApply={() => onApply(picked)}
     >
       <div className="flex h-[40px] shrink-0 items-center justify-center gap-[20px]">
         <button
           type="button"
-          onClick={() => move(-1)}
+          onClick={() => canPrev && move(-1)}
+          disabled={!canPrev}
           aria-label="이전 달"
-          className="size-[20px]"
+          className={`size-[20px] ${canPrev ? "" : "cursor-default"}`}
         >
           <Img
-            src="/figma/09/icon-prev-month.svg"
+            src={
+              canPrev
+                ? "/figma/09/icon-prev-month.svg"
+                : "/figma/09/icon-next-month.svg"
+            }
             width={20}
             height={20}
-            className="size-[20px]"
+            className={`size-[20px] ${canPrev ? "" : "rotate-180"}`}
           />
         </button>
         <span
@@ -547,28 +592,49 @@ function DateSheet({
             </span>
           ))}
         </div>
-        {monthGrid(ym.y, ym.m).map((week) => (
+        {weeks.map((week) => (
           <div key={week[0].day} className="flex h-[48px]" role="row">
             {week.map((d) => {
-              const sel = d.day === picked;
+              const edge =
+                picked !== null && (d.day === picked.from || d.day === picked.to);
+              const inside =
+                picked !== null && d.day > picked.from && d.day < picked.to;
+              const isRange = picked !== null && picked.from !== picked.to;
+              const sel = edge || inside;
               const isToday = d.day === today;
-              const has = nestDays.has(d.day);
-              // 이번 달이 아닌 날은 흐리게(12/6 석이. 피그마 11은 같은 색)
-              const dayColor = d.inMonth ? "text-[#222]" : "text-[#bbb]";
+              const off = d.day > today || d.day < FIRST_DAY;
+              const has = !off && nestDays.has(d.day);
+              // 이번 달이 아닌 날은 흐리게(12/6 석이. 피그마 11은 같은 색). 고를 수 없는 날은 더 옅게 + 취소선(12/10).
+              const dayColor = off
+                ? "text-[#d4d2dc] line-through decoration-[#d4d2dc]"
+                : d.inMonth
+                  ? "text-[#222]"
+                  : "text-[#bbb]";
               return (
                 <button
                   key={d.day}
                   type="button"
                   role="gridcell"
                   aria-selected={sel}
-                  aria-label={`${dayLabel(d.day)}${has ? ", 둥지 있음" : ""}${isToday ? ", 오늘" : ""}`}
-                  onClick={() => setPicked(sel ? null : d.day)}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px]"
+                  disabled={off}
+                  aria-disabled={off}
+                  aria-label={`${dayLabel(d.day)}${off ? ", 고를 수 없음" : ""}${has ? ", 둥지 있음" : ""}${isToday ? ", 오늘" : ""}`}
+                  onClick={() => !off && setPicked((p) => pickDay(p, d.day))}
+                  className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px] ${off ? "cursor-not-allowed" : ""}`}
                 >
+                  {/* 기간이면 양 끝 사이를 연보라 띠로 이어요(12/10). */}
                   <span
-                    className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${sel ? `${GRADIENT} font-bold text-white` : isToday ? `border-[1.5px] border-[#6a42de] ${dayColor}` : dayColor}`}
+                    className={`flex h-[32px] w-full items-center justify-center ${
+                      isRange && (inside || edge)
+                        ? `bg-[#ece6ff] ${d.day === picked?.from ? "rounded-l-[16px]" : ""} ${d.day === picked?.to ? "rounded-r-[16px]" : ""}`
+                        : ""
+                    }`}
                   >
-                    {d.date}
+                    <span
+                      className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${edge ? `${GRADIENT} font-bold text-white` : inside ? "font-bold text-[#6a42de]" : isToday ? `border-[1.5px] border-[#6a42de] ${dayColor}` : dayColor}`}
+                    >
+                      {d.date}
+                    </span>
                   </span>
                   <span className="size-[4px]">
                     {has && (
@@ -585,6 +651,13 @@ function DateSheet({
             })}
           </div>
         ))}
+        {/* 5주(또는 4주)인 달도 6주 자리를 채워 창 높이가 같게 */}
+        {Array.from(
+          { length: Math.max(0, GRID_WEEKS - weeks.length) },
+          (_, i) => (
+            <div key={`pad-${i}`} aria-hidden className="h-[48px]" />
+          ),
+        )}
       </div>
       <p className="flex h-[34px] shrink-0 items-center justify-center gap-[6px] px-[20px] pt-[8px] pb-[4px] text-[12px] leading-[17px] whitespace-nowrap text-[#999]">
         <Img
@@ -593,7 +666,7 @@ function DateSheet({
           height={4}
           className="size-[4px]"
         />
-        점은 둥지가 있던 날이에요. 날짜는 모두 고를 수 있어요.
+        두 날을 차례로 누르면 기간이에요. 점은 둥지가 있던 날이에요.
       </p>
     </Sheet>
   );

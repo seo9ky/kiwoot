@@ -11,8 +11,8 @@ import { Avatar } from "./Avatar";
 export type RowActions = {
   reason: (line: ChatLine) => void;
   openMenu: (line: ChatLine, row: HTMLElement, byKeyboard: boolean) => void;
-  feed: () => void;
-  unfeed: () => void; // 내가 준 모이 취소
+  feed: (line?: ChatLine) => void; // 줄 끝 모이 아이콘은 그 줄을 넘겨요
+  unfeed: (line?: ChatLine) => void; // 내가 준 모이 취소
   report: () => void;
   edit: () => void; // 내 채팅 고치기(입력창으로)
   remove: () => void; // 내 채팅 지우기
@@ -176,8 +176,11 @@ function RowView({
     );
   }
 
-  // 남의 채팅은 모이 주기 · 신고, 내 채팅은 고치기 · 지우기 메뉴예요(12/7).
+  // 남의 채팅은 줄 끝 회색 모이 아이콘을 바로 누르고(준 글은 노란 아이콘, 다시 누르면 취소), 길게 누르면 빨간 '신고'예요.
+  // 12/10 낮 동동 요청으로 넣었다가 같은 날 석이 요청으로 길게 눌러 '모이 주기 | 신고'로 되돌렸고,
+  // 12/10 오후 동동이 석이와 이야기한 뒤 다시 넣었어요. 내 채팅은 고치기 · 지우기 메뉴예요(12/7).
   const canPress = open;
+  const canFeed = open && !mine;
   const cancel = () => {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -263,7 +266,8 @@ function RowView({
       </span>
       <p
         className="min-w-0 flex-1 py-[6px] text-[16px] leading-[22px] break-words whitespace-pre-line text-[#222]"
-        style={feeds > 0 ? { paddingRight: feeds > 99 ? 50 : 42 } : undefined}
+        // 줄 끝 모이(아이콘 아래 수)가 글을 가리지 않게 자리를 비워요.
+        style={feeds > 0 || canFeed ? { paddingRight: 30 } : undefined}
       >
         {line.shownBody}
         {line.state === "partly_masked" && (
@@ -279,22 +283,55 @@ function RowView({
         <Time iso={line.createdAt} edited={Boolean(line.editedAt)} />
         {reason !== undefined && <ReasonText text={reason} />}
       </p>
-      {feeds > 0 && (
+      {canFeed ? (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (fed) actions.unfeed(line);
+            else actions.feed(line);
+          }}
+          aria-pressed={fed}
+          aria-label={
+            fed
+              ? `모이 취소, 모이 ${feeds.toLocaleString("ko-KR")}`
+              : `모이 주기, 모이 ${feeds.toLocaleString("ko-KR")}`
+          }
+          className="absolute top-1/2 right-[10px] flex min-h-[32px] min-w-[32px] -translate-y-1/2 flex-col items-center justify-center gap-[2px]"
+        >
+          {/* 모이 수는 아이콘 바로 아래에 둬요(12/10 동동 요청. 전에는 아이콘 옆 알약 안). 아이콘 그림은 그대로이고 크기만 12px에서 16px로 키웠어요(같은 날 동동 요청). */}
+          <img
+            src="/figma/06/icon-moi-12.svg"
+            alt=""
+            draggable={false}
+            className={`size-[16px] ${fed ? "" : "opacity-50 grayscale"}`}
+          />
+          {/* 수 자리는 0일 때도 비워 둬요. 첫 모이를 받을 때 아이콘이 위로 움직이지 않게요(12/10 동동 요청). */}
+          <span
+            aria-hidden
+            className={`block h-[12px] text-[11px] leading-[12px] font-medium ${fed ? "text-[#b9801a]" : "text-[#999]"}`}
+          >
+            {feeds > 0 ? feeds.toLocaleString("ko-KR") : ""}
+          </span>
+        </button>
+      ) : feeds > 0 ? (
         <span
           aria-label={`모이 ${feeds.toLocaleString("ko-KR")}`}
-          className="absolute top-1/2 right-[16px] flex -translate-y-1/2 items-center gap-[3px] rounded-[9px] bg-[#fff6e5] py-px pr-[6px] pl-[5px]"
+          className="absolute top-1/2 right-[10px] flex min-w-[32px] -translate-y-1/2 flex-col items-center justify-center gap-[2px]"
         >
           <img
             src="/figma/06/icon-moi-12.svg"
             alt=""
             draggable={false}
-            className="size-[12px]"
+            className="size-[16px]"
           />
-          <span className="text-[12px] leading-[16px] font-medium text-[#b9801a]">
+          <span className="text-[11px] leading-[12px] font-medium text-[#b9801a]">
             {feeds.toLocaleString("ko-KR")}
           </span>
         </span>
-      )}
+      ) : null}
       {menu && (
         <span
           role="menu"
@@ -379,47 +416,19 @@ function RowView({
               )}
             </>
           ) : (
-            <>
-              <button
-                ref={firstItem}
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (fed) actions.unfeed();
-                  else actions.feed();
-                }}
-                disabled={busy !== null}
-                className="flex h-[34px] items-center gap-[6px] rounded-[10px] px-[10px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
-              >
-                <img
-                  src="/figma/06/icon-moi.svg"
-                  alt=""
-                  draggable={false}
-                  className="size-[16px] shrink-0"
-                />
-                {busy === "feed"
-                  ? "주는 중…"
-                  : busy === "unfeed"
-                    ? "취소 중…"
-                    : fed
-                      ? "모이 취소"
-                      : "모이 주기"}
-              </button>
-              <i className="mx-[2px] h-[14px] w-px bg-[#ececf2]" aria-hidden />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  actions.report();
-                }}
-                disabled={busy !== null}
-                className="flex h-[34px] items-center rounded-[10px] px-[10px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"
-              >
-                {busy === "report" ? "신고 중…" : "신고"}
-              </button>
-            </>
+            <button
+              ref={firstItem}
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                actions.report();
+              }}
+              disabled={busy !== null}
+              className="flex h-[34px] items-center rounded-[10px] px-[14px] font-bold text-[#e5352b] active:bg-[#fff1f0] disabled:text-[#bbb]"
+            >
+              {busy === "report" ? "신고 중…" : "신고"}
+            </button>
           )}
         </span>
       )}

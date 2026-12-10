@@ -12,7 +12,7 @@ import {
   bubbleTextWidth,
   glyphUnits,
   isOpenAt,
-  splitStories,
+  openStories,
   storyRing,
   thumbnailSrc,
 } from "./stories.ts";
@@ -30,7 +30,7 @@ import {
 const NOW = new Date("2026-12-06T12:00:00Z");
 const h = (hours) => new Date(NOW.getTime() + hours * 3600_000).toISOString();
 
-test("열린 둥지와 닫힌 둥지를 합쳐 최근에 열린 10개, 열린 둥지가 앞", () => {
+test("스토리 줄은 열린 둥지만, 새것부터(닫힌 둥지는 빠짐)", () => {
   const nests = [
     { id: 1, openedAt: h(-2), closesAt: h(22), closedAt: null }, // 열림
     { id: 2, openedAt: h(-0.5), closesAt: h(23.5), closedAt: null }, // 열림(더 새것)
@@ -42,24 +42,24 @@ test("열린 둥지와 닫힌 둥지를 합쳐 최근에 열린 10개, 열린 �
       closesAt: h(-24 * id + 24),
       closedAt: null,
     })),
-    { id: 12, openedAt: h(-24 * 30), closesAt: h(-24 * 29), closedAt: null }, // 열한째 → 빠짐
+    { id: 12, openedAt: h(-24 * 30), closesAt: h(-24 * 29), closedAt: null },
   ];
-  const { open, closed } = splitStories(nests, NOW);
-  assert.deepEqual(open.map((n) => n.id), [2, 1]);
-  assert.deepEqual(closed.map((n) => n.id), [4, 3, 5, 6, 7, 8, 9, 10]);
-  assert.equal(open.length + closed.length, 10);
+  assert.deepEqual(openStories(nests, NOW).map((n) => n.id), [2, 1]);
+  // 열린 둥지가 없으면 빈 줄
+  assert.deepEqual(openStories(nests.slice(2), NOW), []);
 });
 
-test("하루에 10개 넘게 열리면 열린 둥지도 새것 10개만", () => {
+test("열린 둥지는 개수 제한 없이 모두(하루에 10개 넘게 열려도)", () => {
   const nests = Array.from({ length: 12 }, (_, i) => ({
     id: i + 1,
     openedAt: h(-(i + 1)),
     closesAt: h(23 - i),
     closedAt: null,
   }));
-  const { open, closed } = splitStories(nests, NOW);
-  assert.deepEqual(open.map((n) => n.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.equal(closed.length, 0);
+  assert.deepEqual(
+    openStories(nests, NOW).map((n) => n.id),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  );
 });
 
 test("열려 있는지: 운영자가 닫지 않았고 닫히는 시각 전(clock.isOpen도 이 규칙)", () => {

@@ -59,8 +59,14 @@ export function faceSrc(key: string): string {
   return `/figma/06/${key}.jpg`;
 }
 
-// 고른 그림이 있으면 그것, 없으면 닉네임으로 골라요.
+// 가입할 때 그림을 고르지 않은 사람의 기본 프로필 그림(12/10 석이 요청, 피그마 04의 기본 프로필 그림).
+// DB profile_avatars()는 그런 사람에게 'default'를 돌려줘요(DB 변경 39번).
+export const DEFAULT_AVATAR_KEY = "default";
+export const DEFAULT_AVATAR_SRC = "/figma/04/profile-default-44.svg";
+
+// 고른 그림이 있으면 그것, 가입했지만 고르지 않았으면 기본 그림, 그 밖에는 닉네임으로 골라요.
 export function avatarFor(nickname: string, chosen?: string | null): string {
+  if (chosen === DEFAULT_AVATAR_KEY) return DEFAULT_AVATAR_SRC;
   return isFaceKey(chosen) ? faceSrc(chosen) : birdAvatar(nickname);
 }
 
@@ -186,6 +192,17 @@ export function chatTime(iso: string): string {
 export function postTime(iso: string): string {
   const p = seoulParts(iso);
   return `${p.mm}/${p.dd} ${p.hh}:${p.mi}`;
+}
+
+// 열린 둥지 게시물의 시각(12/10 석이 요청, 영웅문S# 알리미 게시물의 '5시간 전' 모양):
+// 1분 안 '방금 전', 1시간 안 'N분 전', 하루 안 'N시간 전', 그 뒤 'N일 전'. 앞날(시계 차이)은 '방금 전'.
+export function agoLabel(iso: string, now: number): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "방금 전";
+  if (minutes < 60) return `${minutes}분 전`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}시간 전`;
+  return `${Math.floor(hours / 24)}일 전`;
 }
 
 // 닫힐 때까지 남은 시간 "23시간 31분". 지났으면 null.

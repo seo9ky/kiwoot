@@ -2,12 +2,13 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { serviceNow } from "./clock";
-import { nestPeople, type NestPeople } from "./people";
-import { splitStories } from "./stories";
+import { logoFirst } from "./stock-logos";
+import { openStories } from "./stories";
 import { getSupabase } from "./supabase";
 
-// 근거가 충분하다고 보는 사례 수(12/6 확정: 5건 미만이면 '근거 부족')
-export const MIN_CASES = 5;
+import { MIN_CASES } from "./cases";
+
+export { MIN_CASES };
 
 export type NestSummary = {
   id: number;
@@ -16,13 +17,14 @@ export type NestSummary = {
   openedAt: string;
   closesAt: string;
   closedAt: string | null;
-  isDemo: boolean;
 };
 
 export type NestSector = {
   sectorId: string;
   name: string;
   matchLevel: number | null; // 0 같은 유형 · 1 단계를 넓힘 · 2 인물까지 넓힘 · null 근거 부족
+  // 비슷한 과거 발언이 어떤 정책이었는지 한두 문장(AI 요약, report.sector_note, DB 변경 48번). 없으면 null
+  note: string | null;
 };
 
 export type SignalRow = {
@@ -31,6 +33,7 @@ export type SignalRow = {
   sectorId: string;
   marketCap: number | null;
   domestic: boolean; // 국내 종목이면 화면에 한국 국기 배지
+  code: string | null; // 종목코드(DB stocks.kiwoom_code, 섹터 DB 파일에서 온 값). 종목방 머리 칸에 써요
   cases: number;
   up: number;
   down: number;
@@ -69,7 +72,6 @@ type NestRow = {
 const NEST_STATEMENT =
   "statements!nests_statement_id_fkey(source_ref, url, actor)";
 
-// '시연용' 가짜 둥지는 source_ref가 demo- 로 시작해요(supabase/seed/demo_nest.sql)
 function toSummary(row: NestRow): NestSummary {
   return {
     id: row.id,
@@ -78,7 +80,6 @@ function toSummary(row: NestRow): NestSummary {
     openedAt: row.opened_at,
     closesAt: row.closes_at,
     closedAt: row.closed_at,
-    isDemo: row.statements?.source_ref.startsWith("demo-") ?? false,
   };
 }
 
@@ -103,10 +104,12 @@ type NestCardRow = NestRow & {
 };
 
 // 둥지 목록. 원 안 그림(thumbnail_svg)은 한 장에 수천 자라 필요한 둥지만 읽어요.
-// - "shown"(04 스토리 줄): 보일 둥지(합쳐서 최근에 열린 10개)만. 요청은 둥지 수와 상관없이 2번이에요.
-// - "all"(08 · 14 카드): 모든 둥지(검색하면 오래된 닫힌 둥지 카드도 그려요). 요청 1번.
+// - "shown"(04 스토리 줄): 보일 둥지(지금 열린 둥지 전부)만. 요청은 둥지 수와 상관없이 2번이에요.
+// - "all": 모든 둥지의 그림을 함께. 요청 1번.
+// - "none"(08 둥지 보관함): 그림을 읽지 않아요. 카드는 그림을 /nest-thumb/<id>에서 따로 받아요(12/10: 그림 332장을
+//   페이지에 실어 보내면 보관함이 4MB가 넘어 느렸어요).
 export async function listNests(
-  thumbs: "shown" | "all" = "shown",
+  thumbs: "shown" | "all" | "none" = "shown",
 ): Promise<Result<NestCard[]>> {
   // 요청마다 새로 읽어요(빌드 때 한 번 읽어 굳히지 않게).
   await connection();
@@ -137,11 +140,10 @@ export async function listNests(
       .filter((n): n is string => !!n),
     thumbnailSvg: row.thumbnail_svg ?? null,
   }));
-  if (thumbs === "all") return { ok: true, data: cards };
+  if (thumbs !== "shown") return { ok: true, data: cards };
 
   // 04: 스토리 줄에 보일 둥지(lib/stories.ts의 규칙 그대로)만 그림을 읽어요. 못 읽으면 회색 원이에요.
-  const { open, closed } = splitStories(cards, serviceNow());
-  const shownIds = [...open, ...closed].map((n) => n.id);
+  const shownIds = openStories(cards, serviceNow()).map((n) => n.id);
   if (shownIds.length === 0) return { ok: true, data: cards };
   const pics = await db
     .from("nests")
@@ -163,7 +165,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
 
-  const [nestRes, sectorRes, signalRes] = await Promise.all([
+  const [nestRes, sectorRes, signalRes, noteRes] = await Promise.all([
     db
       .from("nests")
       .select(
@@ -186,7 +188,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     db
       .from("nest_signals")
       .select(
-        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap, market)",
+        "stock_id, cases, up_count, down_count, none_count, stocks(name, sector_id, market_cap, market, kiwoom_code)",
       )
       .eq("nest_id", id)
       .returns<
@@ -201,14 +203,26 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
             sector_id: string;
             market_cap: number | null;
             market: string;
+            kiwoom_code: string | null;
           } | null;
         }[]
       >(),
+    // 과거 정책 요약 문장은 따로 읽어요(DB 변경 48번 전에는 칸이 없어 이 읽기만 실패하고, 둥지는 그대로 보여요)
+    db
+      .from("nest_sectors")
+      .select("sector_id, policy_note")
+      .eq("nest_id", id)
+      .returns<{ sector_id: string; policy_note: string | null }[]>(),
   ]);
 
   if (nestRes.error || sectorRes.error || signalRes.error)
     return { ok: false, reason: "error" };
   if (!nestRes.data) return { ok: true, data: null };
+  const noteOf = new Map(
+    noteRes.error
+      ? []
+      : (noteRes.data ?? []).map((r) => [r.sector_id, r.policy_note?.trim() || null]),
+  );
 
   const signals: SignalRow[] = (signalRes.data ?? []).map((r) => ({
     stockId: r.stock_id,
@@ -216,14 +230,17 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     sectorId: r.stocks?.sector_id ?? "",
     marketCap: r.stocks?.market_cap ?? null,
     domestic: r.stocks?.market === "국내",
+    code: r.stocks?.kiwoom_code ?? null,
     cases: r.cases,
     up: r.up_count,
     down: r.down_count,
     none: r.none_count,
   }));
 
-  // 정렬은 시가총액순(기본). 시가총액을 아직 받지 않은 종목은 뒤로, 그다음 종목 ID순.
+  // 정렬(기본): 로고가 있는 종목 먼저(12/10 동동이 정함), 그 안에서 시가총액순. 시가총액을 아직 받지 않은 종목은 뒤로, 그다음 종목 ID순.
   signals.sort((a, b) => {
+    const byLogo = logoFirst(a.stockId, b.stockId);
+    if (byLogo !== 0) return byLogo;
     if (a.marketCap !== b.marketCap) {
       if (a.marketCap === null) return 1;
       if (b.marketCap === null) return -1;
@@ -243,8 +260,72 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
         sectorId: s.sector_id,
         name: s.sectors?.name ?? s.sector_id,
         matchLevel: s.match_level,
+        note: noteOf.get(s.sector_id) ?? null,
       })),
       signals,
+    },
+  };
+}
+
+// 둥지의 발언 원문(12/9 동동 요청, app/nest/[id]/source). 원문과 번역은 DB 글 그대로 돌려줘요.
+export type NestSource = {
+  title: string;
+  original: string;
+  korean: string | null;
+  // 원문 보기 화면 'AI 요약' 칸의 서너 문장 요약(statements.summary, DB 변경 35번). 없으면 null이고 화면은 한 줄 요약을 보여요.
+  summary: string | null;
+  publishedAt: string | null;
+  source: string;
+  url: string | null;
+  country: "KR" | "US" | null;
+};
+
+type SourceRow = {
+  title: string;
+  statements: {
+    source: string;
+    source_ref: string;
+    url: string | null;
+    actor: string | null;
+    published_at: string | null;
+    original_text: string | null;
+    korean_text: string | null;
+    summary?: string | null;
+  } | null;
+};
+
+const SOURCE_COLUMNS =
+  "source, source_ref, url, actor, published_at, original_text, korean_text";
+
+export async function getNestSource(
+  id: number,
+): Promise<Result<NestSource | null>> {
+  await connection();
+  const db = getSupabase();
+  if (!db) return { ok: false, reason: "no-config" };
+  const read = (columns: string) =>
+    db
+      .from("nests")
+      .select(`id, title, statements!nests_statement_id_fkey(${columns})`)
+      .eq("id", id)
+      .maybeSingle<SourceRow>();
+  // 긴 요약 칸(35번)이 아직 없는 DB에서는 그 칸 없이 다시 읽어요.
+  let { data, error } = await read(`${SOURCE_COLUMNS}, summary`);
+  if (error) ({ data, error } = await read(SOURCE_COLUMNS));
+  if (error) return { ok: false, reason: "error" };
+  const st = data?.statements;
+  if (!data || !st || !st.original_text) return { ok: true, data: null };
+  return {
+    ok: true,
+    data: {
+      title: data.title,
+      original: st.original_text,
+      korean: st.korean_text?.trim() ? st.korean_text : null,
+      summary: st.summary?.trim() ? st.summary.trim() : null,
+      publishedAt: st.published_at,
+      source: st.source,
+      url: safeUrl(st.url),
+      country: ACTOR_COUNTRY[st.actor ?? ""] ?? null,
     },
   };
 }
@@ -259,7 +340,7 @@ function safeUrl(url: string | null): string | null {
   }
 }
 
-// 08 · 14 둥지 카드: 둥지 + 시가총액 상위 3종목의 과거 신호 + 참여 인원 · 모이 · 채팅 수
+// 08 둥지 카드: 둥지 + 시가총액 상위 3종목의 과거 신호(참여 인원 · 모이 수는 12/10 석이 요청으로 카드에서 빼고 읽지도 않아요)
 export type BoardStock = {
   stockId: string; // 종목 로고(lib/stock-logos.ts)와 투표 결과(vote_tally)를 맞춰요
   name: string;
@@ -272,40 +353,9 @@ export type BoardStock = {
 export type NestBoardItem = NestCard & {
   topStocks: BoardStock[];
   stockCount: number; // 관련 종목 수(nest_signals 줄 수, 05 '관련 종목 N'과 같아요)
-  // 참여 인원(nest_people, DB 변경 20번). people은 투표 · 채팅 · 모이 가운데 하나라도 한 사람 수,
-  // voters는 닫힌 둥지에서 결과에 센 표를 낸 사람 수(열린 둥지는 null). 함수가 아직 없으면 null.
-  people: NestPeople | null;
-  // 20번 전의 DB에서만 써요: 닫힌 둥지에서 종목마다 받은 표를 더한 수('N표'). 그 밖에는 null.
-  votes: number | null;
-  // 모이 수 · 채팅 수(nest_activity, DB 변경 19번). 함수가 아직 없으면 null이라 카드에서 빼요.
-  activity: NestActivity | null;
 };
 
 export const BOARD_STOCKS = 3;
-
-export type NestActivity = { feeds: number; chats: number };
-
-// 둥지마다 모이 수와 채팅 수. 못 읽으면 빈 Map(화면은 수를 빼요).
-export async function nestActivity(
-  ids: number[],
-): Promise<Map<number, NestActivity>> {
-  const map = new Map<number, NestActivity>();
-  const db = getSupabase();
-  if (!db || ids.length === 0) return map;
-  const { data, error } = await db.rpc("nest_activity", { p_nest_ids: ids });
-  if (error) return map;
-  for (const r of (data ?? []) as {
-    nest_id: number;
-    feeds: number;
-    chats: number;
-  }[]) {
-    map.set(Number(r.nest_id), {
-      feeds: Number(r.feeds),
-      chats: Number(r.chats),
-    });
-  }
-  return map;
-}
 
 type BoardSignalRow = {
   nest_id: number;
@@ -354,52 +404,20 @@ async function readBoardSignals(
   return rows;
 }
 
-// 20번 전의 DB(nest_people 없음)에서만: 닫힌 둥지마다 vote_tally로 표를 더해요.
-async function closedVotes(
-  db: SupabaseClient,
+export type BoardStocks = { topStocks: BoardStock[]; stockCount: number };
+
+// 08 둥지 보관함 카드의 종목 칸: 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목과 종목 수.
+// 못 읽으면 null. 줄이 없는 둥지는 빈 칸(종목 0개)이에요.
+export async function boardStocksFor(
   ids: number[],
-): Promise<Map<number, number>> {
-  const tallies = await Promise.all(
-    ids.map((id) => db.rpc("vote_tally", { p_nest_id: id })),
-  );
-  const map = new Map<number, number>();
-  tallies.forEach((t, i) => {
-    if (t.error) return;
-    map.set(
-      ids[i],
-      ((t.data ?? []) as { up: number; down: number }[]).reduce(
-        (s, r) => s + Number(r.up) + Number(r.down),
-        0,
-      ),
-    );
-  });
-  return map;
-}
-
-export async function listNestBoard(
-  isClosed: (n: NestCard) => boolean,
-): Promise<Result<NestBoardItem[]>> {
-  const base = await listNests("all");
-  if (!base.ok) return base;
+): Promise<Map<number, BoardStocks> | null> {
+  const out = new Map<number, BoardStocks>();
+  if (ids.length === 0) return out;
   const db = getSupabase();
-  if (!db) return { ok: false, reason: "no-config" };
-  const ids = base.data.map((n) => n.id);
-  if (ids.length === 0) return { ok: true, data: [] };
+  if (!db) return null;
+  const signals = await readBoardSignals(db, ids);
+  if (!signals) return null;
 
-  const [signals, activity, people] = await Promise.all([
-    readBoardSignals(db, ids),
-    nestActivity(ids),
-    nestPeople(ids),
-  ]);
-  if (!signals) return { ok: false, reason: "error" };
-  // nest_people은 둥지마다 한 줄을 돌려줘요. 비어 있으면 함수가 없는 것(20번 전)이라 'N표'로 대신해요.
-  const closedIds = base.data.filter(isClosed).map((n) => n.id);
-  const votes =
-    people.size === 0 && closedIds.length > 0
-      ? await closedVotes(db, closedIds)
-      : new Map<number, number>();
-
-  // 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목
   const byNest = new Map<number, BoardSignalRow[]>();
   for (const r of signals) {
     const list = byNest.get(r.nest_id) ?? [];
@@ -407,37 +425,33 @@ export async function listNestBoard(
     byNest.set(r.nest_id, list);
   }
   const cap = (r: BoardSignalRow) => r.stocks?.market_cap ?? null;
-
-  return {
-    ok: true,
-    data: base.data.map((n) => {
-      const rows = [...(byNest.get(n.id) ?? [])].sort((a, b) => {
-        const ca = cap(a);
-        const cb = cap(b);
-        if (ca !== cb) {
-          if (ca === null) return 1;
-          if (cb === null) return -1;
-          return cb - ca;
-        }
-        return a.stock_id.localeCompare(b.stock_id);
-      });
-      return {
-        ...n,
-        topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
-          stockId: r.stock_id,
-          name: r.stocks?.name ?? r.stock_id,
-          cases: r.cases,
-          up: r.up_count,
-          down: r.down_count,
-          none: r.none_count,
-        })),
-        stockCount: rows.length,
-        people: people.get(n.id) ?? null,
-        votes: votes.get(n.id) ?? null,
-        activity: activity.get(n.id) ?? null,
-      };
-    }),
-  };
+  for (const id of ids) {
+    // 둥지 화면과 같은 순서: 로고가 있는 종목 먼저, 그 안에서 시가총액순.
+    const rows = [...(byNest.get(id) ?? [])].sort((a, b) => {
+      const byLogo = logoFirst(a.stock_id, b.stock_id);
+      if (byLogo !== 0) return byLogo;
+      const ca = cap(a);
+      const cb = cap(b);
+      if (ca !== cb) {
+        if (ca === null) return 1;
+        if (cb === null) return -1;
+        return cb - ca;
+      }
+      return a.stock_id.localeCompare(b.stock_id);
+    });
+    out.set(id, {
+      topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
+        stockId: r.stock_id,
+        name: r.stocks?.name ?? r.stock_id,
+        cases: r.cases,
+        up: r.up_count,
+        down: r.down_count,
+        none: r.none_count,
+      })),
+      stockCount: rows.length,
+    });
+  }
+  return out;
 }
 
 // 09 · 10 섹터 선택의 칩: DB의 섹터 이름 62개(섹터 DB에서 넣은 것). 못 읽으면 빈 목록.
@@ -451,6 +465,22 @@ export async function listSectorNames(): Promise<string[]> {
     .returns<{ name: string }[]>();
   if (error || !data) return [];
   return data.map((r) => r.name);
+}
+
+// 둥지마다 게시물 스크랩 수(nest_scrap_many, DB 변경 36번). 서버는 로그인 없이 읽어 수만 써요.
+// 스크랩이 있는 둥지만 와요(나머지는 0). 36번 전이면(함수 없음) 빈 Map이라 카드는 스크랩 수를 빼요.
+// 한 줄이 둥지 하나라 둥지 수(수백 개)만큼만 와요(한 번 응답 한도 1,000줄 안).
+export async function nestScraps(ids: number[]): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  const db = getSupabase();
+  if (!db || ids.length === 0) return map;
+  const { data, error } = await db.rpc("nest_scrap_many", { p_nest_ids: ids });
+  if (error) return map;
+  for (const id of ids) map.set(id, 0);
+  for (const r of (data ?? []) as { nest_id: number; scraps: number }[]) {
+    map.set(Number(r.nest_id), Number(r.scraps));
+  }
+  return map;
 }
 
 // 둥지마다 게시물 하트 수(nest_like_info, DB 변경 22번). 서버는 로그인 없이 읽어 수만 써요.

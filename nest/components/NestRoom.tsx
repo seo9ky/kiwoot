@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { draftNickname, savedNickname } from "@/lib/nickname";
 import {
   ChatSheet,
@@ -9,8 +8,11 @@ import {
   type SheetMode,
 } from "@/components/ChatSheet";
 import { SignalBoard, type StockRow } from "@/components/SignalBoard";
+import { FreezeSignals } from "@/components/chat/FreezeSignals";
 import { InputBar, type Blocked } from "@/components/chat/InputBar";
-import { goBack } from "@/lib/nav-history";
+import { BellButton } from "@/components/community/HostControls";
+import { KiwootMenu } from "@/components/KiwootMenu";
+import { BackButton, HEADER_ROW } from "@/components/KiwootHeader";
 import type { TallyRow } from "@/lib/tally";
 
 // 05 열린 둥지의 몸통: 게시물과 관련 종목 카드, 아래의 실시간 채팅 시트.
@@ -26,7 +28,6 @@ export function NestRoom({
   stocks,
   minCases,
   initialTally,
-  isDemo,
   post,
 }: {
   nestId: number;
@@ -36,15 +37,24 @@ export function NestRoom({
   stocks: StockRow[];
   minCases: number;
   initialTally: TallyRow[] | null; // 닫힌 둥지의 투표 결과(서버가 미리 읽음, 못 읽었으면 null)
-  isDemo: boolean;
   post: ReactNode;
 }) {
   const [mode, setMode] = useState<SheetMode>("half");
+  // 반쯤 올린 시트의 높이(px, 홈 막대 자리 포함). 관련 종목 카드(2종목) 아래 끝 + 16px에서 시작해요(12/10 석이 요청).
+  // 종목 상자를 재지 못하면 null이라 예전 높이(SHEET_HEIGHT.half)예요.
+  const [halfHeight, setHalfHeight] = useState<number | null>(null);
+  const onHalfEdge = useCallback((y: number | null) => {
+    if (y === null) return; // 검색 · 내림 중에는 마지막으로 잰 높이를 그대로 둬요
+    const h = Math.round(window.innerHeight - y - HALF_GAP);
+    setHalfHeight(
+      Math.min(Math.max(h, HALF_MIN), Math.round(window.innerHeight * 0.8)),
+    );
+  }, []);
   const bottom = !open
     ? CLOSED_BAR_HEIGHT
     : mode === "mini"
       ? SHEET_HEIGHT.mini
-      : SHEET_HEIGHT.half;
+      : (halfHeight ?? SHEET_HEIGHT.half);
 
   return (
     <>
@@ -68,23 +78,31 @@ export function NestRoom({
           minCases={minCases}
           initialTally={initialTally}
           expanded={!open || mode === "mini"}
-          isDemo={isDemo}
+          onHalfEdge={open ? onHalfEdge : undefined}
         />
       </div>
       {!open && <ClosedInputBar />}
       {open && (
+        // 둥지마다 새로 그려요(12/10): 둥지에서 둥지로 바로 옮겨도 채팅 규칙 줄 등 화면 상태가 처음부터예요.
         <ChatSheet
+          key={nestId}
           nestId={nestId}
           open={open}
           closesAt={closesAt}
           closedNote={closedNote}
           mode={mode}
           onMode={setMode}
+          halfHeight={halfHeight}
+          freezeExtra={<FreezeSignals stocks={stocks} />}
         />
       )}
     </>
   );
 }
+
+// 반쯤 올린 시트: 관련 종목 카드 아래 여백(키무새 게시물과 관련 종목 카드 사이 gap-[8px]과 같은 8px, 12/10 석이 요청), 가장 낮은 높이(손잡이 · 머리 · 채팅 두어 줄 · 입력창이 들어가게).
+const HALF_GAP = 8;
+const HALF_MIN = 220;
 
 // 07 닫힌 둥지의 잠긴 입력창: 열린 둥지의 입력 줄(InputBar)을 그대로 쓰고, 막힌 모양(자물쇠 + 안내)으로 둬요(12/8 석이 요청).
 // 입력 줄 높이는 54px(위 선 1 + 위아래 8 + 38)예요.
@@ -120,42 +138,28 @@ function ClosedInputBar() {
   );
 }
 
-// 05 · 07 머리: 뒤로 · 키웃키웃 로고 · 더보기(모양만). 없는 둥지 화면(not-found.tsx)도 같이 써요.
-export function NestHeader() {
+// 05 · 07 · 08 머리: 뒤로 · 키웃키웃 로고 · 둥지 알림 종 · 키웃키웃 메뉴. 없는 둥지 화면(not-found.tsx)과 키무새 프로필도 같이 써요.
+// 가운데 로고는 제목이라 누르지 않아요(12/10 석이 요청. 12/8에는 04로 가는 링크였어요).
+// 12/10 석이 요청: 08 둥지 보관함도 이 머리를 써요(로고가 05 · 07보다 3px 아래에 있었어요). backHref가 있으면 뒤로가 그 주소로 가요.
+export function NestHeader({ backHref }: { backHref?: string } = {}) {
   return (
-    <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
-      <BackButton />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/figma/04/kiwoot-logo.svg"
-        alt="키웃키웃"
-        className="pointer-events-none absolute top-[9px] left-1/2 h-[20px] w-[80px] -translate-x-1/2"
-      />
-      <span
-        aria-hidden
-        className="flex h-[30px] w-[15px] flex-col items-center justify-center gap-[5px]"
-      >
-        <i className="size-[4px] rounded-full bg-[#333]" />
-        <i className="size-[4px] rounded-full bg-[#333]" />
-        <i className="size-[4px] rounded-full bg-[#333]" />
-      </span>
+    <header className={HEADER_ROW}>
+      <BackButton href={backHref} />
+      {/* 가운데 키웃키웃 로고는 제목이에요. 누르지 않아요. 줄 높이의 한가운데(양옆 버튼과 같은 가운데 선). */}
+      <div className="absolute top-1/2 left-1/2 h-[20px] w-[80px] -translate-x-1/2 -translate-y-1/2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/figma/04/kiwoot-logo.svg"
+          alt="키웃키웃"
+          className="block h-[20px] w-[80px]"
+        />
+      </div>
+      {/* 오른쪽: 둥지 알림 종(켜고 끄기) · 키웃키웃 메뉴(12/10 석이 요청). 간격은 03 · 04 머리 줄과 같은 20px. */}
+      <div className="flex shrink-0 items-center gap-[20px]">
+        <BellButton scope="nest" />
+        <KiwootMenu />
+      </div>
     </header>
   );
 }
 
-// 뒤로: 앱 안에서 왔으면(08 목록 등) 그 화면으로, 주소로 바로 들어왔으면 04 커뮤니티 탭으로.
-// 그림은 30px 그대로 두고 누르는 범위만 44px로 넓혀요.
-function BackButton() {
-  const router = useRouter();
-  return (
-    <button
-      type="button"
-      aria-label="뒤로"
-      onClick={() => goBack(router, "/community")}
-      className="relative size-[30px] after:absolute after:-inset-[7px] after:content-['']"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/figma/04/icon-back.svg" alt="" className="size-[30px]" />
-    </button>
-  );
-}

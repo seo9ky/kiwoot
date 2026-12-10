@@ -3,9 +3,11 @@
 돌리기: python3 -m unittest discover -s report/tests -t .
 """
 import datetime as dt
+import subprocess
 import unittest
+from unittest import mock
 
-from report.watch import FAST, SLOW, one_round, to_classify, to_open
+from report.watch import FAST, SLOW, module_run, one_round, to_classify, to_open
 
 NOW = dt.datetime(2026, 12, 8, 12, 0, tzinfo=dt.timezone.utc)
 
@@ -41,6 +43,18 @@ class ToOpenTest(unittest.TestCase):
     def test_older_post_opens_first(self):
         rows = [row(7, topic="trade", sectors=["N01"], hours=1), row(6, topic="trade", sectors=["N01"], hours=3)]
         self.assertEqual(to_open(rows, set(), NOW), [6, 7])
+
+
+class NewsTest(unittest.TestCase):
+    """12/10: 정책브리핑 정책뉴스(source_ref가 숫자만)는 분류 · 열기를 하지 않아요. 보도자료(press-)는 그대로."""
+
+    def test_policy_news_is_skipped(self):
+        news = dict(row(8, topic="trade", sectors=["N01"], hours=1), source="policy_kr", source_ref="1234")
+        press = dict(row(9, topic="trade", sectors=["N01"], hours=1), source="policy_kr", source_ref="press-1234")
+        self.assertEqual(to_open([news, press], set(), NOW), [9])
+        raw_news = dict(news, topic=None, speaker="부처")
+        raw_press = dict(press, topic=None, speaker="부처")
+        self.assertEqual(to_classify([raw_news, raw_press]), [9])
 
 
 class FakeRest:
@@ -86,8 +100,17 @@ class OneRoundTest(unittest.TestCase):
         self.assertEqual(calls[: len(FAST)], FAST)
         self.assertIn(["report.classify", "--redo", "10,11"], calls)
         self.assertIn(["report.build", "--open", "10"], calls)
-        self.assertEqual(calls[-1], ["report.thumbnail"])
+        # 둥지를 연 뒤 그림 → 과거 정책 요약 문장 순서(둥지 열기는 둘을 기다리지 않아요)
+        self.assertEqual(calls[-2:], [["report.thumbnail"], ["report.sector_note"]])
         self.assertNotIn(SLOW[0], calls)
+
+    def test_sector_note_failure_does_not_undo_opening(self):
+        rest = FakeRest([row(40, topic="trade", sectors=["N01"])])
+        logs = []
+        got = one_round(rest, lambda c: 1 if c[0] == "report.sector_note" else 0, NOW,
+                        slow_due=False, dry_run=False, log=logs.append)
+        self.assertEqual(got["open"], [40])
+        self.assertTrue(any("과거 정책 요약 문장 실패" in line for line in logs))
 
     def test_slow_collectors_when_due(self):
         rest = FakeRest([])
@@ -117,6 +140,7 @@ class OneRoundTest(unittest.TestCase):
         got = one_round(rest, run, NOW, slow_due=False, dry_run=False, log=lambda _: None)
         self.assertEqual(got["failed"], [30])
         self.assertNotIn(["report.thumbnail"], calls)
+        self.assertNotIn(["report.sector_note"], calls)
 
     def test_dry_run_runs_nothing(self):
         rest = FakeRest([row(40), row(41, topic="trade", sectors=["N01"])])
@@ -188,6 +212,16 @@ class SameEventGateTest(unittest.TestCase):
         self.assertNotIn(["report.thumbnail"], calls)
         got, calls = self.run_round(rest, build_code=3, memo=memo)
         self.assertNotIn(["report.build", "--open", "70"], calls)
+
+
+class ModuleRunTest(unittest.TestCase):
+    def test_child_gets_empty_stdin(self):
+        # 켠 터미널이 닫혀도 자식 파이썬이 끊긴 입력을 물려받아 죽지 않게 비워서 넘겨요(12/9).
+        with mock.patch("report.watch.subprocess.run") as run:
+            run.return_value.returncode = 3
+            self.assertEqual(module_run(["report.build", "--open", "1"]), 3)
+        self.assertEqual(run.call_args.args[0][1:], ["-m", "report.build", "--open", "1"])
+        self.assertIs(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

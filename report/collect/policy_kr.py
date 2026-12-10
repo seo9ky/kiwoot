@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""둥지 리포트 · 정책브리핑(korea.kr) 수집: 정부 부처의 정책뉴스 · 보도자료를 statements에 넣어요(12/8).
+"""둥지 리포트 · 정책브리핑(korea.kr) 수집: 정책브리핑 정책뉴스를 statements에 넣어요(12/8).
+
+12/10 석이: 정책뉴스는 둥지를 여는 기준에서 뺐어요(뉴스는 정부가 직접 낸 발언 · 정책이 아님).
+report.watch는 이 수집기를 부르지 않아요. 손으로 돌리지 않아요(넣으면 분류 뒤 둥지가 열려요).
+
+12/10 확인: 이 API는 정책뉴스(편집진 기사, 하루 11건쯤, 오후)만 줘요. 부처 보도자료는 오지 않아서
+press_kr.py가 공개 목록 화면에서 따로 받아요. --grouping brief로 걸러도 보도자료는 0건이에요.
 
 api_name: 문화체육관광부_정책브리핑_정책뉴스_API (공공데이터포털 15095335)
 api_url:  GET https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2
@@ -106,7 +112,8 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
     key = key or service_key()
     today = today or now_utc().astimezone(KST).date()
     if start is None:
-        last = sink.latest("statements", SOURCE, "published_at")
+        # 보도자료(press_kr.py, source_ref가 press-로 시작)는 같은 출처 이름을 써서 빼고 봐요
+        last = sink.latest("statements", SOURCE, "published_at", {"source_ref": "not.like.press-*"})
         start = last.astimezone(KST).date() if last else today - dt.timedelta(days=FIRST_DAYS)
     total = 0
     for day in days(start, today):

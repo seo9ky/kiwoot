@@ -3,7 +3,7 @@ import datetime as dt
 import json
 import unittest
 
-from report.kiwoom.client import Kiwoom, KiwoomError, Reply, keys_only, number
+from report.kiwoom.client import MIN_INTERVAL, Kiwoom, KiwoomError, Reply, keys_only, number, over_limit
 import dataclasses
 
 from report.kiwoom.daily import INDEX_CODES, INDEX_SPEC, STOCK_SPEC, fetch_daily, parse_row
@@ -80,6 +80,44 @@ class KiwoomTest(unittest.TestCase):
         rows = fetch_daily(client(fake), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
         self.assertEqual(len(rows), 5)
 
+    def test_retry_on_limit_message(self):
+        # 키움은 한도 초과도 HTTP 200에 글로 보낼 수 있어요(코드 값은 지어낸 것)
+        fake = FakeKiwoom(n=5, page=10)
+        left = [3]
+
+        def limited(url, headers, data):
+            if not url.endswith("/oauth2/token") and left[0]:
+                left[0] -= 1
+                return Reply(200, {"return_code": 5, "return_msg": "허용된 요청 개수를 초과하였습니다"}, {})
+            return fake(url, headers, data)
+
+        rows = fetch_daily(client(limited), STOCK_SPEC, "005930", since=fake.dates[-1], until=fake.dates[0])
+        self.assertEqual(len(rows), 5)
+
+    def test_limit_keeps_failing(self):
+        def limited(url, headers, data):
+            if url.endswith("/oauth2/token"):
+                return Reply(200, {"token": "TKN", "return_code": 0}, {})
+            return Reply(200, {"return_code": 5, "return_msg": "요청 한도를 초과했어요"}, {})
+
+        with self.assertRaises(KiwoomError):
+            client(limited).call("ka10081", "/api/dostk/chart", {"stk_cd": "005930"})
+
+    def test_over_limit(self):
+        self.assertTrue(over_limit(Reply(429, {}, {})))
+        self.assertTrue(over_limit(Reply(200, {"return_code": 5, "return_msg": "허용된 요청 개수를 초과하였습니다"}, {})))
+        self.assertFalse(over_limit(Reply(200, {"return_code": 0, "return_msg": "정상적으로 처리되었습니다"}, {})))
+        self.assertFalse(over_limit(Reply(200, {"return_code": 2, "return_msg": "종목코드가 없습니다"}, {})))
+
+    def test_default_interval_under_three_per_second(self):
+        self.assertGreaterEqual(MIN_INTERVAL, 1 / 3)
+        waits = []
+        clock = [0.0]
+        k = Kiwoom("APP", "SECRET", transport=FakeKiwoom(n=5), sleep=waits.append, clock=lambda: clock[0])
+        k.token()
+        k.call("ka10081", "/api/dostk/chart", {"stk_cd": "005930", "upd_stkpc_tp": "1"})
+        self.assertEqual(waits, [MIN_INTERVAL])
+
     def test_retry_on_timeout(self):
         fake = FakeKiwoom(n=5, page=10)
         failures = [2]
@@ -140,6 +178,74 @@ class LoadTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in pick(stocks, None, None)], ["K1", "K2"])
         self.assertEqual([s["id"] for s in pick(stocks, ["N01"], None)], ["K1"])
         self.assertEqual([s["id"] for s in pick(stocks, None, ["000002"])], ["K2"])
+
+
+
+class FakeUsPages:
+    """usa06012 가짜: 하루 한 줄씩, 한 쪽에 5줄. forward면 strt_dt부터 앞으로, 아니면 과거로(지어낸 가격)."""
+
+    def __init__(self, days, forward=False):
+        self.days, self.forward, self.bodies = sorted(days), forward, []
+
+    def pages(self, api_id, path, body, max_pages=200):
+        self.bodies.append(dict(body))
+        start = dt.datetime.strptime(body["strt_dt"], "%Y%m%d").date()
+        if self.forward:
+            seq = [d for d in self.days if d >= start]
+        else:
+            seq = [d for d in reversed(self.days) if d <= start]
+        for i in range(0, len(seq), 5):
+            yield {"return_code": 0, "result_list": [
+                {"dt": d.strftime("%Y%m%d"), "cur_prc": "+101.2500", "open_pric": "100.0000", "high_pric": "102.0000",
+                 "low_pric": "99.5000", "acc_trde_qty": "12345"} for d in seq[i:i + 5]]}
+
+
+class UsDailyTest(unittest.TestCase):
+    DAYS = [dt.date(2026, 11, 1) + dt.timedelta(days=i) for i in range(30)]
+    LATER = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc)
+
+    def test_last_complete_day(self):
+        from report.kiwoom.daily import us_last_complete_day
+        kst = dt.timezone(dt.timedelta(hours=9))
+        # 한국 12/10(목) 13:40 = 뉴욕 12/9(수) 23:40 → 12/9 장은 끝남
+        self.assertEqual(us_last_complete_day(dt.datetime(2026, 12, 10, 13, 40, tzinfo=kst)), dt.date(2026, 12, 9))
+        # 한국 12/10 23:40 = 뉴욕 12/10 09:40(장중) → 아직 12/9
+        self.assertEqual(us_last_complete_day(dt.datetime(2026, 12, 10, 23, 40, tzinfo=kst)), dt.date(2026, 12, 9))
+        # 한국 12/14(월) 03:00 = 뉴욕 12/13(일) → 금요일 12/11
+        self.assertEqual(us_last_complete_day(dt.datetime(2026, 12, 14, 3, 0, tzinfo=kst)), dt.date(2026, 12, 11))
+
+    def test_drops_unfinished_day(self):
+        from report.kiwoom.daily import fetch_us_daily
+        fake = FakeUsPages(self.DAYS)
+        now = dt.datetime(2026, 11, 21, 4, 40, tzinfo=dt.timezone.utc)  # 뉴욕 11/20 23:40 → 11/20까지
+        rows = fetch_us_daily(fake, "ND", "TSTA", self.DAYS[10], self.DAYS[25], now=now)
+        self.assertEqual(rows[-1]["trade_date"], dt.date(2026, 11, 20))
+
+    def test_backward_like_domestic(self):
+        from report.kiwoom.daily import fetch_us_daily
+        fake = FakeUsPages(self.DAYS)
+        rows = fetch_us_daily(fake, "ND", "TSTA", self.DAYS[10], self.DAYS[20], now=self.LATER)
+        self.assertEqual([r["trade_date"] for r in rows], self.DAYS[10:21])
+        self.assertEqual(rows[0]["close"], 101.25)
+        self.assertEqual(rows[0]["volume"], 12345)
+        self.assertEqual(fake.bodies[0], {"stex_tp": "ND", "stk_cd": "TSTA", "strt_dt": "20261121",
+                                          "upd_stkpc_tp": "1", "exrt_appl_tp": "0"})
+        self.assertEqual(len(fake.bodies), 1)
+
+    def test_forward_start_date(self):
+        from report.kiwoom.daily import fetch_us_daily
+        fake = FakeUsPages(self.DAYS, forward=True)
+        rows = fetch_us_daily(fake, "NY", "TSTB", self.DAYS[10], self.DAYS[20], now=self.LATER)
+        self.assertEqual([r["trade_date"] for r in rows], self.DAYS[10:21])
+        self.assertEqual([b["strt_dt"] for b in fake.bodies], ["20261121", "20261111"])  # 앞으로 가면 since로 다시
+
+    def test_pick_us_and_exchange(self):
+        from report.kiwoom.daily import US_EXCHANGE
+        stocks = [{"market": "국내", "sector_id": "N01", "kiwoom_code": "000001"},
+                  {"market": "해외", "sector_id": "N01", "kiwoom_code": "TSTA", "kiwoom_market": "NASDAQ"}]
+        self.assertEqual([s["kiwoom_code"] for s in pick(stocks, None, None, "해외")], ["TSTA"])
+        self.assertEqual([s["kiwoom_code"] for s in pick(stocks, None, None)], ["000001"])
+        self.assertEqual(US_EXCHANGE["NASDAQ"], "ND")
 
 
 if __name__ == "__main__":

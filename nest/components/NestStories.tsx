@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { CardActions } from "@/components/community/CardActions";
+import { CardTabs } from "@/components/community/CardTabs";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
-import { StoryRingSvg } from "@/components/MarkSeen";
+import { StoryIconView } from "@/components/StoryIconView";
 import { StoryRefresh, StoryRowMotion } from "@/components/StoryLive";
 import { remainingText, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
@@ -12,15 +12,15 @@ import {
   agoLabel,
   bubbleBoxWidth,
   bubbleLines,
-  splitStories,
+  openStories,
   storyRing,
   thumbnailSrc,
   type StoryRing,
 } from "@/lib/stories";
 
 // 04 커뮤니티 탭의 '키웃키웃' 카드(피그마 04 '키무새 둥지 줄'). 영웅문S# 커뮤니티 탭에서 우리가 바꾸는 곳은 이 카드뿐이에요.
-// 규칙: 열린 둥지와 닫힌 둥지를 합쳐 최근에 열린 10개(12/8), 열린 둥지 | 닫힌 둥지 순. 안 들어가 본 둥지는 색 테두리 한 바퀴,
-// 들어가 본 둥지는 연회색 테두리. 열린 둥지에는 OPEN 뱃지가 붙어요.
+// 규칙: 지금 들어갈 수 있는 열린 둥지만, 최근에 열린 10개까지(12/10 동동 요청, 석이 확인 필요. 닫힌 둥지는 08 둥지 보관함에서만).
+// 안 들어가 본 둥지는 색 테두리 한 바퀴, 들어가 본 둥지는 연회색 테두리. 원 아래 OPEN 뱃지는 12/10에 뺐어요(모두 열린 둥지라).
 
 // 피그마의 '자동' 줄 높이는 Noto Sans KR에서 글자 크기의 1.2배예요. 브라우저의 normal(약 1.45배)을
 // 그대로 쓰면 줄마다 2~3px씩 커져서, 04 화면은 normal 대신 1.2를 적어요.
@@ -31,51 +31,11 @@ const ROW =
   "relative flex w-[calc(100%-2px)] shrink-0 items-end gap-[4px] overflow-x-auto overflow-y-clip pt-[8px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 // 카드 머리는 피그마 04 '폴더 탭'(12/6): 앞쪽 흰 탭 '키웃키웃'(지금 카드) | 뒤쪽 보라 탭 '키움증권 알리미'
-// (영웅문S#에 원래 있던 카드). 알리미 탭은 앱의 화면이라 우리는 모양만 두고 누를 곳은 없어요.
+// (영웅문S#에 원래 있던 카드). 머리와 탭 바꾸기는 components/community/CardTabs.tsx에 있어요(12/9 동동 요청으로 알리미 탭도 눌려요, 석이 확인 필요).
 // 오른쪽에는 내 프로필 | 둥지 전체 알약이 있어요(12/8 A안, CardActions). 폭 406px 아래 폰에서는 알약을 오른쪽 끝에 붙이고
 // 알리미 탭의 여백 · 글씨를 줄이고 알리미 그림을 빼서 글자가 덜 잘리게 해요(360px 폭에서는 끝이 '…'로 줄어요).
 function CardShell({ children }: { children: React.ReactNode }) {
-  return (
-    <section
-      aria-label="키웃키웃 둥지"
-      className="flex w-full shrink-0 flex-col items-start"
-    >
-      <div className="relative h-[50px] w-full shrink-0">
-        <div className="absolute left-[124px] top-[8px] flex h-[42px] max-w-[calc(100%-210px)] items-center gap-[6px] overflow-clip rounded-t-[18px] bg-[#e6e1f6] pl-[44px] pr-[14px] max-[405px]:max-w-[calc(100%-204px)] max-[405px]:pl-[40px] max-[405px]:pr-[10px]">
-          <Img
-            src="/figma/04/icon-alrimi.svg"
-            width={22}
-            height={22}
-            className="block size-[22px] shrink-0 max-[405px]:hidden"
-          />
-          <span className="min-w-0 truncate text-[15px] font-medium leading-[1.2] text-[#8a86a3] max-[405px]:text-[14px]">
-            키움증권 알리미
-          </span>
-        </div>
-        {/* 앞 탭과 몸통을 잇는 오목한 모서리 */}
-        <Img
-          src="/figma/04/tab-curve.svg"
-          width={16}
-          height={16}
-          className="absolute left-[148px] top-[34px] block size-[16px]"
-        />
-        <h2 className="absolute left-0 top-0 flex h-[50px] w-[148px] items-center justify-center overflow-clip rounded-tl-[24px] rounded-tr-[20px] bg-white pt-[8px]">
-          <Img
-            src="/figma/04/kiwoot-logo.svg"
-            alt="키웃키웃"
-            width={74}
-            height={18}
-            className="block h-[18.398px] w-[73.541px]"
-          />
-        </h2>
-        {/* 오른쪽 두 버튼(내 프로필 | 둥지 전체, 12/8 A안). 피그마 목록 아이콘 자리(오른쪽에서 10px)를 오른쪽 기준으로 잡아 좁은 폰에서도 보여요. */}
-        <CardActions />
-      </div>
-      <div className="flex w-full shrink-0 flex-col items-start gap-[6px] overflow-clip rounded-b-[24px] rounded-tr-[24px] bg-white pb-[18px] pl-[12px] pt-[10px]">
-        {children}
-      </div>
-    </section>
-  );
+  return <CardTabs>{children}</CardTabs>;
 }
 
 // 스토리 줄 자리의 글(불러오지 못했을 때 · 둥지가 없을 때). 스토리 줄과 같은 높이예요.
@@ -127,10 +87,10 @@ export function KiwootCardView({
   now: Date;
   seen: Set<number>;
 }) {
-  const { open, closed } = splitStories(nests, now);
+  const open = openStories(nests, now);
 
-  // 열린 둥지도, 닫힌 둥지도 없을 때
-  if (open.length + closed.length === 0) {
+  // 열린 둥지가 없을 때
+  if (open.length === 0) {
     return (
       <CardShell>
         <RowMessage>
@@ -160,33 +120,8 @@ export function KiwootCardView({
         {open.map((n) => (
           <Story key={n.id} nest={n} open now={now} seen={seen.has(n.id)} />
         ))}
-        {open.length > 0 && closed.length > 0 && <Divider />}
-        {closed.map((n) => (
-          <Story
-            key={n.id}
-            nest={n}
-            open={false}
-            now={now}
-            seen={seen.has(n.id)}
-          />
-        ))}
       </StoryRowMotion>
     </CardShell>
-  );
-}
-
-// 열린 둥지 | 닫힌 둥지 사이 세로선(원 가운데 높이)
-function Divider() {
-  return (
-    <div
-      data-story="divider"
-      className="flex flex-row items-end self-stretch"
-      aria-hidden
-    >
-      <div className="relative h-full w-[2px] shrink-0">
-        <div className="absolute bottom-[56px] left-0 h-[30px] w-[2px] rounded-[1px] bg-[#e0e0e8]" />
-      </div>
-    </div>
   );
 }
 
@@ -197,9 +132,8 @@ function storyLabel(nest: NestCard, open: boolean, now: Date): string {
     nest.sectorNames.length > 0 ? `${nest.sectorNames.join(", ")} 둥지` : "둥지";
   const left = open ? remainingText(nest.closesAt, now) : null;
   const state = open ? (left ? `열림, ${left} 남음` : "열림") : "닫힘";
-  const place = nest.isDemo
-    ? "시연용"
-    : nest.country === "KR"
+  const place =
+    nest.country === "KR"
       ? "한국"
       : nest.country === "US"
         ? "미국"
@@ -269,9 +203,7 @@ function Story({
         <div className="relative flex shrink-0 flex-col items-center">
           {/* 나라 줄은 피그마처럼 국기 높이(14px)로 고정 */}
           <div className="flex h-[14px] shrink-0 items-center">
-            {nest.isDemo ? (
-              <span className={`${LABEL_TEXT} text-[#8a8a8e]`}>시연용</span>
-            ) : nest.country ? (
+            {nest.country ? (
               <CountryLabel country={nest.country} />
             ) : (
               <span className={LABEL_TEXT} aria-hidden>
@@ -283,14 +215,6 @@ function Story({
             {agoLabel(nest.openedAt, now)}
           </span>
         </div>
-        {/* 피그마의 흰 테두리는 상자 바깥에 그려져요. CSS 테두리는 상자 안이라 2px 올려(54 → 52) 같은 자리에 둬요. */}
-        {open && (
-          <span className="absolute left-1/2 top-[52px] flex -translate-x-1/2 items-center overflow-clip rounded-[9px] border-2 border-solid border-white bg-linear-to-r from-[#6e5cff] to-[#ae35ea] px-[6px] py-px">
-            <span className="whitespace-nowrap text-[11px] font-bold leading-[15px] tracking-[0.22px] text-white">
-              OPEN
-            </span>
-          </span>
-        )}
       </div>
     </Link>
   );
@@ -310,25 +234,12 @@ export function StoryIcon({
   ring: StoryRing;
   nestId?: number;
 }) {
-  const thumb = thumbnailSrc(thumbnailSvg);
   return (
-    <div className="relative size-[68px] shrink-0">
-      <StoryRingSvg
-        gradId={`kw-ring-${id}`}
-        ring={ring}
-        nestId={nestId}
-      />
-      {/* 피그마 '썸네일': 56px 원. 그림이 없으면 회색 원이에요. */}
-      <div className="absolute left-[6px] top-[6px] size-[56px] overflow-clip rounded-[28px] bg-[#ebedf4]">
-        {thumb && (
-          <Img
-            src={thumb}
-            width={56}
-            height={56}
-            className="pointer-events-none absolute inset-0 size-full max-w-none rounded-[28px] object-cover"
-          />
-        )}
-      </div>
-    </div>
+    <StoryIconView
+      id={id}
+      src={thumbnailSrc(thumbnailSvg)}
+      ring={ring}
+      nestId={nestId}
+    />
   );
 }

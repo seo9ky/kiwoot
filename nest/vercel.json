@@ -8,5 +8,11 @@
       "report/**": false,
       "keeper/**": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/crowd/tick",
+      "schedule": "* * * * *"
+    }
+  ]
 }

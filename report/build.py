@@ -13,7 +13,8 @@
 
 지키는 것
     - 숫자는 모두 이 코드가 계산해요(reaction.judge, count_signal). 언어 모델은 쓰지 않아요.
-    - 국내 종목만 계산해요. 미국 종목은 기준일 규칙과 시세 요청 형식이 아직 정해지지 않았어요.
+    - 국내 · 미국 종목을 같은 규칙으로 계산해요(미국은 12/10부터). 시장마다 거래일 달력 · 장 마감 시각 · 지수가 달라요:
+      국내는 코스피 · 코스닥 지수 날짜와 15:30(한국시간), 미국은 SPY 날짜와 16:00(뉴욕시간), 지수는 SPY(가안).
     - 투표(votes)는 읽지 않아요.
     - 화면에는 건수만 찍어요. 발언 원문은 찍지 않아요.
 키: 맨 위 .env의 SUPABASE_URL(또는 NEXT_PUBLIC_SUPABASE_URL), SUPABASE_SECRET_KEY. 실행은 석이.
@@ -33,6 +34,10 @@ from report.similar import LEVEL_NAMES, MIN_CASES, Match, Stmt, by_sector, find_
 KR_TZ = "Asia/Seoul"
 KR_CLOSE = dt.time(15, 30)
 KR_INDEX = {"코스피": "KOSPI", "코스닥": "KOSDAQ"}  # 그 밖의 국내 시장(리츠 등)도 코스피를 써요(markets 표)
+US_TZ = "America/New_York"
+US_CLOSE = dt.time(16, 0)  # 미국 정규장 마감(뉴욕시간). 서머타임은 시간대가 알아서 맞춰요
+US_INDEX = "SPY"  # 미국 종목의 시장 지수(가안, report/kiwoom/daily.py): 미국 지수 일봉 TR이 없어 S&P 500 ETF를 씀
+KR, US = "국내", "해외"  # stocks.market 값
 SIMILAR_KEEP = 20  # nest_similar에 남기는 비슷한 발언 수(최근 것부터)
 
 
@@ -42,9 +47,11 @@ SIMILAR_KEEP = 20  # nest_similar에 남기는 비슷한 발언 수(최근 것�
 class Calendar:
     days: List[dt.date]
     approx_from: Optional[dt.date] = None  # 이 날부터는 지수 자료가 없어 평일로 어림한 날
+    close: dt.time = KR_CLOSE  # 그 시장의 장 마감 시각
+    tz: str = KR_TZ  # 그 시장의 시간대
 
     @classmethod
-    def build(cls, index_days: Iterable[dt.date], until: dt.date) -> "Calendar":
+    def build(cls, index_days: Iterable[dt.date], until: dt.date, close: dt.time = KR_CLOSE, tz: str = KR_TZ) -> "Calendar":
         """지수 일봉의 날짜가 거래일이에요. 그 뒤(아직 자료가 없는 날)는 평일로 어림해요(근거 수 점검용).
         지수 자료가 아예 없으면 전부 평일로 어림해요. 어림한 날의 반응은 계산하지 않아요."""
         known = sorted(set(index_days))
@@ -54,10 +61,10 @@ class Calendar:
             if d.weekday() < 5:
                 extra.append(d)
             d += dt.timedelta(days=1)
-        return cls(known + extra, start if extra else None)
+        return cls(known + extra, start if extra else None, close, tz)
 
     def base_date(self, published_at: dt.datetime) -> dt.date:
-        return base_date_for(published_at, self.days, KR_CLOSE, KR_TZ)
+        return base_date_for(published_at, self.days, self.close, self.tz)
 
 
 # ── 반응과 신호 ───────────────────────────────────────────────────
@@ -87,10 +94,11 @@ def nest_rows(
     matches: Sequence[Match],
     stocks_by_sector: Mapping[str, Sequence[dict]],
     reaction_of: Callable[[dict, dt.date, str], Reaction],
-    base_date_of: Callable[[Stmt], dt.date],
+    base_date_of: Callable[[Stmt, str], dt.date],
 ) -> Tuple[List[dict], List[dict], List[dict]]:
     """둥지 하나의 nest_sectors, nest_similar, nest_signals 줄.
-    reaction_of(종목, 기준일, 섹터) → 그 종목의 그 기준일 반응."""
+    reaction_of(종목, 기준일, 섹터) → 그 종목의 그 기준일 반응.
+    base_date_of(발언, 시장) → 그 시장의 기준일. 국내 · 미국은 장 마감과 거래일이 달라 시장마다 따로 세요."""
     sectors, similar, signals = [], [], []
     ordered = sorted(matches, key=lambda m: (m.level is None, m.level if m.level is not None else 9, -m.days, m.sector_id))
     for sort_no, m in enumerate(ordered):
@@ -99,9 +107,12 @@ def nest_rows(
             continue
         for rank, s in enumerate(m.statements[:SIMILAR_KEEP], 1):
             similar.append({"nest_id": nest_id, "sector_id": m.sector_id, "statement_id": s.id, "rank_no": rank})
-        days = sorted({base_date_of(s) for s in m.statements})
+        days_of: Dict[str, List[dt.date]] = {}
         for stock in stocks_by_sector.get(m.sector_id, []):
-            sig = count_signal(reaction_of(stock, d, m.sector_id) for d in days)
+            market = stock.get("market", KR)
+            if market not in days_of:
+                days_of[market] = sorted({base_date_of(s, market) for s in m.statements})
+            sig = count_signal(reaction_of(stock, d, m.sector_id) for d in days_of[market])
             signals.append({"nest_id": nest_id, "stock_id": stock["id"], "cases": sig.cases,
                             "up_count": sig.up_count, "down_count": sig.down_count, "none_count": sig.none_count})
     return sectors, similar, signals
@@ -138,6 +149,7 @@ def candidates(
     stocks_by_sector: Mapping[str, Sequence[dict]],
     reaction_of: Callable[[dict, dt.date, str], Reaction],
     role: str = "replay",
+    base_date_of: Optional[Callable[[Stmt, str], dt.date]] = None,
 ) -> List[dict]:
     """둥지를 열 만한 발언: 그 역할의 섹터 있는 발언마다 근거 있는 섹터 수와 사례 5건 이상인 종목 수.
     종목이 많은 것부터, 같으면 최근 발언부터."""
@@ -147,7 +159,7 @@ def candidates(
         if t.role != role or not t.sectors:
             continue
         matches = [find_similar(t, sid, statements, bd) for sid in t.sectors]
-        _, _, signals = nest_rows(0, matches, stocks_by_sector, reaction_of, bd)
+        _, _, signals = nest_rows(0, matches, stocks_by_sector, reaction_of, base_date_of or (lambda s, _m: bd(s)))
         out.append({
             "statement_id": t.id,
             "published_at": t.published_at,
@@ -197,7 +209,17 @@ def load_prices(rest: Rest, stock_id: str) -> Prices:
                   {dt.date.fromisoformat(r["trade_date"]): int(r["volume"]) for r in rows if r.get("volume") is not None})
 
 
+def stocks_by_sector() -> Dict[str, List[dict]]:
+    """섹터 → 종목(국내 · 미국 모두, 섹터 DB 파일 그대로)."""
+    from report.kiwoom.load_daily import read_stocks
+    out: Dict[str, List[dict]] = {}
+    for s in read_stocks():
+        out.setdefault(s["sector_id"], []).append(s)
+    return out
+
+
 def domestic_by_sector() -> Dict[str, List[dict]]:
+    """섹터 → 국내 종목(백테스트 점검은 국내만 봐요)."""
     from report.kiwoom.load_daily import read_stocks
     out: Dict[str, List[dict]] = {}
     for s in read_stocks():
@@ -213,8 +235,11 @@ class Engine:
 
     def __init__(self, rest: Rest, statements: Sequence[Stmt], cal: Calendar, index: Dict[str, Dict[dt.date, float]]):
         self.rest, self.statements, self.cal, self.index = rest, statements, cal, index
+        # 미국 달력: SPY 날짜가 거래일, 그 뒤는 평일로 어림(국내 달력과 같은 날까지). SPY가 없으면 모두 어림이라 판정하지 않아요
+        until = cal.days[-1] if cal.days else dt.date.today()
+        self.cals: Dict[str, Calendar] = {KR: cal, US: Calendar.build(index.get(US_INDEX, {}), until, US_CLOSE, US_TZ)}
         self._prices: Dict[str, Prices] = {}
-        self._skip: Dict[str, set] = {}
+        self._skip: Dict[Tuple[str, str], set] = {}
         self._memo: Dict[Tuple[str, dt.date, str], Reaction] = {}
 
     def prices(self, stock_id: str) -> Prices:
@@ -222,25 +247,37 @@ class Engine:
             self._prices[stock_id] = load_prices(self.rest, stock_id)
         return self._prices[stock_id]
 
-    def skip(self, sector_id: str) -> set:
-        if sector_id not in self._skip:
-            self._skip[sector_id] = sector_skip_dates(self.statements, sector_id, self.cal)
-        return self._skip[sector_id]
+    def base_date(self, statement: Stmt, market: str = KR) -> dt.date:
+        """그 시장의 기준일(장 마감 전이면 그날, 아니면 다음 거래일)."""
+        return self.cals.get(market, self.cal).base_date(statement.published_at)
+
+    def skip(self, sector_id: str, market: str = KR) -> set:
+        key = (market, sector_id)
+        if key not in self._skip:
+            self._skip[key] = sector_skip_dates(self.statements, sector_id, self.cals.get(market, self.cal))
+        return self._skip[key]
+
+    def index_of(self, stock: dict) -> Dict[dt.date, float]:
+        if stock.get("market") == US:
+            return self.index.get(US_INDEX, {})
+        return self.index[KR_INDEX.get(stock["kiwoom_market"], "KOSPI")]
 
     def reaction(self, stock: dict, base_date: dt.date, sector_id: str) -> Reaction:
         key = (stock["id"], base_date, sector_id)
         if key not in self._memo:
-            idx = self.index[KR_INDEX.get(stock["kiwoom_market"], "KOSPI")]
-            self._memo[key] = react(self.prices(stock["id"]), idx, self.cal, base_date, self.skip(sector_id))
+            market = stock.get("market", KR)
+            self._memo[key] = react(self.prices(stock["id"]), self.index_of(stock), self.cals.get(market, self.cal),
+                                    base_date, self.skip(sector_id, market))
         return self._memo[key]
 
 
 def run_reactions(engine: Engine, stocks_by_sector: Mapping[str, Sequence[dict]]) -> Counter:
     rows, tally = [], Counter()
     for s in engine.statements:
-        day = engine.cal.base_date(s.published_at)
+        days = {m: engine.base_date(s, m) for m in (KR, US)}
         for sid in s.sectors:
             for stock in stocks_by_sector.get(sid, []):
+                day = days[stock.get("market", KR)]
                 r = engine.reaction(stock, day, sid)
                 tally[r.verdict] += 1
                 rows.append({"statement_id": s.id, "stock_id": stock["id"], "base_date": day.isoformat(),
@@ -259,7 +296,7 @@ def run_nest(engine: Engine, nest_id: int, stocks_by_sector: Mapping[str, Sequen
         raise SystemExit("그 둥지의 발언이 분류되지 않았거나 섹터가 0개예요(둥지를 열지 않는 발언)")
     bd = lambda s: engine.cal.base_date(s.published_at)  # noqa: E731
     matches = [find_similar(target, sid, engine.statements, bd) for sid in target.sectors]
-    sectors, similar, signals = nest_rows(nest_id, matches, stocks_by_sector, engine.reaction, bd)
+    sectors, similar, signals = nest_rows(nest_id, matches, stocks_by_sector, engine.reaction, engine.base_date)
     engine.rest.upsert("nest_sectors", sectors, on_conflict="nest_id,sector_id")
     engine.rest.delete("nest_similar", {"nest_id": f"eq.{nest_id}"})
     if similar:
@@ -284,7 +321,7 @@ def stock_rows_for(engine: Engine, target: Stmt, stocks_by_sector: Mapping[str, 
     matches = [find_similar(target, sid, engine.statements, bd) for sid in target.sectors]
     if all(m.level is None for m in matches):
         return 0
-    _, _, signals = nest_rows(0, matches, stocks_by_sector, engine.reaction, bd)
+    _, _, signals = nest_rows(0, matches, stocks_by_sector, engine.reaction, engine.base_date)
     return len(signals)
 
 
@@ -295,10 +332,11 @@ def prepare(rest: Rest) -> Tuple[List[Stmt], Dict[str, Dict[dt.date, float]], Ca
         (분류된 발언, {'KOSPI': {날짜: 종가}, 'KOSDAQ': …}, 달력). 달력은 오늘부터 14일 뒤까지 평일로 어림해 이어 붙여요.
     """
     statements = load_statements(rest)
-    index = {code: load_index(rest, code) for code in ("KOSPI", "KOSDAQ")}
+    index = {code: load_index(rest, code) for code in ("KOSPI", "KOSDAQ", US_INDEX)}
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
     cal = Calendar.build(index["KOSPI"], today + dt.timedelta(days=14))
-    print(f"분류된 발언 {len(statements)}건 · 지수 일봉 KOSPI {len(index['KOSPI'])}일, KOSDAQ {len(index['KOSDAQ'])}일")
+    print(f"분류된 발언 {len(statements)}건 · 지수 일봉 KOSPI {len(index['KOSPI'])}일, KOSDAQ {len(index['KOSDAQ'])}일, "
+          f"{US_INDEX}(미국) {len(index[US_INDEX])}일")
     return statements, index, cal
 
 
@@ -326,14 +364,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not index["KOSPI"] or not index["KOSDAQ"]:
         raise SystemExit("지수 일봉이 없어요. 먼저 키움 지수 받기(report/CLAUDE.md '키움 주가 받기')를 해요.")
     engine = Engine(rest, statements, cal, index)
-    stocks = domestic_by_sector()
+    stocks = stocks_by_sector()
     if args.reactions:
         tally = run_reactions(engine, stocks)
         print("반응 " + ", ".join(f"{k} {v}" for k, v in tally.most_common()))
         return 0
     if args.candidates:
         opened = {r["statement_id"] for r in rest.select("nests", {"select": "statement_id"})}
-        rows = candidates(statements, cal, stocks, engine.reaction, args.role)
+        rows = candidates(statements, cal, stocks, engine.reaction, args.role, engine.base_date)
         print(f"{args.role} 발언 {len(rows)}건 중 근거 있는 섹터가 있는 것 {sum(1 for r in rows if r['sectors_found'])}건. 위에서 {args.limit}건:")
         print("  발언 번호 · 게시일(한국) · 인물 · 근거 있는 섹터/전체 · 찾은 단계 · 사례 5건 이상 종목 수")
         for r in rows[: args.limit]:

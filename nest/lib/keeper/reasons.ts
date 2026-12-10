@@ -12,17 +12,28 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   phone_number_spelled: "personal_info",
   email: "personal_info",
   account_number: "personal_info",
+  account_like: "personal_info",
   messenger_link: "solicit",
+  link: "solicit",
+  // external_link · short_link는 12/10 낮까지 쓰던 규칙이에요. 그때 가린 채팅의 '이유 보기'를 위해 남겨요.
   external_link: "solicit",
+  short_link: "solicit",
   outside_room: "solicit",
   illegal_ad: "solicit",
   impersonation: "solicit",
   guaranteed_profit: "investment_advice",
+  fraud_guarantee: "investment_advice",
   incite: "incite",
   insider_claim: "rumor",
   hate_speech: "abuse",
   profanity: "abuse",
+  profanity_election: "abuse",
+  abuse_user: "abuse",
+  abuse_group: "abuse",
+  sexual_insult: "abuse",
+  violent_threat: "abuse",
   meaningless_repeat: "flood",
+  repeat_post: "flood",
 };
 
 // 모델의 구분(solicit·rumor·incite·abuse)은 규칙의 구분 이름과 같아요.
@@ -50,6 +61,20 @@ export function categoriesFromHits(hits: readonly string[]): HitCategory[] {
     }
   }
   return out;
+}
+
+// 남이 받은 조치 안내 줄에 붙일 구분 이름(nest_sanction_notes, DB 변경 36번. 가안).
+// 신고가 쌓여 받은 조치는 '신고 누적', 아니면 조치를 부른 채팅의 걸린 규칙을 '이유 보기'와 같은 구분 이름으로 바꿔요.
+// 구분의 화면 이름(rules.ts의 CATEGORY_TEXT)은 부르는 쪽이 넘겨요(이 파일은 rules.ts의 타입만 가져와서).
+export const BY_REPORTS_TEXT = "신고 누적";
+
+export function sanctionReasonTexts(
+  hits: readonly string[],
+  byReports: boolean,
+  categoryText: Record<RuleCategory, string>,
+): string[] {
+  if (byReports) return [BY_REPORTS_TEXT];
+  return categoriesFromHits(hits).map((c) => categoryText[c.category]);
 }
 
 // 운영자가 신고를 보고 가린 글: DB review_reported_chat()이 'operator:report'를 남겨요.

@@ -20,9 +20,17 @@ test("아이디는 앞 8자", () => {
 
 test("기록 이름은 앱이 쓰는 이름과 같아요", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = ["lib/marks.ts", "components/ChatSheet.tsx", "components/FollowButton.tsx", "lib/nickname.ts", "lib/avatars.ts"]
+  const src = ["lib/marks.ts", "components/ChatSheet.tsx", "components/FollowButton.tsx", "lib/nickname.ts", "lib/avatars.ts", "components/community/HostControls.tsx", "components/community/HostMenuScreens.tsx", "components/community/HostStars.tsx"]
     .map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))
     .join("\n");
   for (const k of [...MARK_KEYS, ...ACCOUNT_KEYS]) assert.ok(src.includes(`"${k}"`), k);
   assert.ok(src.includes(`\`${MINE_PREFIX}$`), MINE_PREFIX);
+});
+
+test("내 제재의 '언제까지'", async () => {
+  const { sanctionUntilText } = await import("./settings.ts");
+  assert.equal(sanctionUntilText("ban", "2999-12-31T00:00:00Z"), "영구");
+  assert.equal(sanctionUntilText("suspend", "2999-12-31T00:00:00Z"), "운영자 확인 전까지");
+  assert.equal(sanctionUntilText("mute", "2026-12-10T07:15:00Z"), "12/10 16:15까지");
+  assert.equal(sanctionUntilText("week", "nope"), "");
 });

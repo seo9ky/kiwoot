@@ -1,8 +1,12 @@
 "use client";
 
+import { MoiReward } from "./MoiReward";
+import { NestStockRoom } from "./NestStockRoom";
+import { pingRoomPresence, useRollingLine } from "./community/host-room-data";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useTransition,
@@ -29,15 +33,19 @@ import {
 } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
 import { StockDisclosures } from "@/components/StockDisclosures";
+import { OPEN_STOCK_EVENT } from "@/components/chat/FreezeSignals";
+import { useLiveStats } from "@/components/live-stats";
+import { mergeLiveTally } from "@/lib/live-stats";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 import { toTallyRows, type TallyRow } from "@/lib/tally";
 
 // 05 '관련 종목' 카드 + 05-4·05-5 정렬(시연용 보유) + 05-6 종목 검색 + 07 닫힌 둥지의 투표 결과 줄
-// + 05-1 · 05-2 종목 시트(과거 신호 · 투표 · 종목방 줄) + 05-3 기존 종목방 자리 표시.
+// + 05-1 · 05-2 종목 시트(과거 신호 · 투표 · 종목방 줄). 05-3 종목방은 NestStockRoom.tsx(12/10부터 04와 같은 종목 채팅방).
 // - 과거 반응 건수(신호)와 투표는 따로예요. 투표는 신호 계산에 쓰이지 않아요.
 // - 막대는 왼쪽부터 하락 · 무반응 · 상승. 하락과 상승 건수를 양 끝에 늘 함께 보여 줘요.
 // - 오른다·내린다를 같은 크기로 나란히 둬요. 한쪽만 강조하지 않아요.
 // - 열린 둥지에서는 내가 투표한 종목의 결과만 보여요(DB 함수 vote_tally가 정해요).
+//   그 결과(비율 · 'N명 참여')는 10초마다 다시 읽어요(nest_live_stats, components/live-stats.ts). 투표 안 한 종목은 그대로 빈 막대예요.
 // - 피그마의 평균 수익률, 관련 공시, 종목방 참여 인원, 투표 전 인원은 넣지 않아요.
 
 export type StockRow = {
@@ -45,12 +53,15 @@ export type StockRow = {
   name: string;
   sector: string;
   domestic: boolean;
+  code: string | null; // 종목코드(DB stocks.kiwoom_code). 종목방 머리 칸에 써요
   cases: number;
   up: number;
   down: number;
   none: number;
   enough: boolean; // 사례가 MIN_CASES건 이상(아니면 '근거 부족')
   level: number | null; // 섹터의 match_level(0 같은 유형 · 1~3 넓혀 찾음)
+  // 섹터의 비슷한 과거 발언이 어떤 정책이었는지(AI 요약, DB 변경 48번). 없으면 null이라 그리지 않아요
+  note: string | null;
 };
 
 type Tally = Omit<TallyRow, "stockId">;
@@ -94,7 +105,7 @@ export function SignalBoard({
   minCases,
   initialTally,
   expanded,
-  isDemo,
+  onHalfEdge,
 }: {
   nestId: number;
   open: boolean;
@@ -102,7 +113,8 @@ export function SignalBoard({
   minCases: number;
   initialTally: TallyRow[] | null; // 닫힌 둥지는 서버가 미리 읽어 와요
   expanded: boolean; // 채팅을 내린 상태(05-5): 종목 박스가 커져요
-  isDemo: boolean;
+  // 채팅 시트를 반쯤 올린 05에서 종목 상자(2종목)가 끝나는 곳(문서 위에서 px). 시트 높이를 이 아래로 맞춰요(12/10).
+  onHalfEdge?: (y: number | null) => void;
 }) {
   const [tally, setTally] = useState<Record<string, Tally>>(() =>
     toMap(initialTally ?? []),
@@ -111,11 +123,28 @@ export function SignalBoard({
   const [selected, setSelected] = useState<StockRow | null>(null);
   const [room, setRoom] = useState<StockRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // 투표 모이 안내(12/10 석이 요청, 노션 6절): 종목마다 한 표에 DB 트리거(votes_moi, DB 변경 43 · 47번)가 모이 1개를 줘요(47번 전에는 둥지마다 처음 한 표만).
+  // 화면은 투표 앞뒤로 my_moi()의 'vote' 수를 읽어, 늘었을 때만 '투표 모이 1개를 받았어요 · 내 모이 N'을 2.4초 띄워요.
+  // 수는 DB가 센 값 그대로예요. 43번 전이거나 못 읽으면 안내 없이 투표만 돼요.
+  const [voteMoi, setVoteMoi] = useState<number | null>(null);
+  useEffect(() => {
+    if (voteMoi === null) return;
+    const t = setTimeout(() => setVoteMoi(null), 2400);
+    return () => clearTimeout(t);
+  }, [voteMoi]);
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [sort, setSort] = useState<SortKey>("cap");
   const rowRef = useRef<HTMLButtonElement | null>(null);
+  const voteAt = useRef(0);
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  // 열린 둥지: 내가 투표한 종목의 결과를 10초마다 다시 읽어 바꿔요. 투표를 누른 뒤에 시작한 읽기만 믿어요.
+  useLiveStats(nestId, open, (s, at) => {
+    if (s.closed || at < voteAt.current) return;
+    setTally((prev) => mergeLiveTally(prev, s.tally, true));
+  }, open);
 
   // 표 읽기. 화면을 열기만 해서는 익명 계정을 만들지 않아요(투표할 때 만들어요).
   useEffect(() => {
@@ -154,6 +183,7 @@ export function SignalBoard({
     const db = getSupabaseBrowser();
     if (!db || !selected || pending) return;
     const stockId = selected.stockId;
+    voteAt.current = Date.now();
     startTransition(async () => {
       try {
         const token = await ensureSignedIn(db);
@@ -174,6 +204,7 @@ export function SignalBoard({
           setNotice(NICKNAME_TEXT[prof.code]);
           return;
         }
+        const before = await readMoi(db);
         const { data, error } = await db.rpc("cast_vote", {
           p_nest_id: nestId,
           p_stock_id: stockId,
@@ -198,6 +229,10 @@ export function SignalBoard({
         }
         markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
         setNotice(null);
+        if (before) {
+          const after = await readMoi(db);
+          if (after && after.vote > before.vote) setVoteMoi(after.total);
+        }
         setTally((prev) => ({
           ...prev,
           [stockId]: {
@@ -222,6 +257,55 @@ export function SignalBoard({
     : sorted;
   const showHeld = sort !== "cap";
   const anyHeld = showHeld && stocks.some((r) => isDemoHeld(r.name));
+
+  // 채팅 시트를 반쯤 올린 05(12/10 석이 요청): 종목 상자는 딱 2종목 높이로 두고, 시트는 그 바로 아래에서 시작해요.
+  // 게시물 길이에 따라 상자 자리가 달라서 그려진 뒤에 재요. 상자 높이 = 셋째 줄 위 - 첫째 줄 위(상자 스크롤과 상관없음).
+  // 종목이 둘 이하면 목록 끝이에요. 재지 못하면(검색 중 · 내림 · 닫힌 둥지) null이라 시트는 예전 높이예요.
+  const boxed = open && !expanded && !q;
+  const shownKey = shown.map((r) => r.stockId).join(",");
+  useLayoutEffect(() => {
+    if (!onHalfEdge) return;
+    const ul = listRef.current;
+    if (!boxed || !ul) {
+      onHalfEdge(null);
+      return;
+    }
+    const measure = () => {
+      const rows = ul.children as HTMLCollectionOf<HTMLElement>;
+      if (rows.length === 0) return onHalfEdge(null);
+      const boxH =
+        rows.length > 2
+          ? rows[2].offsetTop - rows[0].offsetTop
+          : rows[rows.length - 1].offsetTop +
+            rows[rows.length - 1].offsetHeight -
+            rows[0].offsetTop;
+      ul.style.maxHeight = `${boxH}px`;
+      // 시트는 관련 종목 카드 아래 끝에서 여백을 두고 시작해요(12/10 석이 요청: 종목 시트의 공시 칸과 투표 칸 사이처럼).
+      const card = ul.closest("section") ?? ul;
+      onHalfEdge(card.getBoundingClientRect().bottom + window.scrollY);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(ul);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      ul.style.maxHeight = "";
+    };
+  }, [boxed, onHalfEdge, shownKey, showHeld, anyHeld]);
+
+  // 얼리기 화면의 '양쪽 신호' 카드에서 '종목 시트'를 누르면 그 종목의 시트를 열어요(12/10).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<unknown>).detail;
+      const row = stocks.find((r) => r.stockId === id);
+      if (row) setSelected(row);
+    };
+    window.addEventListener(OPEN_STOCK_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_STOCK_EVENT, onOpen);
+  }, [stocks]);
+
   function closeSheet() {
     setSelected(null);
     rowRef.current?.focus();
@@ -243,7 +327,6 @@ export function SignalBoard({
               >
                 관련 종목 <span style={{ color: PURPLE }}>{stocks.length}</span>
               </h2>
-              {isDemo && <DemoTag />}
               {!(searching || q) && <span aria-hidden className="flex-1" />}
               {stocks.length > 3 &&
                 (searching || q ? (
@@ -274,18 +357,14 @@ export function SignalBoard({
                     />
                   </button>
                 ))}
-              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 검색창을 펼친 동안은 숨겨요.
-                  닫힌 둥지에도 둬요(12/8 석이 요청). */}
-              {!(searching || q) && (
-                <SortMenu value={sort} onChange={setSort} />
-              )}
+              {/* 정렬은 검색 아이콘 옆 같은 크기의 필터 아이콘(12/7 석이 요청). 닫힌 둥지에도 둬요(12/8 석이 요청).
+                  검색창을 펼친 동안에도 그대로 두고, 검색창은 필터 아이콘 왼쪽까지만 펼쳐요(12/10 석이 요청, 08 보관함과 같음). */}
+              <SortMenu value={sort} onChange={setSort} />
             </div>
           </div>
-          {showHeld && (
+          {showHeld && !anyHeld && (
             <span className="text-[12px] leading-[16px] text-[#999]">
-              {anyHeld
-                ? "보유 표시는 시연용이에요 · 실제 계좌가 아니에요"
-                : "시연용 보유 종목이 이 둥지에 없어요"}
+              보유 종목이 이 둥지에 없어요
             </span>
           )}
           {q && (
@@ -306,9 +385,10 @@ export function SignalBoard({
         ) : (
           // 목록 스크롤(12/8 석이 요청):
           // - 07 닫힌 둥지: 화면은 고정되고, 이 목록만 카드에 남은 높이 안에서 스크롤해요.
-          // - 채팅 시트를 반쯤 올린 05: 212px 상자 안에서 스크롤해요.
+          // - 채팅 시트를 반쯤 올린 05: 2종목 높이 상자 안에서 스크롤해요(12/10, 위 useLayoutEffect가 재요. 재기 전에는 212px).
           // - 채팅을 내린 05-5 · 검색 중: 상자 없이 화면 전체가 스크롤돼요.
           <ul
+            ref={listRef}
             className={`flex flex-col ${
               !open
                 ? "min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain"
@@ -327,7 +407,7 @@ export function SignalBoard({
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    aria-label={`${r.name}${held ? " · 보유(시연용)" : ""} · ${signalText(r)}`}
+                    aria-label={`${r.name}${held ? " · 보유" : ""} · ${signalText(r)}`}
                     onClick={(e) => {
                       rowRef.current = e.currentTarget;
                       setNotice(null);
@@ -358,7 +438,7 @@ export function SignalBoard({
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-[8px]">
                       <span className="flex h-[20px] items-center gap-[8px]">
-                        <RowLabel>과거 시그널</RowLabel>
+                        <RowLabel>과거 신호</RowLabel>
                         <SignalCell row={r} />
                       </span>
                       <VoteResultLine
@@ -377,6 +457,8 @@ export function SignalBoard({
                 </li>
               );
             })}
+            {/* 목록 맨 끝: 모이 받기(12/10 동동 요청, DB 변경 41번 전이면 그리지 않아요). 검색 중에는 빼요. */}
+            {!q && <MoiReward nestId={nestId} />}
           </ul>
         )}
       </section>
@@ -386,7 +468,6 @@ export function SignalBoard({
           nestId={nestId}
           row={selected}
           open={open}
-          isDemo={isDemo}
           minCases={minCases}
           tally={tally[selected.stockId]}
           load={load}
@@ -401,13 +482,27 @@ export function SignalBoard({
         />
       )}
       {room && (
-        <StockRoom
-          row={room}
+        <NestStockRoom
+          nestId={nestId}
+          stockId={room.stockId}
+          name={room.name}
+          code={room.code}
+          domestic={room.domestic}
           onClosed={() => {
             setRoom(null);
             rowRef.current?.focus();
           }}
         />
+      )}
+      {voteMoi !== null && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-[120px] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-[8px] whitespace-nowrap rounded-[20px] bg-[#222]/85 px-[16px] py-[10px] text-[14px] text-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/figma/06/icon-moi.svg" alt="" draggable={false} className="size-[18px]" />
+          투표 모이 1개를 받았어요 · 내 모이 {voteMoi.toLocaleString("ko-KR")}
+        </div>
       )}
     </>
   );
@@ -553,7 +648,6 @@ function StockSheet({
   nestId,
   row,
   open,
-  isDemo,
   minCases,
   tally,
   load,
@@ -566,7 +660,6 @@ function StockSheet({
   nestId: number;
   row: StockRow;
   open: boolean;
-  isDemo: boolean;
   minCases: number;
   tally: Tally | undefined;
   load: Load;
@@ -646,7 +739,7 @@ function StockSheet({
             </button>
           </div>
 
-          <PastSignal row={row} minCases={minCases} isDemo={isDemo} />
+          <PastSignal row={row} minCases={minCases} />
 
           {/* 관련 공시(12/8 석이 요청): 과거 신호와 투표 사이. DB 변경 30번 전이면 빠져요. */}
           <StockDisclosures nestId={nestId} stockId={row.stockId} />
@@ -661,13 +754,8 @@ function StockSheet({
             onVote={onVote}
           />
 
-          {/* 05-3: 영웅문S#에 원래 있는 종목방 자리 표시로 가요. */}
-          <StockRoomCard
-            nestId={nestId}
-            row={row}
-            open={open}
-            onOpen={onOpenRoom}
-          />
+          {/* 05-3: 누르면 그 종목의 종목 채팅방이 열려요(NestStockRoom.tsx, 12/10 동동 요청. 전에는 자리 표시 화면). */}
+          <StockRoomCard nestId={nestId} row={row} onOpen={onOpenRoom} />
 
           {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
           <p className="text-[14px] leading-[1.45] text-[#666]">
@@ -683,6 +771,8 @@ function StockSheet({
 // 종목 시트의 종목방 칸(12/7 석이 요청, DB 변경 24번 stock_room_brief()):
 // 이름 · 마지막 거래일 종가와 전 거래일 대비 %(키움 일봉, SQL이 계산), 이 둥지 채팅에서 종목 이름을 말한 사람 수,
 // 그 가운데 가장 최근 채팅 한 줄(가린 뒤 글). 둥지 채팅이 오가면(ChatSheet의 'kiwoot:chat' 신호) 다시 읽어요.
+// 종목방은 둥지와 다른 채팅방(가상 영웅문S# 종목방, DB 변경 36번 stock_room_lines)이라 닫힌 둥지에서도
+// 참여 인원과 최근 채팅을 보여 줘요(12/10 석이 요청. 12/8~12/10 낮에는 '닫힌 둥지의 대화는 볼 수 없어요').
 type RoomBrief = {
   tradeDate: string | null;
   close: number | null;
@@ -699,12 +789,10 @@ type RoomBrief = {
 function StockRoomCard({
   nestId,
   row,
-  open,
   onOpen,
 }: {
   nestId: number;
   row: StockRow;
-  open: boolean; // 닫힌 둥지는 채팅을 보여 주지 않아요(12/8, DB 변경 31번도 글을 주지 않음)
   onOpen: () => void;
 }) {
   const [brief, setBrief] = useState<RoomBrief | null>(null);
@@ -715,6 +803,8 @@ function StockRoomCard({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const read = async () => {
       try {
+        // 사람 수는 '지금 참여중'이라 서버에 이 방을 먼저 알려요(DB 변경 49번, host-room-data.ts의 pingRoomPresence).
+        await pingRoomPresence([row.stockId]);
         const { data, error } = await db.rpc("stock_room_brief", {
           p_nest_id: nestId,
           p_stock_id: row.stockId,
@@ -764,13 +854,25 @@ function StockRoomCard({
       }, 1000);
     };
     window.addEventListener("kiwoot:chat", onChat);
+    // 종목방 글은 둥지 채팅과 따로 올라와요. 시트를 열어 둔 동안 3초마다 다시 읽어 최근 채팅이 바로 바뀌어요(12/10 동동 요청).
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") void read();
+    }, 3000);
     return () => {
       cancelled = true;
+      clearInterval(poll);
       if (timer) clearTimeout(timer);
       window.removeEventListener("kiwoot:chat", onChat);
     };
   }, [nestId, row.stockId]);
 
+  // 종목방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청). 못 읽으면 가장 새 글 한 줄 그대로예요.
+  const rolling = useRollingLine(brief?.last ? row.stockId : null);
+  const shown = rolling
+    ? { key: String(rolling.id), nickname: rolling.nick, body: rolling.message }
+    : brief?.last
+      ? { key: `${brief.last.at}\n${brief.last.body}`, nickname: brief.last.nickname, body: brief.last.body }
+      : null;
   const pct = brief?.changePct ?? null;
   // % 알약(12/7 석이가 준 예시): 오르면 분홍, 내리면 파랑, 0이면 회색. 바탕은 같은 색을 옅게.
   const pctTone =
@@ -800,7 +902,7 @@ function StockRoomCard({
           <span className="truncate text-[18px] leading-[24px] font-semibold tracking-[-0.3px] text-[#222]">
             {row.name}
           </span>
-          {brief && open && (
+          {brief && (
             <span className="text-[15px] leading-[20px] text-[#999]">
               {brief.people.toLocaleString("ko-KR")}명 참여중
             </span>
@@ -824,20 +926,19 @@ function StockRoomCard({
         )}
       </span>
       {brief && (
-        <span className="flex w-full items-center gap-[12px] rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
-          {!open ? (
-            <span className="text-[14px] leading-[20px] text-[#999]">
-              닫힌 둥지의 대화는 볼 수 없어요
-            </span>
-          ) : brief.last ? (
-            <>
+        <span className="flex w-full items-center gap-[12px] overflow-hidden rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
+          {shown ? (
+            <span
+              key={shown.key}
+              className="preview-roll flex min-w-0 flex-1 items-center gap-[12px]"
+            >
               <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
-                {brief.last.nickname}
+                {shown.nickname}
               </span>
               <span className="min-w-0 flex-1 truncate text-[15px] leading-[20px] text-[#222]">
-                {brief.last.body}
+                {shown.body}
               </span>
-            </>
+            </span>
           ) : (
             <span className="text-[14px] leading-[20px] text-[#999]">
               아직 이 종목 이야기가 없어요
@@ -854,11 +955,9 @@ function StockRoomCard({
 function PastSignal({
   row,
   minCases,
-  isDemo,
 }: {
   row: StockRow;
   minCases: number;
-  isDemo: boolean;
 }) {
   const cols = [
     { kind: "down", label: "하락", n: row.down, color: BLUE, dot: BLUE },
@@ -880,7 +979,6 @@ function PastSignal({
         <div className="flex flex-wrap items-center justify-between gap-x-[8px] gap-y-[4px]">
           <span className="flex items-center gap-[6px] text-[18px] leading-[1.2] font-medium text-[#222]">
             과거 신호
-            {isDemo && <DemoTag />}
           </span>
           <span className="text-[14px] leading-[1.2] text-[#666]">
             {similarLabel(row.level)}{" "}
@@ -925,6 +1023,34 @@ function PastSignal({
           근거 부족 · 사례가 {row.cases}건이라 {minCases}건이 안 돼요.
         </p>
       )}
+      {row.note && <PolicyNote note={row.note} />}
+    </div>
+  );
+}
+
+// 비슷한 과거 발언이 어떤 정책이었는지(12/10 밤 한별, 노션 기획서 05절 ⑥ · report/CLAUDE.md '둥지 리포트 글').
+// 건수 · 방향은 위 틀(코드)이 쓰고, 이 문장은 Claude API가 쓴 공통점 한두 문장이라 'AI 요약' 표시를 늘 같이 둬요.
+// 숫자 · 방향 말이 든 문장은 report.sector_note가 버려서 여기 오지 않아요.
+function PolicyNote({ note }: { note: string }) {
+  return (
+    <div className="flex flex-col gap-[4px] border-t border-[#ececf2] pt-[10px]">
+      <span className="flex items-center gap-[2px] text-[11px] leading-[14px] text-[#999]">
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className="size-[11px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <circle cx="8" cy="8" r="6.6" />
+          <path d="M8 4.6v4.2" />
+          <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
+        </svg>
+        AI 요약 · 비슷한 과거 발언
+      </span>
+      <p className="text-[14px] leading-[20px] text-[#444]">{note}</p>
     </div>
   );
 }
@@ -1064,177 +1190,6 @@ function VoteBox({
   );
 }
 
-// 05-3 기존 종목방 자리 표시(피그마 305:3220). 영웅문S#에 원래 있는 화면이라 모양만 두고 누를 곳이 없어요.
-// 참여 인원(피그마 129)은 가상 수치라 회색 자리로, 위쪽 알약 줄도 회색 자리로 둬요.
-// 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 둥지에 돌아와요.
-const ROOM_BARS = [
-  96, 150, 70, 188, 120, 84, 210, 132, 60, 174, 110, 146, 92, 200, 128, 76,
-];
-
-function StockRoom({ row, onClosed }: { row: StockRow; onClosed: () => void }) {
-  const backRef = useRef<HTMLButtonElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const [pushed, setPushed] = useState(false);
-
-  useEffect(() => {
-    window.history.pushState(null, "", window.location.href);
-    const onPop = () => onClosed();
-    window.addEventListener("popstate", onPop);
-    const t = setTimeout(() => setPushed(true), 0);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("popstate", onPop);
-    };
-  }, [onClosed]);
-
-  const back = () => (pushed ? window.history.back() : onClosed());
-  useFocusTrap(boxRef, backRef, back);
-
-  return (
-    <div
-      ref={boxRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-[70] mx-auto flex w-full max-w-[440px] flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] tracking-[-0.02em]"
-    >
-      <header className="flex h-[56px] shrink-0 items-center gap-[8px] px-[16px]">
-        <button
-          ref={backRef}
-          type="button"
-          onClick={back}
-          aria-label="둥지로 돌아가기"
-          className="relative size-[30px] shrink-0 after:absolute after:-inset-[7px] after:content-['']"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/figma/04/icon-back.svg" alt="" className="size-[30px]" />
-        </button>
-        <h2
-          id={titleId}
-          className="min-w-0 flex-1 truncate text-[18px] leading-[24px] font-medium text-[#222]"
-        >
-          {row.name} 종목방
-        </h2>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/04/icon-more.svg"
-          alt=""
-          className="size-[30px] shrink-0"
-        />
-      </header>
-
-      <div
-        aria-hidden
-        className="flex h-[48px] shrink-0 items-center gap-[18px] px-[20px] text-[18px] leading-[1.2]"
-      >
-        <span className="font-bold text-[#222]">채팅</span>
-        <span className="text-[#bbb]">토론</span>
-        <span className="text-[#bbb]">트레이더</span>
-        <span className="text-[#bbb]">팔로우</span>
-      </div>
-
-      <div
-        aria-hidden
-        className="flex h-[44px] shrink-0 items-center gap-[8px] px-[20px]"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/room-search-28.svg"
-          alt=""
-          className="size-[28px]"
-        />
-        <span className="min-w-0 flex-1 truncate text-[16px] leading-[1.2] font-medium text-[#1c4fde]">
-          {row.name}
-        </span>
-        <span className="flex shrink-0 rounded-[14px] bg-[#f5f5f5] p-[3px] text-[12px] leading-[1.2]">
-          <span className="px-[10px] py-[4px] text-[#666]">국내</span>
-          <span className="rounded-[11px] bg-white px-[10px] py-[4px] font-medium text-[#222]">
-            종목
-          </span>
-        </span>
-      </div>
-      <i aria-hidden className="h-[8px] shrink-0 bg-[#f3f4f8]" />
-
-      <div
-        aria-hidden
-        className="flex h-[40px] shrink-0 items-center justify-between px-[20px]"
-      >
-        <span className="flex items-center gap-[4px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/figma/05/room-people-16.svg"
-            alt=""
-            className="size-[16px]"
-          />
-          <i className="h-[10px] w-[28px] rounded-[5px] bg-[#e3e3e9]" />
-        </span>
-        <i className="h-[24px] w-[120px] rounded-[12px] bg-[#ededf1]" />
-      </div>
-
-      <div className="flex h-[34px] shrink-0 items-center gap-[6px] bg-[#f3f4f8] px-[16px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/room-warning-14.svg"
-          alt=""
-          className="size-[14px] shrink-0"
-        />
-        <span className="min-w-0 flex-1 truncate text-[12px] leading-[1.2] text-[#666]">
-          투자 권유, 리딩 · 허위정보 제공, 개인정보 공유 모두 금지
-        </span>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/05/room-close-14.svg"
-          alt=""
-          className="size-[14px] shrink-0"
-        />
-      </div>
-
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <ul aria-hidden className="flex flex-col py-[6px]">
-          {ROOM_BARS.map((w, i) => (
-            <li
-              key={i}
-              className="flex h-[36px] items-center gap-[10px] px-[16px]"
-            >
-              <i className="size-[28px] shrink-0 rounded-full bg-[#ECECF0]" />
-              <span className="flex w-[76px] shrink-0">
-                <i className="h-[10px] w-[52px] rounded-[5px] bg-[#e3e3e9]" />
-              </span>
-              <span className="flex min-w-0 flex-1">
-                <i
-                  className="h-[12px] max-w-full rounded-[6px] bg-[#ededf1]"
-                  style={{ width: w }}
-                />
-              </span>
-              <i className="h-[8px] w-[24px] shrink-0 rounded-[4px] bg-[#f0f0f4]" />
-            </li>
-          ))}
-        </ul>
-        <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[15px] bg-[rgba(34,34,34,0.78)] px-[14px] py-[6px] text-[12px] leading-[1.2] font-medium whitespace-nowrap text-white">
-          기존 종목방 화면 · 자리 표시
-        </span>
-      </div>
-
-      <div
-        aria-hidden
-        className="flex h-[56px] shrink-0 items-center gap-[8px] border-t border-[#eeeef2] px-[12px]"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/figma/05/room-plus-24.svg" alt="" className="size-[24px]" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/figma/05/room-me-28.svg" alt="" className="size-[28px]" />
-        <span className="min-w-0 flex-1 rounded-[18px] bg-[#f5f5f5] px-[14px] py-[8px] text-[14px] leading-[1.2] text-[#bbb]">
-          메시지 입력
-        </span>
-        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[8px] bg-[#f7f7f7] text-[18px] text-[#666]">
-          #
-        </span>
-      </div>
-    </div>
-  );
-}
-
 // 07 닫힌 둥지 종목 줄의 둘째 줄(피그마 421:4318): 투표 결과 내린다 % · 막대 · 오른다 %
 // 종목 줄 둘째 줄 '투표 결과'. 막대는 위 신호 막대와 같은 80px 자리에 맞춰요.
 // 열린 둥지는 내가 투표한 종목만 비율이 와요(`vote_tally`). 아직이면 빈 막대와 안내.
@@ -1306,7 +1261,7 @@ function VoteMiniBar({ downPct }: { downPct: number }) {
   );
 }
 
-// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에서 정렬 메뉴 왼쪽까지 펼쳐지고(12/7), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
+// 05-6 관련 종목 검색창(피그마 922:13422). 제목 옆 검색 아이콘을 누르면 그 자리에서 필터(정렬) 아이콘 왼쪽까지 펼쳐지고(12/7 · 12/10), 지우기를 누르거나 비운 채 벗어나면 닫혀요.
 function SearchBox({
   value,
   active,
@@ -1358,14 +1313,6 @@ function SearchBox({
         </button>
       )}
     </label>
-  );
-}
-
-function DemoTag() {
-  return (
-    <span className="shrink-0 rounded-[8px] bg-[#eeeef2] px-[6px] py-px text-[14px] leading-[17px] text-[#666]">
-      시연용
-    </span>
   );
 }
 
@@ -1430,7 +1377,7 @@ function StockMark({
 }
 
 // 하락 수 · 막대 · 상승 수(피그마 05). 근거가 모자라면 막대 대신 '근거 부족'.
-// 그래프 바로 왼쪽의 작은 제목(과거 시그널 · 투표 진행 중 · 투표 결과)
+// 그래프 바로 왼쪽의 작은 제목(과거 신호 · 투표 진행 중 · 투표 결과)
 function RowLabel({ children }: { children: string }) {
   return (
     <span className="shrink-0 text-[11px] leading-[16px] font-medium whitespace-nowrap text-[#999]">
@@ -1476,4 +1423,18 @@ function SignalCell({ row }: { row: StockRow }) {
       </span>
     </span>
   );
+}
+
+// 내 모이(my_moi(), DB 변경 41 · 43번): 투표로 받은 수와 합계. 못 읽으면 null.
+async function readMoi(
+  db: NonNullable<ReturnType<typeof getSupabaseBrowser>>,
+): Promise<{ vote: number; total: number } | null> {
+  try {
+    const { data, error } = await db.rpc("my_moi");
+    const m = data as { vote?: unknown; total?: unknown } | null;
+    if (error || !m || typeof m.vote !== "number" || typeof m.total !== "number") return null;
+    return { vote: m.vote, total: m.total };
+  } catch {
+    return null;
+  }
 }
