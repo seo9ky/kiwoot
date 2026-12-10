@@ -3,6 +3,7 @@
 // 전화번호·계좌는 실제로 쓰이지 않는 모양의 숫자예요.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { applyRules, composeJamo, compact, countRepeats, REPEAT_LIMIT } from "./rules.ts";
 
 const cat = (text) => applyRules(text).hits.map((h) => h.category);
@@ -298,5 +299,84 @@ test("④ 욕설 우회 표기를 넓혀도 정상 글은 그대로(12/10)", () 
     "너 지랄탄 뉴스 봤어?",
   ]) {
     assert.equal(applyRules(t).state, "shown", `${t} → ${rules(t)}`);
+  }
+});
+
+test("④ 욕설 우회 표기: 초성 · 비슷한 글자 · 숫자 8 · 영문 욕설 · 로마자도 잡음(12/10 저녁)", () => {
+  for (const t of [
+    "너 ㅁㅊ", // 초성
+    "너 ㅅㄲ",
+    "너 ㄱㅅㄲ",
+    "야 ㅁ ㅊ",
+    "너 ㅆ발", // 비슷한 글자
+    "너 싀발",
+    "너 시벌",
+    "너 씨벌",
+    "너 십알",
+    "너 씹알",
+    "너 개쉑",
+    "너 미췬놈",
+    "너 씨8", // 숫자 8
+    "너 c8",
+    "너 c발",
+    "너 fuck", // 영문 욕설
+    "너 FUCK",
+    "너 f*ck",
+    "너 fxxk",
+    "너 shit",
+    "너 bitch",
+    "너 sibal", // 로마자
+    "너 ssibal",
+    "너 shibal",
+    "너 si bal",
+  ]) {
+    assert.deepEqual(rules(t), ["abuse_user"], t);
+  }
+  // 공인을 향한 글은 그 낱말만 가려요
+  assert.equal(applyRules("정부 fuck 일 좀 해라").shownBody, "정부 ●●● 일 좀 해라");
+  assert.equal(applyRules("장관 ㅁㅊ 뭐하냐").shownBody, "장관 ●●● 뭐하냐");
+});
+
+test("④ 욕설 우회 표기를 넓혀도 정상 글은 그대로(12/10 저녁)", () => {
+  for (const t of [
+    "너 이 새기능 봤어?", // '새 + 기…' 낱말
+    "님 그 새기술 아세요?",
+    "너도 요새기분 좋지?",
+    "님 이 새기준 적용돼요?",
+    "님 저 새기록 보셨어요?",
+    "너 3시8분에 봤어?", // 시각
+    "너 다시벌어야지",
+    "님 PC발표 보셨어요?",
+    "너 개새롭다 진짜", // '개' + 새롭다
+    "님 새끼 고양이 키워요?",
+    "너 미친 듯이 오르네",
+    "님 shift 키 눌러요",
+    "너 this ball 봤어?",
+    "님 bitcoin 얘기예요?",
+    "너 fork 했어?",
+    "님 Facebook 보셨어요?",
+    "님 C80 모델이요",
+  ]) {
+    assert.equal(applyRules(t).state, "shown", `${t} → ${rules(t)}`);
+  }
+});
+
+test("④ 욕설: 섹터 · 종목 이름은 욕설로 잡지 않아요(12/10 저녁)", () => {
+  const readNames = (path) =>
+    readFileSync(new URL(path, import.meta.url), "utf8")
+      .replace(/^﻿/, "")
+      .trim()
+      .split(/\r?\n/)
+      .slice(1)
+      .map((row) => row.split(",")[2]);
+  const names = [
+    ...readNames("../../../report/data/reference/sectors.csv"),
+    ...readNames("../../../report/data/reference/stocks.csv"),
+  ];
+  assert.ok(names.length > 1500);
+  for (const name of names) {
+    // 공인을 향한 글이면 욕설 낱말만 가리니, 이름이 걸리면 이름이 ●●●로 바뀌어요
+    const t = `정부 발표 뒤 ${name} 어때요`;
+    assert.equal(applyRules(t).state, "shown", `${name} → ${rules(t)}`);
   }
 });
