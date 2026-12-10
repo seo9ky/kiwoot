@@ -566,7 +566,40 @@ const HATE_WORDS = [
   "흑형",
   "짱깨",
   "쪽바리",
+  // 12/10 밤 한별이 더함(가안)
+  "짱개",
+  "쪽발이",
+  "똥남아",
+  "깜둥이",
+  "전라디언",
+  "개쌍도",
+  "한남", // 한남동 · 한남대교 · 한남더힐(땅 · 다리 · 아파트 이름)은 빼요(아래 allow)
+  "한녀",
+  "된장녀",
+  "메갈",
+  "일베충",
+  "똥꼬충",
+  "좌좀",
+  "수꼴",
+  "정신병자",
 ];
+
+// '니거'(흑인 비하)는 '니 거'(너의 것)와 글자가 같아서 따로 봐요(12/10 밤 한별이 정함, 가안).
+// 띄어 쓴 '니 거'와 뒤에 '야 · 랑 · 는 · 얼마 …'가 오는 '니거'는 '너의 것'으로 봐요.
+// 혼자 쓴 '니거', '니거들 · 니거새끼', 기호를 끼운 '니.거'는 가려요.
+const NI_GEO_OWN = /^(?:야|여|랑|는|가|도|를|만|이|임|예|에|좀|보다|처럼|까지|하고|맞|아니|아냐|잖|지|냐|요|였|얼마|어디|뭐|몇|좋|예쁘|이쁘|비싸|싸|샀|산|사|줘|줄|빌|보여|있|없|진짜|어때|어떰|같)/u;
+function niGeoSlur(text: string): boolean {
+  for (const m of text.matchAll(/(?<![가-힣])니[\p{P}\p{S}_0-9]*거([가-힣]*)\s*([가-힣]*)/gu)) {
+    const [whole, attached, nextWord] = m;
+    if (/^니거/u.test(whole) === false) return true; // '니.거'처럼 기호를 끼운 꼴
+    if (attached) {
+      if (/^(?:들|새끼|놈|년|충)/u.test(attached)) return true;
+      continue; // '니거야' · '니거랑' 같은 '너의 것'
+    }
+    if (!nextWord || !NI_GEO_OWN.test(nextWord)) return true;
+  }
+  return false;
+}
 
 type WordRule = {
   rule: string;
@@ -576,6 +609,12 @@ type WordRule = {
   points: RuleHit["points"];
   reason: string;
   redline?: boolean;
+  /** 낱말을 품었지만 정상인 말. 이 말을 먼저 빼고 견줘요(예: '한남동') */
+  allow?: string[];
+  /** 숫자를 끼운 꼴('틀1딱')과 한/영 키를 안 바꾼 꼴('xmfEkr')도 봐요 */
+  loose?: boolean;
+  /** 낱말 목록으로 가를 수 없는 말을 따로 보는 함수(예: '니거') */
+  extra?: (text: string) => boolean;
 };
 
 // 글 전체를 가리거나 막는 규칙. 낱말은 compact() 모양으로 비교해요.
@@ -774,6 +813,9 @@ const WORD_RULES: WordRule[] = [
     state: "hidden",
     points: 3,
     reason: "집단을 깎아내리는 말",
+    allow: ["한남동", "한남대교", "한남더힐"],
+    loose: true,
+    extra: niGeoSlur,
   },
   {
     rule: "violent_threat",
@@ -890,8 +932,12 @@ export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
   }
 
   // ②③④ 낱말 사전
+  const qwertyWords = [...text.matchAll(/[A-Za-z]{3,}/g)].map((m) => fromQwerty(m[0])).filter((w) => w !== null);
   for (const r of WORD_RULES) {
-    if (r.words.some((w) => flat.includes(w))) {
+    const forms = [flat];
+    if (r.loose) forms.push(composeJamo(flat.replace(/[0-9]/g, "")), ...qwertyWords);
+    const allowed = (s: string) => (r.allow ?? []).reduce((acc, a) => acc.replaceAll(a, ""), s);
+    if (forms.some((f) => r.words.some((w) => allowed(f).includes(w))) || r.extra?.(composeJamo(text))) {
       push({
         rule: r.rule,
         category: r.category,
