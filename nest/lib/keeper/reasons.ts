@@ -14,6 +14,7 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   account_number: "personal_info",
   messenger_link: "solicit",
   external_link: "solicit",
+  short_link: "solicit",
   outside_room: "solicit",
   illegal_ad: "solicit",
   impersonation: "solicit",
