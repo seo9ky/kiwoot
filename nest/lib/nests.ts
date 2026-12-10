@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { serviceNow } from "./clock";
+import { logoFirst } from "./stock-logos";
 import { openStories } from "./stories";
 import { getSupabase } from "./supabase";
 
@@ -22,6 +23,8 @@ export type NestSector = {
   sectorId: string;
   name: string;
   matchLevel: number | null; // 0 같은 유형 · 1 단계를 넓힘 · 2 인물까지 넓힘 · null 근거 부족
+  // 비슷한 과거 발언이 어떤 정책이었는지 한두 문장(AI 요약, report.sector_note, DB 변경 48번). 없으면 null
+  note: string | null;
 };
 
 export type SignalRow = {
@@ -162,7 +165,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
   const db = getSupabase();
   if (!db) return { ok: false, reason: "no-config" };
 
-  const [nestRes, sectorRes, signalRes] = await Promise.all([
+  const [nestRes, sectorRes, signalRes, noteRes] = await Promise.all([
     db
       .from("nests")
       .select(
@@ -204,11 +207,22 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
           } | null;
         }[]
       >(),
+    // 과거 정책 요약 문장은 따로 읽어요(DB 변경 48번 전에는 칸이 없어 이 읽기만 실패하고, 둥지는 그대로 보여요)
+    db
+      .from("nest_sectors")
+      .select("sector_id, policy_note")
+      .eq("nest_id", id)
+      .returns<{ sector_id: string; policy_note: string | null }[]>(),
   ]);
 
   if (nestRes.error || sectorRes.error || signalRes.error)
     return { ok: false, reason: "error" };
   if (!nestRes.data) return { ok: true, data: null };
+  const noteOf = new Map(
+    noteRes.error
+      ? []
+      : (noteRes.data ?? []).map((r) => [r.sector_id, r.policy_note?.trim() || null]),
+  );
 
   const signals: SignalRow[] = (signalRes.data ?? []).map((r) => ({
     stockId: r.stock_id,
@@ -223,8 +237,10 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
     none: r.none_count,
   }));
 
-  // 정렬은 시가총액순(기본). 시가총액을 아직 받지 않은 종목은 뒤로, 그다음 종목 ID순.
+  // 정렬(기본): 로고가 있는 종목 먼저(12/10 동동이 정함), 그 안에서 시가총액순. 시가총액을 아직 받지 않은 종목은 뒤로, 그다음 종목 ID순.
   signals.sort((a, b) => {
+    const byLogo = logoFirst(a.stockId, b.stockId);
+    if (byLogo !== 0) return byLogo;
     if (a.marketCap !== b.marketCap) {
       if (a.marketCap === null) return 1;
       if (b.marketCap === null) return -1;
@@ -244,6 +260,7 @@ export async function getNest(id: number): Promise<Result<NestDetail | null>> {
         sectorId: s.sector_id,
         name: s.sectors?.name ?? s.sector_id,
         matchLevel: s.match_level,
+        note: noteOf.get(s.sector_id) ?? null,
       })),
       signals,
     },
@@ -409,7 +426,10 @@ export async function boardStocksFor(
   }
   const cap = (r: BoardSignalRow) => r.stocks?.market_cap ?? null;
   for (const id of ids) {
+    // 둥지 화면과 같은 순서: 로고가 있는 종목 먼저, 그 안에서 시가총액순.
     const rows = [...(byNest.get(id) ?? [])].sort((a, b) => {
+      const byLogo = logoFirst(a.stock_id, b.stock_id);
+      if (byLogo !== 0) return byLogo;
       const ca = cap(a);
       const cb = cap(b);
       if (ca !== cb) {

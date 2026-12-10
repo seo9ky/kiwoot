@@ -297,6 +297,9 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
   // 펼침은 국내 · 해외가 따로 기억해요(12/9 동동 요청): 국내에서 펼쳐도 해외는 접힌 채예요.
   const [open, setOpen] = useState({ kr: false, us: false });
   const expanded = open[market];
+  // 국내 보유종목 현황의 '더보기'(12/10 동동 요청): 누르면 해외 보유종목(엔비디아 · 테슬라)이 아래에 이어 나오고, 다시 누르면 들어가요.
+  // 위의 국내주식 평가금액 · 총 평가손익은 그대로 국내 종목만 더한 값이에요. 화면을 보는 동안만 기억해요.
+  const [more, setMore] = useState(false);
   const quotes = useLiveQuotes(HOLDING_IDS);
   const live = useMemo(() => {
     const m = new Map<string, number>();
@@ -304,6 +307,7 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
     return m;
   }, [quotes]);
   const book = holdingsFor(market, live);
+  const extra = market === "kr" && more ? holdingsFor("us", live).rows : [];
   const amount = hidden ? "-원" : wonText(book.value);
   const pnl = hidden ? "-원" : wonText(book.pnl, true);
 
@@ -360,15 +364,29 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
         <div className="flex w-full flex-col gap-[16px] pt-[14px]">
           <div className="flex w-full items-center justify-between whitespace-nowrap">
             <span className="text-[19px] font-medium leading-[1.2] tracking-[-0.38px] text-[#222]">보유종목 현황</span>
-            <span className="flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999]">
-              더보기
-              <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
-                <path d="m6 3 5 5-5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
+            {market === "kr" ? (
+              <button
+                type="button"
+                onClick={() => setMore((v) => !v)}
+                aria-expanded={more}
+                className="relative flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70"
+              >
+                {more ? "간단히" : "더보기"}
+                <svg aria-hidden viewBox="0 0 16 16" className={`block size-[16px] transition-transform duration-200 motion-reduce:transition-none ${more ? "-rotate-90" : ""}`} fill="none">
+                  <path d="m6 3 5 5-5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ) : (
+              <span className="flex items-center gap-[4px] text-[15px] leading-[1.2] tracking-[-0.3px] text-[#999]">
+                더보기
+                <svg aria-hidden viewBox="0 0 16 16" className="block size-[16px]" fill="none">
+                  <path d="m6 3 5 5-5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            )}
           </div>
           <ul className="flex w-full flex-col">
-            {book.rows.map((r) => (
+            {[...book.rows, ...extra].map((r) => (
               <HoldingLine key={r.stockId} r={r} hidden={hidden} />
             ))}
           </ul>
@@ -380,7 +398,7 @@ export function AccountCard({ market = "kr" }: { market?: "kr" | "us" }) {
         aria-expanded={expanded}
         className="flex w-full items-center justify-center gap-[6px] pt-[10px] active:opacity-70"
       >
-        <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">{expanded ? "접기" : "펼치기"}</span>
+        <span className="text-[16px] leading-[1.2] tracking-[-0.32px] text-[#999]">{expanded ? "접기" : "상세 종목 보기"}</span>
         <Img
           src={`${A3}/icon-expand.svg`}
           width={21}

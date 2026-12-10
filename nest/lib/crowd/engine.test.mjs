@@ -653,3 +653,16 @@ test("말썽 장면: 말썽은 그날의 말썽 계정이, 도배는 같은 글�
   assert.ok(counts.reported >= 10, JSON.stringify(counts));
   assert.ok(dropped / total < 0.01, `빠진 활동 ${dropped}/${total}`);
 });
+
+// 종목방 '지금 참여중'(12/10 저녁): 무리 안에서만, 같은 분이면 같고, 분이 바뀌면 사람이 들고 나요
+test("종목방 들어와 있는 사람은 방 무리 안에서 분마다 바뀌어요", async () => {
+  const { roomPresenceOf, hotRoomRosterOf } = await import("./engine.ts");
+  const users = Array.from({ length: 300 }, (_, i) => `u${String(i).padStart(3, "0")}`);
+  const roster = new Set(hotRoomRosterOf("K0001", users));
+  const m = 29_000_000 + 600; // 서울 낮
+  const a = roomPresenceOf("K0001", users, m);
+  assert.deepEqual(a, roomPresenceOf("K0001", users, m));
+  assert.ok(a.length > 0 && a.every((u) => roster.has(u)));
+  const counts = new Set(Array.from({ length: 30 }, (_, k) => roomPresenceOf("K0001", users, m + k).length));
+  assert.ok(counts.size > 1);
+});

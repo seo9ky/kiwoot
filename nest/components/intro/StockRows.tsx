@@ -5,6 +5,7 @@ import { KrBadge } from "@/components/community/Flags";
 import { useLiveQuotes } from "@/components/community/host-room-data";
 import { Img } from "@/components/community/Img";
 import { withQuote } from "@/lib/live-quotes";
+import { FlashCell } from "@/components/community/quote-flash";
 
 // 03 영웅문S# 홈의 종목 줄('지금 이 순간' · '즐겨보는 종목'). HeroesHome.tsx에서 옮겼어요(12/10, 현재가를 읽으려고 브라우저 쪽으로).
 // 값 · 등락률은 키움 현재가(lib/live-quotes.ts)이고, 못 읽으면 피그마의 시연용 값 그대로예요.
@@ -62,14 +63,13 @@ function StockRow({ s }: { s: Stock }) {
       </span>
       <span className="h-px min-w-px flex-1" />
       <span className="flex shrink-0 flex-col items-end gap-[4px]">
-        <span
+        <FlashCell
+          text={s.rate}
           className={`flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium leading-[1.2] tracking-[-0.32px] ${
             s.up ? "bg-[#fee] text-[#e22d72]" : s.rate.startsWith("-") ? "bg-[#eaf1ff] text-[#1c4fde]" : "bg-[#f5f5f5] text-[#333]"
           }`}
-        >
-          {s.rate}
-        </span>
-        <span className="text-[14px] leading-[1.2] tracking-[-0.28px] whitespace-nowrap text-[#666]">{s.price}</span>
+        />
+        <FlashCell text={s.price} className="text-[14px] leading-[1.2] tracking-[-0.28px] whitespace-nowrap text-[#666] mr-[-2px] rounded-[3px] px-[2px]" />
       </span>
     </div>
   );

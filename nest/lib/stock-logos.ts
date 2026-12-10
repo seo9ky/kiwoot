@@ -133,6 +133,17 @@ export const STOCK_LOGOS: Record<string, string> = {
   K0695: "/logos/stocks/K0695.png", // 삼성바이오로직스
   K0701: "/logos/stocks/K0701.png", // 삼성에피스홀딩스
   U0220: "/logos/stocks/U0220.png", // 와츠 워터 테크놀로지스(12/10 동동이 구해 온 그림)
+  U0433: "/logos/stocks/U0433.png", // 페라리(12/10 동동이 구해 온 그림)
+  U0364: "/logos/stocks/U0364.png", // 암젠(12/10 동동이 구해 온 그림)
+  U0363: "/logos/stocks/U0363.png", // 애브비(12/10 동동이 구해 온 그림)
+  U0194: "/logos/stocks/U0194.png", // 카메코(12/10 동동이 구해 온 그림)
+  U0070: "/logos/stocks/U0070.png", // 팔로 알토 네트웍스(12/10 동동이 구해 온 그림)
+  U0020: "/logos/stocks/U0020.png", // 크라우드스트라이크 홀딩스(12/10 동동이 구해 온 그림)
+  // KB · 신한 계열 종목은 동동이 준 그룹 로고를 같이 써요(12/10 동동 요청, 석이 확인 필요 · 쓰임은 준법 검토 필요). KBI메탈 · KBI동양철관은 다른 그룹이라 넣지 않았어요.
+  K0625: "/logos/stocks/K0625.png", // KB금융
+  K0534: "/logos/stocks/K0534.png", // KB발해인프라
+  K0627: "/logos/stocks/K0627.png", // 신한지주
+  K0682: "/logos/stocks/K0682.png", // 신한알파리츠
   // 12/9에 04 채팅방 목록 · 03용으로 받아 둔 그림을 둥지의 종목 목록에도 써요(12/10 동동 요청, 석이 확인 필요).
   K0039: "/logos/stocks/K0039.png", // LG씨엔에스
   K0043: "/logos/stocks/K0043.png", // 빅웨이브로보틱스
@@ -150,4 +161,12 @@ export const STOCK_LOGOS: Record<string, string> = {
 
 export function stockLogo(stockId: string): string | null {
   return STOCK_LOGOS[stockId] ?? null;
+}
+
+// 관련 종목 순서의 첫 기준(12/10 동동이 정함): 로고가 있는 종목이 먼저, 첫 글자 원뿐인 종목은 뒤예요.
+// 같은 쪽 안에서는 0을 돌려줘서 부르는 곳이 시가총액순으로 이어 세워요. 신호 · 투표 · 등락은 읽지 않아요.
+export function logoFirst(aStockId: string, bStockId: string): number {
+  const a = aStockId in STOCK_LOGOS ? 0 : 1;
+  const b = bStockId in STOCK_LOGOS ? 0 : 1;
+  return a - b;
 }

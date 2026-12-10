@@ -1,5 +1,6 @@
 "use client";
 
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEMO_COMMENTS, DEMO_ROOM_INDEXES } from "@/lib/demo-community";
 import { storageGet, storageSet } from "@/lib/safe-storage";
@@ -7,6 +8,7 @@ import { HeroesLoading } from "@/components/intro/HeroesLoading";
 import { PhoneHome } from "@/components/intro/PhoneHome";
 import { useViewRank } from "./host-room-data";
 import { Img } from "./Img";
+import { FlashCell } from "./quote-flash";
 
 // 머리 줄 점 세 개 메뉴(HostControls.tsx의 MoreMenu)의 'MY알림' · '화면 공유'를 누르면 뜨는 화면(12/9 동동 요청, 석이 확인 필요).
 // 실제 앱 화면의 짜임만 코드로 그렸어요. 실제 알림 · 공유 기능은 없고, 서버 · DB · 다른 앱으로 아무것도 보내지 않아요.
@@ -1012,8 +1014,7 @@ function SimpleHome({ onPill }: { onPill: () => void }) {
             <span key={x.name} className={`flex flex-col gap-[6px] whitespace-nowrap ${i > 0 ? "border-l border-solid border-[#d5d5dc] pl-[18px]" : ""}`}>
               <span className="text-[14px] leading-[1.2] tracking-[-0.28px] text-[#333]">{x.name} ›</span>
               <span className="flex items-baseline gap-[6px]">
-                <span className="text-[17px] font-bold leading-[1.2] tracking-[-0.34px] text-[#222]">{x.value}</span>
-                <span className="text-[14px] leading-[1.2] text-[#666]">{x.rate}</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[17px] font-bold leading-[1.2] tracking-[-0.34px] text-[#222]" rateClass="text-[14px] leading-[1.2]" />
               </span>
             </span>
           ))}
@@ -1040,8 +1041,8 @@ function SimpleHome({ onPill }: { onPill: () => void }) {
                   />
                   <span className="min-w-0 flex-1 truncate text-[19px] font-medium leading-[1.2] tracking-[-0.38px] text-[#222]">{r.name}</span>
                   <span className={`flex shrink-0 flex-col items-end gap-[3px] ${r.up ? "text-[#e22d72]" : r.rate.startsWith("-") ? "text-[#1c4fde]" : "text-[#333]"}`}>
-                    <span className="text-[18px] font-bold leading-[1.2] tracking-[-0.36px]">{r.price}원</span>
-                    <span className="text-[14px] leading-[1.2]">{r.rate}</span>
+                    <FlashCell text={`${r.price}원`} className="text-[18px] font-bold leading-[1.2] tracking-[-0.36px] mr-[-2px] rounded-[3px] px-[2px]" />
+                    <FlashCell text={r.rate} className="text-[14px] leading-[1.2] mr-[-2px] rounded-[3px] px-[2px]" />
                   </span>
                   <svg aria-hidden viewBox="0 0 24 24" className="block size-[22px] shrink-0" fill="none">
                     <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.800L12 16.800l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.800L12 3.500Z" stroke="#c4c4cc" strokeWidth="1.4" strokeLinejoin="round" />

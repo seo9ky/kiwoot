@@ -2,7 +2,7 @@
 
 import { MoiReward } from "./MoiReward";
 import { NestStockRoom } from "./NestStockRoom";
-import { useRollingLine } from "./community/host-room-data";
+import { pingRoomPresence, useRollingLine } from "./community/host-room-data";
 import {
   useEffect,
   useId,
@@ -60,6 +60,8 @@ export type StockRow = {
   none: number;
   enough: boolean; // 사례가 MIN_CASES건 이상(아니면 '근거 부족')
   level: number | null; // 섹터의 match_level(0 같은 유형 · 1~3 넓혀 찾음)
+  // 섹터의 비슷한 과거 발언이 어떤 정책이었는지(AI 요약, DB 변경 48번). 없으면 null이라 그리지 않아요
+  note: string | null;
 };
 
 type Tally = Omit<TallyRow, "stockId">;
@@ -801,6 +803,8 @@ function StockRoomCard({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const read = async () => {
       try {
+        // 사람 수는 '지금 참여중'이라 서버에 이 방을 먼저 알려요(DB 변경 49번, host-room-data.ts의 pingRoomPresence).
+        await pingRoomPresence([row.stockId]);
         const { data, error } = await db.rpc("stock_room_brief", {
           p_nest_id: nestId,
           p_stock_id: row.stockId,
@@ -1019,6 +1023,34 @@ function PastSignal({
           근거 부족 · 사례가 {row.cases}건이라 {minCases}건이 안 돼요.
         </p>
       )}
+      {row.note && <PolicyNote note={row.note} />}
+    </div>
+  );
+}
+
+// 비슷한 과거 발언이 어떤 정책이었는지(12/10 밤 한별, 노션 기획서 05절 ⑥ · report/CLAUDE.md '둥지 리포트 글').
+// 건수 · 방향은 위 틀(코드)이 쓰고, 이 문장은 Claude API가 쓴 공통점 한두 문장이라 'AI 요약' 표시를 늘 같이 둬요.
+// 숫자 · 방향 말이 든 문장은 report.sector_note가 버려서 여기 오지 않아요.
+function PolicyNote({ note }: { note: string }) {
+  return (
+    <div className="flex flex-col gap-[4px] border-t border-[#ececf2] pt-[10px]">
+      <span className="flex items-center gap-[2px] text-[11px] leading-[14px] text-[#999]">
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className="size-[11px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <circle cx="8" cy="8" r="6.6" />
+          <path d="M8 4.6v4.2" />
+          <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
+        </svg>
+        AI 요약 · 비슷한 과거 발언
+      </span>
+      <p className="text-[14px] leading-[20px] text-[#444]">{note}</p>
     </div>
   );
 }

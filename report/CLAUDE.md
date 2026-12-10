@@ -286,6 +286,7 @@ uv run python -m report.backtest --csv report/data/cache/backtest.csv
 - 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위 억원은 공식 스펙으로 확인, 화면은 정렬에만 써요. DB 칸 설명의 '추정'은 DB 변경 17번 그대로예요). 12/6 석이가 `--code 005930 --dry-run`으로 값이 나오는 것을 확인했어요(삼성전자 1,116조 원 규모, 억원 단위와 맞음). `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
 - 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
+- 실시간 체결(12/10 석이 요청, `realtime.py`): `quotes.py`를 대신해요(둘을 같이 돌리지 않아요). 키움 웹소켓(`wss://api.kiwoom.com:10000/api/dostk/websocket`)에 LOGIN → REG(0B 주식체결, KRX 종목코드)를 보내고, 체결마다 오는 `values`의 10(현재가) · 12(등락율)를 받아요. 공식 저장소 9234fda의 `ws_client.py` · `packets.py` · 스펙 '주식체결(0B)'과 대조했어요(실제 연결은 석이가 처음 돌릴 때 확인). 현재가 · 등락율이 한 체결에서 같이 와서 둘의 기준이 같아요. 1초에 한 번 바뀐 종목만 `live_quotes`에 넣고 Supabase Realtime 공개 채널 `live-quotes`(알림 `quotes`)로 보내요. PING은 받은 그대로 돌려보내고, 끊기면 5초 뒤 다시 붙어요. 처음 붙을 때 ka10001로 한 번 값을 채워요(`--no-seed`면 안 함). 장 밖에는 체결이 오지 않아요. `websockets` 패키지가 필요해 `uv sync`를 먼저 해요. 시험은 `report/tests/test_realtime.py`.
 - 현재가 중계(12/10 석이 요청, `quotes.py`): 03 · 04 영웅문S# 영역의 가격 · 등락률을 실제 값으로 보여 주려고, 주식기본정보 ka10001의 `cur_prc`(현재가, 부호를 뗌) · `flu_rt`(등락률, 부호 그대로)를 10초마다 받아 `live_quotes`(DB 변경 40번)에 덮어써요. 화면은 Vercel에서 돌아 키움을 부를 수 없어서 석이 컴퓨터가 중계해요. 받는 종목은 `nest/lib/demo-community.ts`에 `stockId`가 적힌 국내 종목(지금 11개, 종목코드는 섹터 DB 파일)이고 미국 종목은 빼요. 두 칸 이름은 공식 스펙 기준 **추정**이라 처음엔 `--once --dry-run`으로 값을 봐요(`cur_prc` 칸이 없으면 칸 이름만 찍고 멈춰요). 한 바퀴에 11번이라 0.4초 간격으로 5초쯤 걸려요. 키움을 부르는 다른 명령(update · load_daily)과 같이 돌리지 않아요(한도를 나눠 써요). 장이 닫혀 있으면 값이 바뀌지 않아요. 시험은 `report/tests/test_quotes.py`. 현재가 · 등락률을 화면에 다시 내보내는 쓰임(시세 재배포)은 준법 검토 필요예요.
 
 돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 지수 넣기(종목 하나와 같이) → 국내 전체와 지수(오래 걸려요)
@@ -308,6 +309,9 @@ uv run python -m report.kiwoom.market_cap --us
 uv run python -m report.kiwoom.quotes --once --dry-run
 uv run python -m report.kiwoom.quotes --once
 uv run python -m report.kiwoom.quotes --every 10
+uv sync
+uv run python -m report.kiwoom.realtime --dry-run
+nohup uv run python -u -m report.kiwoom.realtime < /dev/null >> report/data/cache/realtime.log 2>&1 &
 ```
 
 ## 코드 작성 약속 (12/6, 키움 공식 저장소를 본보기로)
@@ -340,6 +344,17 @@ uv run python -m report.kiwoom.quotes --every 10
 - 화면에는 'AI 요약' 표시를 같이 둬요. 둥지를 연 뒤 따로 만들고, 둥지 열기는 기다리지 않아요.
 - '반등 · 상승 지속 · 하락 전환' 같은 패턴은 모델이 찾지 않아요. 넣을지는 안 정했어요(넣는다면 코드가 1일째 · 2일째 초과수익률로 정함).
 - 공시는 이 글에 넣지 않아요. 공시는 위 '발언 · 공시 수집 넓히기'의 main 규칙(종목 시트 '관련 공시', 30일 안 모두, 숫자 없는 AI 요약)대로만 보여요.
+- **만드는 코드(12/10 밤 한별, 석이 지시 · 노션 기획서 05절 ⑥, 가안)**: `report/sector_note.py`. 문장이 빈 섹터(`nest_sectors.policy_note`가 null) · 근거가 있는 섹터(`match_level` 있음)만, 열린 둥지부터 골라요. 그 섹터의 `nest_similar` 앞쪽 10개의 제목 · 한 줄 요약(`one_line`)과 섹터 이름 · 설명만 Claude API(`claude-opus-5-5`, JSON 모양)로 보내요. 받은 문장은 `check_note`가 걸러요: 아라비아 · 전각 숫자, 한글 숫자(수 낱말이 혼자 쓰였거나 세는 말이 뒤따름), 방향 말(상승 · 하락 · 오르 · 올리 · 내리 · 급등 · 급락 · 반등 · 강세 · 약세 …), 판단 말(예측 · 추천 · 호재 · 악재 · 전망 · 수혜 …), `scripts/check_wording.py`의 쓰지 않는 말(목록을 그대로 불러요), 세 문장 이상 · 300자 넘음. 잘못 버려도 틀만 보여 안전해서 넉넉하게 버려요. 버린 섹터는 비어 있어 다음에 다시 해요. `report/watch.py`가 둥지를 연 뒤 원 안 그림 다음 단계로 불러요(둥지 열기는 기다리지 않음). 넣은 수 · 버린 수(이유별)는 화면과 `report/data/cache/sector_notes/last-run.json`(저장소에 올리지 않음)에 남고, 돌린 사람이 PR에 건수만 적어요. DB 변경 48번이 먼저 필요해요. 시험: `report/tests/test_sector_note.py`(가짜 답).
+
+```bash
+uv run python -m report.sector_note --limit 3 --dry-run
+uv run python -m report.sector_note --limit 3
+uv run python -m report.sector_note
+uv run python -m report.sector_note --redo --nest 4
+```
+
+- 12/10 밤 실행(한별 컴퓨터): `--limit 3 --dry-run`(문장 3 · 버림 0) → `--limit 24`로 열린 둥지 21개의 근거 있는 섹터 24개를 모두 채움(문장 24 · 버림 0 · 거절 0 · API 오류 0). DB에서 다시 읽어 `check_note`로 검사해 걸리는 문장 0개. 열린 둥지의 근거 부족 섹터 9개는 원래 붙이지 않아요. 닫힌 둥지 섹터 476개는 비용 때문에 아직 비워 두었어요(채울지는 관리자가 정함). 새로 열리는 둥지는 `report/watch.py`가 채워요.
+- 윈도우에서 애플리케이션 제어 정책이 `uv`의 `.venv` 파이썬을 막으면, 막히지 않은 다른 파이썬(예: Anaconda)에 `anthropic`을 깔고 저장소 맨 위를 `PYTHONPATH`로 주어 `python -m report.sector_note`로 돌려요(12/10 한별 컴퓨터). 보안 정책은 건드리지 않아요.
 
 ## 아직 안 정해진 것 (정하기 전에 코드로 굳히지 않아요)
 

@@ -24,6 +24,8 @@ export const DEMO_HOLDINGS: readonly Holding[] = [
   { stockId: "K0002", name: "삼성전자", code: "005930", market: "kr", qty: 50, avg: 178400, price: 186900 },
   { stockId: "K0001", name: "SK하이닉스", code: "000660", market: "kr", qty: 8, avg: 1152000, price: 1268000 },
   { stockId: "U0001", name: "엔비디아", code: "NVDA", market: "us", qty: 30, avg: 118.5, price: 131.24 },
+  // 12/10 동동 요청: 테슬라를 더했어요(수량 · 평균 단가 · 현재가는 지어낸 값).
+  { stockId: "U0278", name: "테슬라", code: "TSLA", market: "us", qty: 10, avg: 398.2, price: 421.06 },
 ];
 
 export type HoldingRow = Holding & {

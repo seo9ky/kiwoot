@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toRoomInfo, toRoomLines, type RoomInfo, type RoomLine } from "@/lib/host-rooms";
 import { DEMO_VIEW_RANK } from "@/lib/demo-community";
-import { toQuotes, withQuote, type Quote } from "@/lib/live-quotes";
+import { newerQuotes, toQuotes, withQuote, type Quote } from "@/lib/live-quotes";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 04 '실시간 인기 채팅방'과 영웅문S# 종목 채팅방이 가상 종목방 DB를 읽어요(12/10 석이 요청, lib/host-rooms.ts).
@@ -53,12 +53,35 @@ function usePoll<T>(key: string | null, ms: number, load: () => Promise<T | null
   return value && value.key === key ? value.v : null;
 }
 
-/** 종목 id마다 방 요약(글쓴 사람 수 · 가장 새 글). 못 읽으면 null */
+// 종목방 '지금 참여중'(12/10 저녁 석이 요청, DB 변경 49번): 사람 수를 읽기 전에 서버(/api/rooms/presence)에
+// 이 방들을 보내면, 서버가 그 분에 들어와 있는 가상 이용자를 DB에 남기고 stock_room_info()가 최근 2분 안의 사람을 세요.
+// 방마다 30초에 한 번만 보내요(서버도 1분에 한 번만 남겨요). 못 보내도 사람 수는 읽어요.
+const pinged = new Map<string, number>();
+const PING_MS = 30_000;
+export async function pingRoomPresence(ids: readonly string[]): Promise<void> {
+  const now = Date.now();
+  const todo = ids.filter((id) => now - (pinged.get(id) ?? 0) >= PING_MS).slice(0, 20);
+  if (todo.length === 0) return;
+  for (const id of todo) pinged.set(id, now);
+  try {
+    await fetch("/api/rooms/presence", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids: todo }),
+      keepalive: true,
+    });
+  } catch {
+    // 다음 번에 다시 보내요.
+  }
+}
+
+/** 종목 id마다 방 요약(지금 참여중 사람 수 · 가장 새 글). 못 읽으면 null */
 export function useRoomInfo(ids: readonly string[]): Map<string, RoomInfo> | null {
   const key = ids.length > 0 ? ids.join(",") : null;
   return usePoll(key, INFO_MS, async () => {
     const db = getSupabaseBrowser();
     if (!db) return null;
+    await pingRoomPresence(ids);
     const { data, error } = await db.rpc("stock_room_info", { p_stock_ids: ids });
     if (error) return null;
     const info = toRoomInfo(data);
@@ -144,13 +167,53 @@ export function useRollingLine(stockId: string | null): RoomLine | null {
   return list[(list.length - 1 + Math.max(0, tick - shown.base)) % list.length];
 }
 
+// ── 키움 실시간 체결 받기(12/10 석이 요청) ──
+// 석이 컴퓨터의 report/kiwoom/realtime.py가 키움 웹소켓(0B 주식체결)을 받아 1초에 한 번, 바뀐 종목만
+// Supabase Realtime 공개 채널 'live-quotes'에 'quotes' 알림으로 보내요(로그인 없이 받음).
+// 채널 하나를 화면 전체가 같이 써요(쓰는 곳이 없으면 닫음). 값은 받은 그대로이고 화면에서 계산하지 않아요.
+const QUOTE_CHANNEL = "live-quotes";
+let pushed = new Map<string, Quote>();
+const pushListeners = new Set<() => void>();
+let pushChannel: { unsubscribe: () => unknown } | null = null;
+
+function subscribePushed(fn: () => void): () => void {
+  pushListeners.add(fn);
+  if (!pushChannel) {
+    const db = getSupabaseBrowser();
+    if (db) {
+      const channel = db.channel(QUOTE_CHANNEL);
+      channel
+        .on("broadcast", { event: "quotes" }, (msg: { payload?: { rows?: unknown } }) => {
+          const rows = toQuotes(msg.payload?.rows);
+          if (rows.size === 0) return;
+          const next = new Map(pushed);
+          for (const [id, q] of rows) next.set(id, q);
+          pushed = next;
+          for (const l of pushListeners) l();
+        })
+        .subscribe();
+      pushChannel = channel;
+    }
+  }
+  return () => {
+    pushListeners.delete(fn);
+    if (pushListeners.size === 0 && pushChannel) {
+      void pushChannel.unsubscribe();
+      pushChannel = null;
+    }
+  };
+}
+
+const NO_QUOTES = new Map<string, Quote>();
+
 /**
  * 종목 id마다 키움 현재가 · 등락률(12/10 석이 요청, DB 변경 40번 live_quotes, lib/live-quotes.ts).
- * 10초마다 읽어요(수집기도 10초쯤마다 넣어요, 가안). 못 읽거나 한 줄도 없으면 null이라 화면은 시연용 값 그대로예요.
+ * 실시간 채널로 1초 안팎에 바뀌고(realtime.py가 돌 때), 10초마다 live_quotes()로도 읽어요(새로 연 화면 · 채널이 끊겼을 때).
+ * 두 값 가운데 받은 시각(quoted_at)이 늦은 쪽을 써요. 못 읽거나 한 줄도 없으면 null이라 화면은 시연용 값 그대로예요.
  */
 export function useLiveQuotes(ids: readonly string[]): Map<string, Quote> | null {
   const key = ids.length > 0 ? ids.join(",") : null;
-  return usePoll(key, QUOTES_MS, async () => {
+  const polled = usePoll(key, QUOTES_MS, async () => {
     const db = getSupabaseBrowser();
     if (!db) return null;
     const { data, error } = await db.rpc("live_quotes", { p_stock_ids: ids });
@@ -158,6 +221,12 @@ export function useLiveQuotes(ids: readonly string[]): Map<string, Quote> | null
     const quotes = toQuotes(data);
     return quotes.size > 0 ? quotes : null;
   });
+  const live = useSyncExternalStore(
+    subscribePushed,
+    () => pushed,
+    () => NO_QUOTES,
+  );
+  return useMemo(() => newerQuotes(ids, polled, live), [ids, polled, live]);
 }
 
 const VIEW_RANK_IDS = DEMO_VIEW_RANK.map((r) => r.stockId);

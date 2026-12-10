@@ -1,5 +1,6 @@
 "use client";
 
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   DEMO_CHAT_ROOMS,
@@ -23,6 +24,7 @@ import { Img } from "./Img";
 // 값 · 사람 수는 시연용(가상 수치), 닉네임과 글은 지어낸 것이에요(lib/demo-community.ts). 종목 이름은 섹터 DB 파일에서 옮겼어요.
 // 종목 방을 누르면 그 종목 채팅방(HostStockChat)이 위에 열려요. '국내주식' 방은 모양만 있어요.
 // 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 04에 돌아와요.
+// 12/10 저녁 석이 요청: 실시간 인기 채팅방(04 카드 · 더보기 목록)의 등락률 · 가격 칸은 깜빡이지 않고 글만 바뀌어요(quote-flash를 쓰지 않음).
 // 12/10 석이 요청: 종목 방의 'N명 참여중' · 미리보기 채팅은 가상 종목방 DB(stock_room_info)에서 읽고, 사람이 많은 방부터 세워요.
 // 04 카드는 그 앞 세 방이에요. 못 읽으면 lib/demo-community.ts의 값과 순서 그대로예요. 값(등락률 · 가격)은 아직 시연용이에요.
 
@@ -213,8 +215,7 @@ function RoomList({
                 {x.name}
               </span>
               <span className="flex items-baseline gap-[10px] whitespace-nowrap">
-                <span className="text-[18px] font-bold text-[#666]">{x.value}</span>
-                <span className="text-[14px] text-[#666]">{x.rate}</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[18px] font-bold text-[#666]" rateClass="text-[14px]" />
               </span>
             </div>
           ))}
@@ -264,13 +265,8 @@ function RoomList({
                       <span className="text-[14px] text-[#b6b6b6]">{r.people}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-[4px]">
-                      <span
-                        className="flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium"
-                        style={{ color: c.color, backgroundColor: c.bg }}
-                      >
-                        {r.rate}
-                      </span>
-                      <span className="whitespace-nowrap text-[14px] text-[#666]">{r.price}</span>
+                      <span className="flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium" style={{ color: c.color, backgroundColor: c.bg }}>{r.rate}</span>
+                      <span className="whitespace-nowrap text-[14px] text-[#666] mr-[-2px] rounded-[3px] px-[2px]">{r.price}</span>
                     </span>
                   </span>
                   <Preview nick={r.nick} message={r.message} stockId={r.stockId} />
@@ -400,20 +396,8 @@ export function ChatRoomsBody() {
               <span className="h-px min-w-px flex-[1_0_0]" />
               {/* 피그마에서 오른쪽 칸(100px)은 카드 안쪽 여백으로 11px 나가 있어요 */}
               <span className="mr-[-11px] flex shrink-0 flex-col items-end gap-[4px]">
-                <span
-                  className="flex h-[29px] w-[100px] shrink-0 items-center justify-end rounded-[6px] px-[8px]"
-                  style={{ backgroundColor: c.bg }}
-                >
-                  <span
-                    className="whitespace-nowrap text-[16px] font-medium leading-[1.2] tracking-[-0.32px]"
-                    style={{ color: c.color }}
-                  >
-                    {r.rate}
-                  </span>
-                </span>
-                <span className="whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px] text-[#666]">
-                  {r.price}
-                </span>
+                <span className="flex h-[29px] w-[100px] shrink-0 items-center justify-end rounded-[6px] px-[8px] whitespace-nowrap text-[16px] font-medium leading-[1.2] tracking-[-0.32px]" style={{ color: c.color, backgroundColor: c.bg }}>{r.rate}</span>
+                <span className="whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px] text-[#666] mr-[-2px] rounded-[3px] px-[2px]">{r.price}</span>
               </span>
             </button>
             <CardPreview name={r.name} nick={r.nick} message={r.message} stockId={r.stockId} onOpen={() => setRoom(r)} />
