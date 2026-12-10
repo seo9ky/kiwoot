@@ -13,6 +13,9 @@ import { stockLogo } from "@/lib/stock-logos";
 import type { StoryRing } from "@/lib/stories";
 import type { TallyRow } from "@/lib/tally";
 
+// 그림 주소의 v: 빈 그림을 하루 동안 기억한 브라우저(12/10, 358 · 359번 회색 원)가 새 주소로 다시 받게 올린 값이에요.
+const THUMB_VERSION = 1;
+
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
 // 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 섹터 칩(모두, 여러 줄로 감김)
 //       → 관련 종목 칸(시가총액 위 2종목, 종목마다 과거 시그널 · 투표 결과) → 하트 수.
@@ -176,7 +179,7 @@ export function NestBoxCard({
             <StoryIconView
               id={nest.id + 200000}
               nestId={nest.id}
-              src={`/nest-thumb/${nest.id}`}
+              src={`/nest-thumb/${nest.id}?v=${THUMB_VERSION}`}
               ring={ring}
             />
           </div>
