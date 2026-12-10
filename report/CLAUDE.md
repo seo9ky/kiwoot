@@ -74,7 +74,7 @@ X 말고도 아래 일곱 곳에서 받아요(정책뉴스는 12/10부터 받지
 | ~~`policy_kr.py`~~ | **12/10 석이가 뺌**: 정책브리핑 정책뉴스 API(공공데이터포털, 편집진 기사). 뉴스는 둥지를 여는 기준이 아니라 `watch`가 부르지 않고 손으로도 돌리지 않아요. 그날 정책뉴스로 연 둥지 20개는 지웠어요(발언 줄은 남김) | `statements` (`source='policy_kr'`, `source_ref`가 숫자만) | `POLICY_BRIEFING_SERVICE_KEY` |
 | `press_kr.py` | 정책브리핑 보도자료 공개 목록 화면(경제 쪽 부처 일곱 곳, 가안, 12/10) | `statements` (`source='policy_kr'`, `source_ref='press-…'`, 한국 정부) | 없음 |
 | `whitehouse.py` | 백악관 발표 RSS(whitehouse.gov/news/feed, 행정명령 · 팩트시트 · 성명 등, 인사 발표는 뺌, 12/10) | `statements` (`source='policy_us'`, `source_ref='wh-…'`, 미국 정부) | 없음 |
-| `govinfo.py` | GovInfo 백악관 발표 문서(컬렉션 CPD, 문서 번호 DCPD-) | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
+| `govinfo.py` | GovInfo 백악관 발표 문서(컬렉션 CPD, 문서 번호 DCPD-). 12/10 저녁부터 `watch`가 부르지 않아요(약 3주 늦게 올라옴, 석이). 지난 글을 손으로 받을 때만 | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
 | `truth_social.py` | groundsocial(트루스소셜 공개 게시물, 외부 서비스) | `statements` (`source='truth'`, 미국 정부) | `GROUNDSOCIAL_API_KEY` |
 | `dart.py` | OpenDART 공시검색 | `disclosures` (`source='dart'`, 우리 국내 종목만) | `DART_API_KEY` |
 | `sec_8k.py` | SEC EDGAR 회사별 공시 목록의 8-K | `disclosures` (`source='sec'`, 우리 해외 종목만) | `SEC_USER_AGENT`(이름 · 이메일) |
