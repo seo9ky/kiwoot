@@ -202,11 +202,29 @@ class FakeUsPages:
 
 class UsDailyTest(unittest.TestCase):
     DAYS = [dt.date(2026, 11, 1) + dt.timedelta(days=i) for i in range(30)]
+    LATER = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc)
+
+    def test_last_complete_day(self):
+        from report.kiwoom.daily import us_last_complete_day
+        kst = dt.timezone(dt.timedelta(hours=9))
+        # 한국 12/10(목) 13:40 = 뉴욕 12/9(수) 23:40 → 12/9 장은 끝남
+        self.assertEqual(us_last_complete_day(dt.datetime(2026, 12, 10, 13, 40, tzinfo=kst)), dt.date(2026, 12, 9))
+        # 한국 12/10 23:40 = 뉴욕 12/10 09:40(장중) → 아직 12/9
+        self.assertEqual(us_last_complete_day(dt.datetime(2026, 12, 10, 23, 40, tzinfo=kst)), dt.date(2026, 12, 9))
+        # 한국 12/14(월) 03:00 = 뉴욕 12/13(일) → 금요일 12/11
+        self.assertEqual(us_last_complete_day(dt.datetime(2026, 12, 14, 3, 0, tzinfo=kst)), dt.date(2026, 12, 11))
+
+    def test_drops_unfinished_day(self):
+        from report.kiwoom.daily import fetch_us_daily
+        fake = FakeUsPages(self.DAYS)
+        now = dt.datetime(2026, 11, 21, 4, 40, tzinfo=dt.timezone.utc)  # 뉴욕 11/20 23:40 → 11/20까지
+        rows = fetch_us_daily(fake, "ND", "TSTA", self.DAYS[10], self.DAYS[25], now=now)
+        self.assertEqual(rows[-1]["trade_date"], dt.date(2026, 11, 20))
 
     def test_backward_like_domestic(self):
         from report.kiwoom.daily import fetch_us_daily
         fake = FakeUsPages(self.DAYS)
-        rows = fetch_us_daily(fake, "ND", "TSTA", self.DAYS[10], self.DAYS[20])
+        rows = fetch_us_daily(fake, "ND", "TSTA", self.DAYS[10], self.DAYS[20], now=self.LATER)
         self.assertEqual([r["trade_date"] for r in rows], self.DAYS[10:21])
         self.assertEqual(rows[0]["close"], 101.25)
         self.assertEqual(rows[0]["volume"], 12345)
@@ -217,7 +235,7 @@ class UsDailyTest(unittest.TestCase):
     def test_forward_start_date(self):
         from report.kiwoom.daily import fetch_us_daily
         fake = FakeUsPages(self.DAYS, forward=True)
-        rows = fetch_us_daily(fake, "NY", "TSTB", self.DAYS[10], self.DAYS[20])
+        rows = fetch_us_daily(fake, "NY", "TSTB", self.DAYS[10], self.DAYS[20], now=self.LATER)
         self.assertEqual([r["trade_date"] for r in rows], self.DAYS[10:21])
         self.assertEqual([b["strt_dt"] for b in fake.bodies], ["20261121", "20261111"])  # 앞으로 가면 since로 다시
 
