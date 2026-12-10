@@ -17,7 +17,7 @@ import type { TallyRow } from "@/lib/tally";
 const THUMB_VERSION = 1;
 
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
-// 12/10 오후 석이 요청: 05 · 07 둥지 화면을 줄여 넣은 모양으로 바꿨어요. 연보라 바탕 위 흰 칸 둘:
+// 12/10 오후 석이 요청: 05 · 07 둥지 화면을 줄여 넣은 모양으로 바꿨어요. 저녁에 흰 카드 하나로 합쳤어요(아래 Link 안 주석). 그 전 모양: 연보라 바탕 위 흰 칸 둘:
 //   ① 키무새 게시물 축소판(머리: 원 · 국기 · 나라 / 연 시각 · 조회수 N, 12/10 오후부터 흰 칸 안 · '미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
 //   섹터 칩 한 줄 + 'AI 요약' · 하트 · 책갈피, 남는 높이는 게시물 칸이 가져요) → ② 관련 종목 축소판(2종목 높이 고정)('관련 종목 N' · 위 2종목의 과거 시그널 · 투표 결과).
 //   키무새 이름 줄 · 팔로우 · 원문 보기 · 검색 · 필터 · 머리 줄 · 채팅 입력창은 넣지 않아요.
@@ -203,13 +203,12 @@ export function NestBoxCard({
     <Link
       href={`/nest/${nest.id}`}
       aria-label={cardLabel(nest, when, likes, stocks, tallyOf, open, views)}
-      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-[#e2dcf6] bg-[#ebe6fb] p-[7px] tracking-[-0.02em] shadow-[0px_2px_10px_0px_rgba(80,60,170,0.07)]"
+      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-white px-[11px] pt-[11px] pb-[8px] tracking-[-0.02em]"
     >
-      {/* ① 키무새 게시물 축소판(05 · 07 게시물 카드의 짜임, 12/10 석이 요청). 머리(원 · 닫힌 둥지 · 조회수 · 나라 · 시각)도
-          둥지 화면의 작성자 줄처럼 이 흰 칸 안에 둬요(12/10 오후 석이 요청: 글 · 원이 연보라 바탕에 놓이지 않게).
-          제목 → 요약 → 섹터 칩은 붙어 있고, 남는 높이는 칩과 하트 줄 사이로 가요(둥지 화면과 같은 리듬).
-          하트 · 책갈피 줄은 늘 이 칸 맨 아래(ACTION_BOTTOM)에 와요. 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-white px-[10px] pt-[10px] pb-[6px]">
+      {/* 흰 카드 하나(12/10 오후 석이 요청: 게시물 · 관련 종목을 칸으로 나누지 않고, 연보라 틀도 없앰).
+          위: 키무새 게시물 축소판(머리 → 제목 → 요약 → 섹터 칩, 붙어 있음) / 남는 높이 / 가는 선 아래 관련 종목(2종목 높이 고정)
+          / 맨 아래 하트 · 책갈피 줄(ACTION_BOTTOM). 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex h-[40px] shrink-0 items-center gap-[8px]">
           {/* 04와 같은 원(68px)을 40px로 줄여 그려요 */}
           <div className="size-[40px] shrink-0">
@@ -255,13 +254,11 @@ export function NestBoxCard({
           <AiMark />
         </div>
         {/* 남는 높이 */}
-        <div aria-hidden className="min-h-[6px] flex-1" />
-        {/* 하트(왼쪽) · 책갈피(오른쪽) 줄 자리: 카드 링크 밖의 버튼이라 NestBox가 이 자리에 얹어요. */}
-        <div aria-hidden className="h-[22px] shrink-0" />
+        <div aria-hidden className="min-h-[8px] flex-1" />
       </div>
 
-      {/* ② 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 높이는 2종목에 딱 맞춘 139px(12/10 오후 석이 요청: 아래 빈칸을 줄이고 그만큼 게시물 칸을 키움). */}
-      <div className="mt-[7px] flex h-[139px] shrink-0 flex-col overflow-hidden rounded-[16px] bg-white px-[10px] pt-[7px] pb-[3px]">
+      {/* 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 가는 선 아래, 2종목에 딱 맞춘 높이(선 1 + 137). */}
+      <div className="flex h-[138px] shrink-0 flex-col overflow-hidden border-t border-[#eceaf3] pt-[8px]">
         <span className="text-[12px] leading-[16px] font-bold text-[#222]">
           관련 종목
           <span className="ml-[3px] text-[#6a42de]">
@@ -284,12 +281,14 @@ export function NestBoxCard({
           ))
         )}
       </div>
+      {/* 하트(왼쪽) · 책갈피(오른쪽) 줄 자리: 카드 링크 밖의 버튼이라 NestBox가 이 자리(맨 아래)에 얹어요. */}
+      <div aria-hidden className="mt-[4px] h-[22px] shrink-0" />
     </Link>
   );
 }
 
-/** 하트 · 책갈피 줄의 아래쪽(카드 아래 끝에서 px): 테두리 1 + 안 여백 7 + 관련 종목 칸 139 + 사이 7 + 게시물 칸 아래 여백 6. NestBox가 버튼을 여기에 얹어요. */
-export const ACTION_BOTTOM = 1 + 7 + 139 + 7 + 6;
+/** 하트 · 책갈피 줄의 아래쪽(카드 아래 끝에서 px): 카드 아래 여백. NestBox가 버튼을 여기에 얹어요. */
+export const ACTION_BOTTOM = 8;
 
 
 // 'AI 요약' 표시(둥지 게시물의 AiBadge를 줄인 것)

@@ -377,7 +377,7 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
         aria-pressed={liked}
         aria-label={`${liked ? "공감 취소" : "공감"}${likes !== null ? `, 하트 ${likes}` : ""}`}
         style={{ bottom: ACTION_BOTTOM - 2 }}
-        className="absolute left-[17px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
+        className="absolute left-[11px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
           <path
@@ -398,7 +398,7 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
         aria-pressed={on}
         aria-label={`${on ? "스크랩 취소" : "스크랩"}${count !== null ? `, 스크랩 ${count}` : ""}`}
         style={{ bottom: ACTION_BOTTOM - 2 }}
-        className="absolute right-[17px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
+        className="absolute right-[9px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
           <path
