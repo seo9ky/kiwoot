@@ -10,6 +10,7 @@
 // 공시 줄을 누르면 공시 화면이 겹쳐 떠요(12/9 동동 요청, DisclosureScreen): 제목 · 접수일 · 양식 · 항목 이름 → 'AI 요약' 칸(요약 전체) → 맨 아래 '원문 보기'.
 // 요약 글은 새로 만들지 않고 DB에 받아 둔 글 그대로예요. 공시 원문은 DB에 없어서 화면에 싣지 않고 원문 사이트로 가는 버튼만 둬요.
 
+import { BackButton, HEADER_ROW } from "@/components/KiwootHeader";
 import {
   useCallback,
   useEffect,
@@ -294,26 +295,9 @@ function DisclosureScreen({
       aria-label="공시"
       className="fixed inset-0 z-[90] mx-auto flex max-w-[440px] flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)] tracking-[-0.02em]"
     >
-      <div className="flex h-[44px] shrink-0 items-center px-[12px]">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="뒤로"
-          className="flex size-[44px] items-center justify-center active:opacity-60"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-[24px]"
-            fill="none"
-            stroke="#222"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
+      {/* 머리 줄은 05 · 07 · 08과 같은 규격이에요(12/10 석이 요청, HEADER_ROW · BackButton). */}
+      <div className={HEADER_ROW}>
+        <BackButton onClick={close} />
       </div>
 
       <article className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-[24px] pt-[10px] pb-[calc(env(safe-area-inset-bottom)+32px)] max-[400px]:px-[18px]">

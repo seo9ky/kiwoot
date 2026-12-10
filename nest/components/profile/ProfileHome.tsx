@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { BackButton, HEADER_ROW } from "@/components/KiwootHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -163,14 +164,9 @@ export function ProfileHome() {
 
   return (
     <main className="flex min-h-dvh w-full flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)] pb-[env(safe-area-inset-bottom)]">
-      <header className="flex h-[44px] shrink-0 items-center justify-between px-[8px]">
-        <Link
-          href="/community"
-          aria-label="뒤로"
-          className="flex size-[44px] items-center justify-center"
-        >
-          <img src="/figma/join7/icon-back.svg" alt="" className="size-[24px]" />
-        </Link>
+      {/* 머리 줄은 05 · 07 · 08과 같은 규격이에요(12/10 석이 요청, HEADER_ROW). 뒤로는 전처럼 04로. */}
+      <header className={HEADER_ROW}>
+        <BackButton href="/community" />
       </header>
 
       {load.kind === "loading" && <KimusaeLoading scene="profile" />}

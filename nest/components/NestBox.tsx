@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   useEffect,
   useRef,
@@ -16,8 +15,7 @@ import {
   type BoardEntry,
 } from "@/components/BoardParts";
 import { Img } from "@/components/community/Img";
-import { BellButton } from "@/components/community/HostControls";
-import { KiwootMenu } from "@/components/KiwootMenu";
+import { NestHeader } from "@/components/NestRoom";
 import {
   dayRangeLabel,
   NO_FILTER,
@@ -113,33 +111,10 @@ export function NestBox({
   );
 }
 
-// 05 · 07과 같은 머리: 뒤로 · 키웃키웃 로고(제목, 누르지 않음) · 둥지 알림 종 · 키웃키웃 메뉴
+// 05 · 07과 같은 머리: 뒤로 · 키웃키웃 로고(제목, 누르지 않음) · 둥지 알림 종 · 키웃키웃 메뉴.
+// 12/10 석이 요청: 로고 자리가 05 · 07과 3px 달라서 같은 머리(NestHeader)를 그대로 써요. 뒤로는 전처럼 04로 가요.
 export function BoxHeader() {
-  return (
-    <header className="relative flex h-[44px] shrink-0 items-center justify-between pr-[18.5px] pl-[15px]">
-      <Link
-        href="/community"
-        aria-label="커뮤니티 탭으로"
-        className="size-[30px]"
-      >
-        <Img src="/figma/04/icon-back.svg" className="size-[30px]" />
-      </Link>
-      {/* 가운데 키웃키웃 로고는 제목이에요. 누르지 않아요(12/10 석이 요청, 12/8에 04로 가던 링크를 뺌). */}
-      <div className="absolute top-[12px] left-1/2 h-[20px] w-[80px] -translate-x-1/2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/figma/04/kiwoot-logo.svg"
-          alt="키웃키웃"
-          className="block h-[20px] w-[80px]"
-        />
-      </div>
-      {/* 오른쪽: 둥지 알림 종(켜고 끄기) · 키웃키웃 메뉴(12/10 석이 요청). 간격은 03 · 04 머리 줄과 같은 20px. */}
-      <div className="flex shrink-0 items-center gap-[20px]">
-        <BellButton scope="nest" />
-        <KiwootMenu />
-      </div>
-    </header>
-  );
+  return <NestHeader backHref="/community" />;
 }
 
 const SEARCH_ICON = (
