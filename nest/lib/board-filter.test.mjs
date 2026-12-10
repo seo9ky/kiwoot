@@ -69,6 +69,10 @@ test("passesFilter", () => {
   );
   assert.equal(
     passesFilter(a, { ...NO_FILTER, sectors: ["AI", "조선"] }, marks),
+    false, // 12/10부터 고른 섹터가 모두 든 둥지만(교집합)
+  );
+  assert.equal(
+    passesFilter(a, { ...NO_FILTER, sectors: ["AI", "반도체"] }, marks),
     true,
   );
   assert.equal(
@@ -76,13 +80,30 @@ test("passesFilter", () => {
     false,
   );
   assert.equal(
-    passesFilter(a, { ...NO_FILTER, day: "2026-12-02" }, marks),
+    passesFilter(a, { ...NO_FILTER, dayFrom: "2026-12-02", dayTo: "2026-12-02" }, marks),
     false,
   );
+  // 기간(양 끝 포함)
+  const range = { ...NO_FILTER, dayFrom: "2026-11-30", dayTo: "2026-12-01" };
+  assert.equal(passesFilter(a, range, marks), true);
+  assert.equal(passesFilter(b, range, marks), false);
   assert.equal(
-    filterCount({ ...NO_FILTER, sectors: ["AI"], day: "2026-12-01" }),
+    filterCount({ ...NO_FILTER, sectors: ["AI"], dayFrom: "2026-12-01", dayTo: "2026-12-01" }),
     2,
   );
+});
+
+test("pickDay: 하루 또는 기간", async () => {
+  const { pickDay, dayRangeLabel } = await import("./board-filter.ts");
+  const one = pickDay(null, "2026-12-05");
+  assert.deepEqual(one, { from: "2026-12-05", to: "2026-12-05" });
+  assert.equal(pickDay(one, "2026-12-05"), null);
+  assert.deepEqual(pickDay(one, "2026-12-09"), { from: "2026-12-05", to: "2026-12-09" });
+  assert.deepEqual(pickDay(one, "2026-12-01"), { from: "2026-12-01", to: "2026-12-05" });
+  const range = { from: "2026-12-01", to: "2026-12-05" };
+  assert.deepEqual(pickDay(range, "2026-12-03"), { from: "2026-12-03", to: "2026-12-03" });
+  assert.equal(dayRangeLabel("2026-12-01", "2026-12-01"), "12월 1일");
+  assert.equal(dayRangeLabel("2026-12-01", "2026-12-05"), "12월 1일 ~ 12월 5일");
 });
 
 // 검색: 둥지 글(나라 · 섹터 · 제목)과 열린 날. 제목은 지어낸 값이에요.
