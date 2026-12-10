@@ -2,6 +2,13 @@
 // 화면이 쓰는 모양으로 바꿔요. 순수 함수만 둬요(시험: live-stats.test.mjs). 숫자는 DB가 센 값만 넣어요.
 // 타입만 가져와요(node 시험이 확장자 없는 경로를 못 읽어서).
 import type { TallyRow } from "./tally";
+import type { SanctionKind } from "./chat-text";
+
+// chat-text.ts의 toSanctionKind와 같아요(값을 가져오면 node 시험이 경로를 못 읽어서 여기에 둬요).
+const KINDS: readonly SanctionKind[] = ["mute", "stop", "week", "suspend", "ban"];
+function toSanctionKind(value: unknown): SanctionKind {
+  return KINDS.includes(value as SanctionKind) ? (value as SanctionKind) : "mute";
+}
 
 export type LiveStats = {
   nestId: number;
@@ -110,7 +117,7 @@ export function livePeople(
 // 남이 받은 조치 안내 줄 한 개(nest_sanction_notes의 줄). 닉네임 · 원문 · 벌점은 오지 않아요.
 export type PastSanction = {
   id: number;
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
   startsAt: string;
   byReports: boolean;
@@ -127,7 +134,7 @@ export function toPastSanctions(data: unknown): PastSanction[] {
     if (!Number.isFinite(Date.parse(row.starts_at))) continue;
     out.push({
       id,
-      kind: row.kind === "stop" ? "stop" : "mute",
+      kind: toSanctionKind(row.kind),
       minutes: num(row.minutes),
       startsAt: row.starts_at,
       byReports: row.by_reports === true,

@@ -66,6 +66,13 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
 39. `migrations/20261210140000_join_without_avatar.sql` — 그림 없이 가입(12/10 석이 요청): `join_community()`가 그림을 비워 받으면 그림 칸은 그대로 두고 가입 시각만 남겨요. `profile_avatars()`는 가입했는데 그림이 없는 사람에게 `'default'`를 돌려줘 화면이 기본 프로필 그림을 그려요. 둘 다 `create or replace`(모양 · 권한 같음), 지우는 SQL 없음. 적용 전에는 그림을 고르지 않은 가입이 '등록하지 못했어요'로 끝나요
 40. `migrations/20261210150000_live_quotes.sql` — 키움 현재가 중계(12/10 석이 요청). `live_quotes` 표(종목마다 한 줄: 현재가 · 등락률 · 받은 시각, RLS 켜고 정책 없음, 넣기 · 고치기는 service_role만)와 화면 읽기 `live_quotes(종목 id 목록)`(200개까지, 로그인 없이 부름). 석이 컴퓨터의 `report/kiwoom/quotes.py`가 넣고, 03 · 04 영웅문S# 영역의 가격 · 등락률이 읽어요. 지우는 SQL 없음. 적용 전이거나 표가 비어 있으면 화면은 시연용 값 그대로예요
 41. `migrations/20261210160000_moi_rewards.sql` — 모이 받기(12/10 동동 요청, 기획서 6절, 규칙 · 수는 가안 · 관리자 확인 필요, **아직 적용 전**). `moi_rewards` 표(이용자 · 둥지 · 종류마다 한 줄, 종류는 `report` 하나), `moi_tokens` 표(일회용 토큰, 이용자 · 둥지마다 한 줄), 토큰 받기 `moi_report_start()`, 모이 받기 `moi_report_claim()`(토큰은 한 번만, 둥지마다 한 번, 한 번에 1개), 내 모이 `my_moi()`(모이 받기로 받은 수 + 내 채팅이 받은 모이). 두 표는 RLS를 켜고 정책이 없어요(함수로만). 지우는 SQL 없음. 적용 전에는 화면이 '모이 받기' 칸을 그리지 않고 프로필 홈은 전처럼 '받은 모이'예요
+42. `migrations/20261210170000_keeper_steps.sql` — 둥지 지킴이 조치 단계와 과열(12/10 석이, 노션 '둥지지킴이 (관리감독) 기획 및 기술' 4 · 5절). **`drop constraint` 두 개(sanctions의 kind · minutes 검사를 넓혀 다시 끼움, 데이터는 안 지움)와 `review_appeal()`의 조건 있는 delete(받아들인 조치의 벌점 줄 하나)가 있어요.** drop table · truncate · 조건 없는 delete 없음. 임시 Postgres에 1~42번을 차례로 적용하고 시험 33개로 확인했어요(12/10)
+    - 설정값 `app_settings` 'keeper'(단계 · 시간 · 레드라인 규칙 · 선거 기간 · 과열 기준)와 `keeper_settings()` · `set_keeper_settings()`(서버만)
+    - `add_penalty()`가 90일 안 위반 횟수로 조치를 정해요: 1회 경고 · 2회 그 둥지 10분 채팅 금지 · 3회 그 둥지 채팅 정지 · 4회 모든 둥지 7일(`week`) · 5회부터 임시 이용 정지(`suspend`, 운영자 검토). 걸린 규칙이 레드라인이면 바로 `suspend`. 조치에 부른 위반(`penalty_id`)과 검토 상태(`review_state`) 칸
+    - 문 앞 확인 `chat_gate()`를 `post_chat()` · `edit_chat()`이 같이 써요: 영구 · 임시 이용 정지 · 7일 금지(모든 둥지) → 그 둥지 채팅 정지 · 채팅 금지(채팅 금지는 이제 그 둥지만) → 얼리기 → 슬로우 모드(새 글만). 새 코드 `banned` · `suspended` · `muted_all` · `slow`
+    - 슬로우 모드 표 `nest_slowmodes`(누구나 읽기)와 `slow_nest()`, `check_auto_freeze()`는 셋 중 둘(글 속도 3배 · 가린 채팅 15% · 5분 안 신고 5명)이면 슬로우 모드 → 얼리기 1분 → 2분, 'slow' 알림. `freeze_nest()`는 한 시간 안 1분 → 2분
+    - 운영자 `operator_suspensions()` · `review_suspension()`(영구 이용 정지 · 풀어 주기), `review_appeal()`은 그 위반 한 줄만 지워요, `close_nest()`는 슬로우 모드와 그 둥지 채팅 금지도 끝내요, `nest_sanction_notes()`는 풀어 준 임시 정지를 빼요(모양 같음)
+    - 적용 전에는 웹이 예전 벌점 규칙대로 돌아요(설정을 못 읽으면 선거 기간은 꺼짐, 슬로우 모드 표가 없으면 그 줄만 빠짐)
 
 '시연용' 둥지의 채팅 · 벌점 · 조치 · 얼리기 기록을 비우던 `seed/clear_demo_chat.sql`도 12/9 그 둥지를 지우면서 같이 지웠어요.
 

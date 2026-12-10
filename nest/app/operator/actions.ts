@@ -7,7 +7,10 @@ import {
   type ChatLine,
   type ClosedEvent,
   type FreezeEvent,
+  type SanctionEvent,
+  type SlowEvent,
 } from "@/lib/chat-types";
+import { forgetKeeperSettings } from "@/lib/keeper/settings";
 import {
   isOperator,
   OPERATOR_COOKIE,
@@ -85,6 +88,10 @@ const CODE_TEXT: Record<string, string> = {
   not_open: "이미 닫힌 둥지예요.",
   no_nest: "둥지를 찾지 못했어요.",
   no_message: "글을 찾지 못했어요.",
+  not_pending: "이미 정한 임시 이용 정지예요.",
+  bad_patch: "설정 값이 맞지 않아요.",
+  bad_value: "설정 값이 맞지 않아요.",
+  unknown_key: "모르는 설정이에요.",
 };
 
 type AdminResult = { ok: true; data: unknown } | (Failure & { missing?: boolean });
@@ -195,6 +202,68 @@ export async function freezeNest(nestId: number): Promise<OperatorResult> {
   return done(`둥지 ${nestId}번 채팅창을 ${answer.minutes}분 얼렸어요.`, sent);
 }
 
+// 슬로우 모드(노션 5절 과열 첫 단계, DB 변경 42번): 한 사람이 몇 초(설정)에 한 글만 보내요. 모두에게 알려요.
+export async function slowNest(nestId: number): Promise<OperatorResult> {
+  const res = await callAdmin("slow_nest", {
+    p_nest_id: nestId,
+    p_reasons: ["운영자"],
+  });
+  if (!res.ok) return res;
+  const answer = res.data as { seconds: number; ends_at: string; already: boolean };
+  if (answer.already)
+    return done(`둥지 ${nestId}번은 이미 ${koreanClock(answer.ends_at)}까지 슬로우 모드예요.`);
+  const event: SlowEvent = {
+    endsAt: answer.ends_at,
+    seconds: answer.seconds,
+    reasons: ["운영자"],
+    auto: false,
+  };
+  const sent = await broadcast(nestId, CHANNEL_EVENTS.slow, event);
+  return done(
+    `둥지 ${nestId}번을 ${koreanClock(answer.ends_at)}까지 슬로우 모드로 바꿨어요(${answer.seconds}초에 한 글).`,
+    sent,
+  );
+}
+
+function koreanClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+// 임시 이용 정지 검토(노션 4절 5회 이상 · 레드라인): 영구 이용 정지로 바꾸거나 풀어 줘요.
+export async function reviewSuspension(
+  sanctionId: number,
+  decision: "ban" | "release",
+): Promise<OperatorResult> {
+  const res = await callAdmin("review_suspension", {
+    p_sanction_id: sanctionId,
+    p_decision: decision,
+  });
+  if (!res.ok) return res;
+  if (decision === "release") return done("임시 이용 정지를 풀었어요. 위반 기록은 그대로예요.");
+  const answer = res.data as { nest_id: number };
+  const event: SanctionEvent = { kind: "ban", minutes: null };
+  const sent = await broadcast(answer.nest_id, CHANNEL_EVENTS.sanction, event);
+  return done("영구 이용 정지로 바꿨어요.", sent);
+}
+
+// 선거 기간(노션 3-1): 켜면 공인을 향한 욕설 낱말이 든 글도 가려요. 서버마다 30초 안에 바뀌어요.
+export async function setElection(on: boolean): Promise<OperatorResult> {
+  const res = await callAdmin("set_keeper_settings", {
+    p_patch: { election: Boolean(on) },
+  });
+  if (!res.ok) return res;
+  forgetKeeperSettings();
+  return done(
+    on
+      ? "선거 기간을 켰어요. 30초 안에 모든 채팅에 걸려요."
+      : "선거 기간을 껐어요. 30초 안에 모든 채팅에 걸려요.",
+  );
+}
+
 // 검토: 판정이 맞으면 confirmed, 되돌리면 글을 다시 보이게 하고 그 글의 벌점을 지워요.
 export async function reviewChat(
   messageId: number,
@@ -296,7 +365,7 @@ export async function reviewReportedChat(
   return done("문제없음으로 표시했어요.");
 }
 
-// 이의제기: 조치 풀기(accepted: 지금 끝내고 그 둥지의 벌점을 지움) 또는 그대로 두기(rejected)
+// 이의제기: 조치 풀기(accepted: 지금 끝내고 그 조치를 부른 위반 기록을 지움, DB 변경 42번) 또는 그대로 두기(rejected)
 export async function reviewAppeal(
   sanctionId: number,
   decision: "accepted" | "rejected",
@@ -308,7 +377,7 @@ export async function reviewAppeal(
   if (!res.ok) return res;
   return done(
     decision === "accepted"
-      ? "조치를 풀고 그 둥지의 벌점을 지웠어요."
+      ? "조치를 풀고 그 위반 기록을 지웠어요."
       : "조치를 그대로 두었어요.",
   );
 }

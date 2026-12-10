@@ -11,7 +11,8 @@ import {
   reviewedByOperator,
 } from "@/lib/keeper/reasons";
 import { ensureProfileFor } from "@/lib/profile-server";
-import { isBlankChat } from "@/lib/chat-text";
+import { isBlankChat, warningText, type SanctionKind } from "@/lib/chat-text";
+import { keeperElection } from "@/lib/keeper/settings";
 import {
   callJudge,
   JUDGE_LATE_MS,
@@ -33,7 +34,7 @@ import {
 // → 4 가린 뒤의 글만 채널 'nest:<id>'로 내보내요. 원문은 채널로 나가지 않아요.
 
 type PostChatRow =
-  | { ok: false; code: string; ends_at?: string }
+  | { ok: false; code: string; ends_at?: string; seconds?: number }
   | {
       ok: true;
       message: {
@@ -44,12 +45,8 @@ type PostChatRow =
         created_at: string;
       };
       points_total: number;
-      sanction: {
-        kind: "mute" | "stop";
-        minutes: number | null;
-        ends_at: string;
-        reason: string;
-      } | null;
+      warning?: boolean; // 첫 위반이라 경고만(DB 변경 41번)
+      sanction: SanctionRow | null;
     };
 
 const GATE_CODES = [
@@ -58,11 +55,15 @@ const GATE_CODES = [
   "stopped",
   "muted",
   "frozen",
+  "slow",
+  "muted_all",
+  "suspended",
+  "banned",
   "too_fast",
 ] as const;
 
 type SanctionRow = {
-  kind: "mute" | "stop";
+  kind: SanctionKind;
   minutes: number | null;
   ends_at: string;
   reason: string;
@@ -111,7 +112,8 @@ export async function sendChat(input: {
   const userId = auth.user.id;
 
   // 2 판정: 규칙은 바로, 모델은 0.3초까지만 기다려요. 그동안 프로필(닉네임)을 준비해요.
-  const rules = applyRules(body);
+  // 선거 기간(설정값)에는 공인을 향한 욕설 낱말이 든 글도 가려요(노션 3-1).
+  const rules = applyRules(body, { election: await keeperElection(admin) });
   const judging = startJudge(body, rules);
   const [profile, early] = await Promise.all([
     ensureProfileFor(
@@ -156,7 +158,13 @@ export async function sendChat(input: {
     const code = (GATE_CODES as readonly string[]).includes(row.code)
       ? (row.code as (typeof GATE_CODES)[number])
       : "error";
-    return { ok: false, code, endsAt: row.ends_at, nickname };
+    return {
+      ok: false,
+      code,
+      endsAt: row.ends_at,
+      seconds: row.seconds,
+      nickname,
+    };
   }
 
   const line: ChatLine = {
@@ -195,6 +203,8 @@ export async function sendChat(input: {
       code: "blocked",
       nickname: profileName,
       messageId: line.id,
+      sanction: toSanction(row.sanction),
+      warning: Boolean(row.warning),
     };
   }
 
@@ -202,18 +212,13 @@ export async function sendChat(input: {
     ok: true,
     line,
     nickname: profileName,
-    notice:
-      line.state === "shown"
+    warning: Boolean(row.warning),
+    notice: row.warning
+      ? warningText(reason)
+      : line.state === "shown"
         ? null
         : `${reason ?? "둥지 지킴이 판정"} 때문에 ${line.state === "hidden" ? "가린 채팅이 됐어요" : "일부를 가렸어요"}.`,
-    sanction: row.sanction
-      ? {
-          kind: row.sanction.kind,
-          minutes: row.sanction.minutes,
-          endsAt: row.sanction.ends_at,
-          reason: row.sanction.reason,
-        }
-      : null,
+    sanction: toSanction(row.sanction),
   };
 }
 
@@ -290,7 +295,14 @@ function toSanction(row: SanctionRow | null | undefined) {
 }
 
 type EditChatRow =
-  | { ok: false; code: string; ends_at?: string; sanction?: SanctionRow | null }
+  | {
+      ok: false;
+      code: string;
+      ends_at?: string;
+      seconds?: number;
+      warning?: boolean;
+      sanction?: SanctionRow | null;
+    }
   | {
       ok: true;
       message: {
@@ -301,6 +313,7 @@ type EditChatRow =
         created_at: string;
         edited_at: string;
       };
+      warning?: boolean;
       sanction: SanctionRow | null;
     };
 
@@ -343,7 +356,7 @@ export async function editChat(input: {
   if (authError || !auth.user) return { ok: false, code: "not_signed_in" };
   const userId = auth.user.id;
 
-  const rules = applyRules(body);
+  const rules = applyRules(body, { election: await keeperElection(admin) });
   const judging = startJudge(body, rules);
   const early = await Promise.race([judging, lateAfterWait()]);
   const answer: JudgeAnswer | null = early === "late" ? null : early;
@@ -376,11 +389,17 @@ export async function editChat(input: {
   if (!row.ok) {
     await sendSanctionEvent(channel, row.sanction ?? null);
     if (row.code === "blocked")
-      return { ok: false, code: "blocked", messageId: input.messageId };
+      return {
+        ok: false,
+        code: "blocked",
+        messageId: input.messageId,
+        sanction: toSanction(row.sanction),
+        warning: Boolean(row.warning),
+      };
     const code = (EDIT_CODES as readonly string[]).includes(row.code)
       ? (row.code as (typeof EDIT_CODES)[number])
       : "error";
-    return { ok: false, code, endsAt: row.ends_at };
+    return { ok: false, code, endsAt: row.ends_at, seconds: row.seconds };
   }
 
   const line: ChatLine = {
@@ -404,8 +423,10 @@ export async function editChat(input: {
     ok: true,
     line,
     nickname: null,
-    notice:
-      line.state === "shown"
+    warning: Boolean(row.warning),
+    notice: row.warning
+      ? warningText(v.reason)
+      : line.state === "shown"
         ? null
         : `${v.reason ?? "둥지 지킴이 판정"} 때문에 ${line.state === "hidden" ? "가린 채팅이 됐어요" : "일부를 가렸어요"}.`,
     sanction: toSanction(row.sanction),
