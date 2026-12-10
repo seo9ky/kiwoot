@@ -117,13 +117,16 @@ const JONG = [
 const SYLLABLE_BASE = 0xac00;
 
 // NFKC는 낱자(ㅋ, ㅅ 같은 호환 자모)를 첫소리·가운뎃소리·끝소리 자모로 바꿔요. 다시 낱자로 돌려요.
+// 'ㅄ' · 'ㅀ'만은 옛 첫소리 자리(U+1121 · U+111A)로 가서 따로 돌려요(12/10 밤: 'ㅄ'이 어디서도 안 잡혔어요).
 const CONJOINING_JAMO = new RegExp(
-  "[\\u1100-\\u1112\\u1161-\\u1175\\u11A8-\\u11C2]",
+  "[\\u1100-\\u1112\\u111A\\u1121\\u1161-\\u1175\\u11A8-\\u11C2]",
   "g",
 );
 function toCompatJamo(text: string): string {
   return text.replace(CONJOINING_JAMO, (c) => {
     const code = c.charCodeAt(0);
+    if (code === 0x1121) return "ㅄ";
+    if (code === 0x111a) return "ㅀ";
     if (code <= 0x1112) return CHO[code - 0x1100];
     if (code <= 0x1175) return JUNG[code - 0x1161];
     return JONG[code - 0x11a8 + 1];
@@ -513,6 +516,9 @@ export type AbuseTarget = "user" | "group" | "public" | "self";
 export function abuseTarget(text: string): AbuseTarget {
   const words = text.split(/[\s\p{P}\p{S}]+/u).filter(Boolean);
   const flat = compact(text);
+  // 자모를 묶지 않은 꼴도 봐요. '정부 ㅅ1ㅂ'은 묶으면 'ㅅ'이 '부'의 받침이 되어 '정붓'이 돼요(12/10 밤).
+  const loose = text.toLowerCase().replace(/[\s\p{P}\p{S}_]/gu, "");
+  const has = (list: string[]) => list.some((g) => flat.includes(g) || loose.includes(g));
   if (
     text.includes("@") ||
     /^\s*야(?:[\s!,.]|$)/u.test(text) ||
@@ -521,11 +527,11 @@ export function abuseTarget(text: string): AbuseTarget {
     new RegExp(`(?:${PROFANITY_SRC})(?:야|아|들아|들|놈|년)(?:$|[\\s!?.~])`, "u").test(composeJamo(text))
   ) {
     // 욕설 뒤 '들'은 사람 묶음일 수도 있어서, 집단 낱말이 함께 있으면 집단으로 봐요.
-    if (GROUP_WORDS.some((g) => flat.includes(g))) return "group";
+    if (has(GROUP_WORDS)) return "group";
     return "user";
   }
-  if (GROUP_WORDS.some((g) => flat.includes(g))) return "group";
-  if (PUBLIC_WORDS.some((g) => flat.includes(g))) return "public";
+  if (has(GROUP_WORDS)) return "group";
+  if (has(PUBLIC_WORDS)) return "public";
   return "self";
 }
 
