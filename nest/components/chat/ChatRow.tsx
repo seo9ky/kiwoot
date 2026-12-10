@@ -301,20 +301,20 @@ function RowView({
           }
           className="absolute top-1/2 right-[10px] flex min-h-[32px] min-w-[32px] -translate-y-1/2 flex-col items-center justify-center gap-[2px]"
         >
-          {/* 모이 수는 아이콘 바로 아래에 둬요(12/10 동동 요청. 전에는 아이콘 옆 알약 안). 아이콘은 그대로예요. */}
+          {/* 모이 수는 아이콘 바로 아래에 둬요(12/10 동동 요청. 전에는 아이콘 옆 알약 안). 아이콘 그림은 그대로이고 크기만 12px에서 16px로 키웠어요(같은 날 동동 요청). */}
           <img
             src="/figma/06/icon-moi-12.svg"
             alt=""
             draggable={false}
-            className={`size-[12px] ${fed ? "" : "opacity-50 grayscale"}`}
+            className={`size-[16px] ${fed ? "" : "opacity-50 grayscale"}`}
           />
-          {feeds > 0 && (
-            <span
-              className={`text-[11px] leading-[12px] font-medium ${fed ? "text-[#b9801a]" : "text-[#999]"}`}
-            >
-              {feeds.toLocaleString("ko-KR")}
-            </span>
-          )}
+          {/* 수 자리는 0일 때도 비워 둬요. 첫 모이를 받을 때 아이콘이 위로 움직이지 않게요(12/10 동동 요청). */}
+          <span
+            aria-hidden
+            className={`block h-[12px] text-[11px] leading-[12px] font-medium ${fed ? "text-[#b9801a]" : "text-[#999]"}`}
+          >
+            {feeds > 0 ? feeds.toLocaleString("ko-KR") : ""}
+          </span>
         </button>
       ) : feeds > 0 ? (
         <span
@@ -325,7 +325,7 @@ function RowView({
             src="/figma/06/icon-moi-12.svg"
             alt=""
             draggable={false}
-            className="size-[12px]"
+            className="size-[16px]"
           />
           <span className="text-[11px] leading-[12px] font-medium text-[#b9801a]">
             {feeds.toLocaleString("ko-KR")}
