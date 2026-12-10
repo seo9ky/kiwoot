@@ -32,6 +32,7 @@ import {
 } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
 import { StockDisclosures } from "@/components/StockDisclosures";
+import { OPEN_STOCK_EVENT } from "@/components/chat/FreezeSignals";
 import { useLiveStats } from "@/components/live-stats";
 import { mergeLiveTally } from "@/lib/live-stats";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -276,6 +277,17 @@ export function SignalBoard({
       ul.style.maxHeight = "";
     };
   }, [boxed, onHalfEdge, shownKey, showHeld, anyHeld]);
+
+  // 얼리기 화면의 '양쪽 신호' 카드에서 '종목 시트'를 누르면 그 종목의 시트를 열어요(12/10).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<unknown>).detail;
+      const row = stocks.find((r) => r.stockId === id);
+      if (row) setSelected(row);
+    };
+    window.addEventListener(OPEN_STOCK_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_STOCK_EVENT, onOpen);
+  }, [stocks]);
 
   function closeSheet() {
     setSelected(null);

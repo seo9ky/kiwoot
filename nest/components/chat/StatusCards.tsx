@@ -12,7 +12,7 @@ import { KimusaeFace } from "./KimusaeFace";
 import { ClockLeft, LeftBar } from "./clock";
 
 // 06-2 얼리기 카드 · 06-3 내 조치 카드(피그마 310:4108 · 310:4640). 문구는 가안이에요.
-// 06-2의 신호 카드 넘기기(캐러셀)는 아직 만들지 않았어요.
+// 06-2의 신호 카드 넘기기는 FreezeSignals.tsx에 있어요(12/10, 얼리기 카드 아래에 같이 그려요).
 
 export type FreezeInfo = {
   key: string;
