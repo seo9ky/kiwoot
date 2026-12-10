@@ -5,6 +5,7 @@ import { HomeEditButton, RankMore } from "@/components/community/HostLists";
 import { ModePill } from "@/components/community/HostMenuScreens";
 import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
+import { FavStocks } from "@/components/community/HostStars";
 import { StockRows, type Logo, type Stock } from "./StockRows";
 
 // 피그마 03 · 영웅문S# 앱 홈 · 주식 탭. 키웃키웃이 들어가기 전의 영웅문S# 화면이라 피그마 그대로 옮겼어요.
@@ -208,11 +209,10 @@ function Body() {
 
       <div className={`${CARD} gap-[14px] pt-[28px] pb-[22px]`}>
         <Title>즐겨보는 종목</Title>
-        <div className="flex gap-[7px]">
-          <Chip on>최근조회</Chip>
-          <Chip>관심종목</Chip>
-        </div>
-        <StockRows rows={FAVORITES} viewing={["10,268명", "8,872명"]} />
+        {/* 알약 두 개를 누르면 최근조회 · 관심종목이 바뀌어요(12/10 동동 요청). 관심종목은 종목 채팅방의 별로 담은 것(HostStars.tsx). */}
+        <FavStocks>
+          <StockRows rows={FAVORITES} viewing={["10,268명", "8,872명"]} />
+        </FavStocks>
         <More />
       </div>
 

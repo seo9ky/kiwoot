@@ -14,6 +14,7 @@ export const ACCOUNT_KEYS = [
   "kiwoot-host-simple",
   "kiwoot-host-follows",
   "kiwoot-host-posts",
+  "kiwoot-host-stars",
 ] as const;
 
 /** 둥지마다 '내 채팅' 번호(components/ChatSheet.tsx). 새 이용자가 되면 남의 글이 되니 같이 지워요. */

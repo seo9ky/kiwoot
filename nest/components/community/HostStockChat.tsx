@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { birdAvatar } from "@/lib/room";
 import { useRoomLines } from "./host-room-data";
+import { StarToggle } from "./HostStars";
 
 // 04 '실시간 인기 채팅방'의 방을 누르면 뜨는 영웅문S# 종목 채팅방(12/9 동동 요청, 석이 확인).
 // 실제 앱 화면의 짜임(머리 줄 · 종목 칸 · 탭 · 안내 줄 · 채팅 줄 · 입력창 · 아래 메뉴)만 코드로 그렸어요.
@@ -36,9 +37,11 @@ export function HostStockChat({
   rate,
   people,
   chat,
+  logo,
   market = "kr",
   onClosed,
 }: {
+  logo?: string;
   name: string;
   code: string;
   stockId?: string;
@@ -196,13 +199,12 @@ export function HostStockChat({
           </header>
 
           {/* 종목 칸 */}
-          <div className="flex shrink-0 items-center gap-[12px] px-[10px] pb-[6px] pt-[10px]" aria-hidden>
+          <div className="flex shrink-0 items-center gap-[12px] px-[10px] pb-[6px] pt-[10px]">
             <div className="flex h-[58px] min-w-0 flex-1 items-center rounded-[6px] border border-solid border-[#c9c9d1]">
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] pl-[8px]">
                 <div className="flex items-center gap-[8px]">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="shrink-0">
-                    <path d="m12 2.8 2.8 6 6.4.8-4.7 4.5 1.2 6.5L12 17.4l-5.7 3.2 1.2-6.5L2.8 9.6l6.4-.8L12 2.8Z" stroke="#999" strokeWidth="1.3" strokeLinejoin="round" />
-                  </svg>
+                  {/* 별(12/10 동동 요청): 누르면 03 '즐겨보는 종목'의 '관심종목'에 담겨요(이 브라우저에만, HostStars.tsx). */}
+                  <StarToggle stock={{ name, rate, price, logo }} />
                   <span className="min-w-0 truncate text-[19px] font-bold text-[#222] max-[400px]:text-[17px]">{name}</span>
                 </div>
                 <div className="flex items-center gap-[5px] whitespace-nowrap text-[12px] text-[#444]">
