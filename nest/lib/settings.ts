@@ -47,3 +47,15 @@ export function seoulStamp(ms: number): string {
 export function shortId(id: string | null | undefined): string | null {
   return id ? id.slice(0, 8) : null;
 }
+
+/**
+ * 내 제재 한 줄의 '언제까지'(12/10, 설정 창 '둥지 지킴이 제재').
+ * 임시 · 영구 이용 정지는 끝나는 때가 없어 DB가 먼 날(2999년)로 적어요(DB 변경 42번 keeper_far_future).
+ */
+export function sanctionUntilText(kind: string, endsAt: string): string {
+  if (kind === "ban") return "영구";
+  if (kind === "suspend") return "운영자 확인 전까지";
+  const t = Date.parse(endsAt);
+  if (!Number.isFinite(t)) return "";
+  return `${seoulStamp(t)}까지`;
+}
