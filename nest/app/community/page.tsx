@@ -8,6 +8,7 @@ import {
   WriteButton,
 } from "@/components/community/HostChrome";
 import { HostSections } from "@/components/community/HostSections";
+import { MoiAttend } from "@/components/community/MoiAttend";
 import { KiwootCard, KiwootCardFallback } from "@/components/NestStories";
 import { JoinGate } from "@/components/join/JoinGate";
 
@@ -35,6 +36,7 @@ export default function Home() {
       <BottomBand />
       <BottomMenu />
       <WriteButton />
+      <MoiAttend />
     </main>
   );
 }

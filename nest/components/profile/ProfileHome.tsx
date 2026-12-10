@@ -103,7 +103,7 @@ export function ProfileHome() {
   );
   const saved = useMemo(() => scrappedPosts(posts), [posts]);
   const [editing, setEditing] = useState(false);
-  // 내 모이(DB 변경 41번 my_moi(): 모이 받기로 받은 수 + 내 채팅이 받은 모이). 41번 전이거나 못 읽으면 전처럼 '받은 모이'예요.
+  // 내 모이(DB 변경 41번 my_moi(), 43번부터 모이 받기 + 출석 + 투표 + 내 채팅이 받은 공감(하루 상한)). 41번 전이거나 못 읽으면 전처럼 '받은 모이'예요.
   const [myMoi, setMyMoi] = useState<number | null>(null);
   const following = useSyncExternalStore(subscribeStorage, followingCount, () => 0);
 
@@ -363,7 +363,7 @@ function Badge({ earned }: { earned: boolean }) {
             모이 배지 {earned ? "· 받았어요" : ""}
           </span>
           <span className="mt-[4px] block text-[13px] leading-[18px] text-[#888]">
-            최근 30일 동안 내 채팅이 모이를 10개 넘게 받으면 채팅 닉네임 옆에 붙어요.
+            최근 30일 모이가 많은 사람(모이를 모은 사람 15명 가운데 1명꼴)에게 붙어요. 모이는 리포트 끝 모이 받기 · 출석 · 투표 · 내 채팅이 받은 공감(하루 10개까지)으로 모아요.
           </span>
         </span>
       </div>
