@@ -1,12 +1,12 @@
 import {
   DEMO_DISCUSSIONS,
-  DEMO_PROFILES,
   DEMO_RISING,
   DEMO_TRADERS,
 } from "@/lib/demo-community";
 import { DiscussionActions, FollowToggle, RefreshButton } from "./HostControls";
 import { ListLink, type HostListKind } from "./HostLists";
 import { ChatRoomsBody } from "./HostRoomList";
+import { WeeklyProfilesRow } from "./PopularProfiles";
 import { Img } from "./Img";
 
 // 영웅문S# 커뮤니티 탭의 기존 영역(피그마 04의 키웃키웃 카드 아래). 바꾸지 않고 피그마 그대로 옮겼어요.
@@ -164,26 +164,13 @@ function Traders() {
   );
 }
 
+// 12/10: 사람 줄은 DB 변경 43번 주간 인기 프로필(최근 7일 모이)이에요(PopularProfiles.tsx). 못 읽으면 피그마의 시연용 값.
 function WeeklyProfiles() {
   return (
     <section className={`${CARD} gap-[18px]`}>
       <SectionHead title="주간 인기 프로필" icon="profiles" />
       <div className="flex w-full shrink-0 items-start gap-[12px] overflow-x-auto overflow-y-clip [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {DEMO_PROFILES.map((p) => (
-          <div key={p.name} className="flex w-[150px] shrink-0 flex-col items-center gap-[12px]">
-            <div className="flex size-[92px] shrink-0 items-center justify-center rounded-[46px] border border-solid border-[#222] bg-white">
-              {p.profile === "sample" ? (
-                <Img src="/figma/04/profile-sample-82.png" width={82} height={82} className="block size-[82px] shrink-0" />
-              ) : (
-                <Img src="/figma/04/profile-default-82.svg" width={82} height={82} className="block size-[82px] shrink-0" />
-              )}
-            </div>
-            <span className="whitespace-nowrap text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-[#222]">
-              {p.name}
-            </span>
-            <FollowToggle name={p.name} />
-          </div>
-        ))}
+        <WeeklyProfilesRow />
       </div>
     </section>
   );

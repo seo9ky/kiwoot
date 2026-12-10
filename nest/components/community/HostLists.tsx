@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEMO_PROFILES_ALL, DEMO_RISING_ALL, DEMO_TRADERS_ALL } from "@/lib/demo-community";
+import { DEMO_RISING_ALL, DEMO_TRADERS_ALL } from "@/lib/demo-community";
 import { FollowToggle } from "./HostControls";
 import { useViewRank } from "./host-room-data";
+import { WeeklyProfilesList } from "./PopularProfiles";
 import { Img } from "./Img";
 
 // 04 커뮤니티 탭 '팔로워 급상승 TOP3' · '손익금 상위 트레이더' · '주간 인기 프로필' 제목 줄의 화살표를 누르면 열리는
@@ -74,20 +75,9 @@ function RisingList() {
   );
 }
 
+// 12/10: DB 변경 43번 주간 인기 프로필(최근 7일 모이, PopularProfiles.tsx). 못 읽으면 시연용 값.
 function ProfileList() {
-  return (
-    <ul className="flex flex-col px-[24px] pt-[6px] pb-[24px]">
-      {DEMO_PROFILES_ALL.map((p) => (
-        <li key={p.name} className="flex h-[80px] items-center gap-[16px]">
-          <span className="flex size-[52px] shrink-0 items-center justify-center rounded-full border border-solid border-[#dcdce2] bg-white">
-            <Avatar kind={p.profile} size={44} />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[18px] font-medium leading-[1.2] tracking-[-0.36px] text-[#222]">{p.name}</span>
-          <FollowToggle name={p.name} />
-        </li>
-      ))}
-    </ul>
-  );
+  return <WeeklyProfilesList Fallback={Avatar} />;
 }
 
 function TraderList() {

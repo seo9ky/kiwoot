@@ -73,6 +73,13 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
     - 슬로우 모드 표 `nest_slowmodes`(누구나 읽기)와 `slow_nest()`, `check_auto_freeze()`는 셋 중 둘(글 속도 3배 · 가린 채팅 15% · 5분 안 신고 5명)이면 슬로우 모드 → 얼리기 1분 → 2분, 'slow' 알림. `freeze_nest()`는 한 시간 안 1분 → 2분
     - 운영자 `operator_suspensions()` · `review_suspension()`(영구 이용 정지 · 풀어 주기), `review_appeal()`은 그 위반 한 줄만 지워요, `close_nest()`는 슬로우 모드와 그 둥지 채팅 금지도 끝내요, `nest_sanction_notes()`는 풀어 준 임시 정지를 빼요(모양 같음)
     - 적용 전에는 웹이 예전 벌점 규칙대로 돌아요(설정을 못 읽으면 선거 기간은 꺼짐, 슬로우 모드 표가 없으면 그 줄만 빠짐)
+43. `migrations/20261210180000_moi_sources.sql` — 모이 모으기 넓히기 · 모이 배지 · 주간 인기 프로필(12/10 석이, 노션 '둥지지킴이 (관리감독) 기획 및 기술' 6절, 숫자는 가안). 지우는 SQL 없음(drop · truncate · delete 없음). 임시 Postgres에 1~43번을 차례로 적용하고 시험 14개(42번 시험 33개도)로 확인했어요(12/10)
+    - 설정값 `app_settings` 'moi'(공감 하루 상한 10 · 배지 30일 · 15명 중 1명 · 최소 10 · 인기 프로필 7일)
+    - `moi_events` 표(출석 · 투표 모이, RLS 켜고 정책 없음)와 `votes`에 넣을 때 투표 모이를 남기는 트리거(둥지마다 처음 한 표에 1개). 적용할 때 이미 있는 표로 한 번 채워요
+    - 출석 `moi_attend()`(로그인한 본인, 하루 한 번), `my_moi()`는 모이 받기 + 출석 + 투표 + 공감(하루 상한)으로 넓힘(earned · received · total 모양은 그대로, report · attend · vote를 더함)
+    - `moi_badges` 표와 `refresh_moi_badges()`(Cron `kiwoot-moi-badges` 5분마다, 지우지 않고 덮어씀). `chat_line_info()` · `my_profile_home()`의 배지가 이 표를 읽어요(모양 같음). 배지는 최근 30일 모이 10개 이상이면서 순위가 모이를 모은 사람의 15분의 1 안
+    - 주간 인기 프로필 `weekly_popular_profiles()`(로그인 없이 읽음, 닉네임 · 그림 · 모이 수 · 배지만)
+    - 적용 전에는 04 주간 인기 프로필이 시연용 값이고 출석은 아무 일도 없어요
 
 '시연용' 둥지의 채팅 · 벌점 · 조치 · 얼리기 기록을 비우던 `seed/clear_demo_chat.sql`도 12/9 그 둥지를 지우면서 같이 지웠어요.
 
