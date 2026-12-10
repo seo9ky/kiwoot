@@ -102,9 +102,24 @@ const TERMS: { title: string; body: string[] }[] = [
   },
 ];
 
+// 동의서 두 화면 왼쪽 위의 키움증권 컬러 로고(12/10 석이 요청, 처음에는 흑백 company-logo.png).
+// 그림은 석이가 준 실제 앱 동의서 캡처에서 잘라 낸 것이에요(public/figma/02/company-logo-color.png, 준법 검토 필요).
+function CompanyLogo() {
+  return (
+    <img
+      src="/figma/02/company-logo-color.png"
+      alt="키움증권"
+      width={230}
+      height={80}
+      className="-ml-[6px] mt-[12px] h-[34px] w-auto"
+    />
+  );
+}
+
 export function TermsDoc() {
   return (
     <div className="px-[24px] pb-[24px]">
+      <CompanyLogo />
       <h2 className="mt-[16px] text-center text-[20px] font-bold leading-[1.4] text-[#222]">
         커뮤니티 서비스 이용약관
       </h2>
@@ -176,14 +191,7 @@ function todayText(): string {
 export function PrivacyDoc() {
   return (
     <div className="px-[24px] pb-[24px]">
-      {/* 로고 자리(12/7 석이 요청): 키움증권 글자 로고. 석이가 피그마 02 로딩 화면에 넣은 파일이에요(준법 검토 필요). */}
-      <img
-        src="/figma/02/company-logo.png"
-        alt="키움증권"
-        width={222}
-        height={69}
-        className="mt-[16px] h-[24px] w-auto"
-      />
+      <CompanyLogo />
       <h2 className="mt-[20px] text-center text-[20px] font-bold leading-[1.4] text-[#222]">
         개인(신용)정보 수집·이용·제공
         <br />
