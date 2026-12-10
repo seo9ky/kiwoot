@@ -39,6 +39,8 @@ export type BoardEntry = {
   card: ReactNode;
 };
 
+const LIKE_FAIL = "하트를 누르지 못했어요. 잠시 뒤 다시 해 주세요.";
+
 export function useBoard(entries: BoardEntry[]) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
@@ -51,6 +53,13 @@ export function useBoard(entries: BoardEntry[]) {
   const filterButton = useRef<HTMLButtonElement>(null);
   const [myLikes, setMyLikes] = useMyLikes(entries);
   const likeBusy = useRef<Set<number>>(new Set());
+  // 카드의 하트 · 책갈피를 누르면 화면 아래에 알림이 2초 떠요(12/10 석이 요청, 둥지 게시물 PostActions와 같은 글 · 모양).
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   // 스크랩 · 참여 표시는 이 브라우저에만 있어요(lib/marks.ts).
   useEffect(() => {
@@ -87,9 +96,11 @@ export function useBoard(entries: BoardEntry[]) {
     closeSheet,
     filterButton,
     scraps,
+    toast,
     toggleScrap: (id: number) => {
       const on = !scraps.has(id);
       setScraps(new Set(setScrap(scraps, id, on)));
+      setToast(on ? "스크랩했어요. 둥지 목록에서 모아 볼 수 있어요." : "스크랩을 취소했어요.");
       // DB에도 남겨요. 마지막으로 누른 것의 답만 수에 써요. 못 남기면 수는 그대로예요.
       const seq = (scrapSeq.current[id] ?? 0) + 1;
       scrapSeq.current[id] = seq;
@@ -112,13 +123,19 @@ export function useBoard(entries: BoardEntry[]) {
     toggleLike: (id: number) => {
       if (likeBusy.current.has(id)) return;
       const db = getSupabaseBrowser();
-      if (!db) return;
+      if (!db) {
+        setToast(LIKE_FAIL);
+        return;
+      }
       likeBusy.current.add(id);
       const next = !(myLikes?.mine.has(id) ?? false);
       void (async () => {
         try {
           const token = await ensureSignedIn(db);
-          if (!token) return;
+          if (!token) {
+            setToast(LIKE_FAIL);
+            return;
+          }
           const { data, error } = await db.rpc("set_nest_like", {
             p_nest_id: id,
             p_on: next,
@@ -128,7 +145,11 @@ export function useBoard(entries: BoardEntry[]) {
             liked?: boolean;
             likes?: number | string;
           } | null;
-          if (error || !res?.ok) return;
+          if (error || !res?.ok) {
+            setToast(LIKE_FAIL);
+            return;
+          }
+          setToast(res.liked ? "게시물에 공감했어요." : "공감을 취소했어요.");
           const likes = Number(res.likes);
           setMyLikes((prev) => {
             const mine = new Set(prev?.mine ?? []);
@@ -140,6 +161,7 @@ export function useBoard(entries: BoardEntry[]) {
           });
         } catch {
           // 못 남기면 그대로예요.
+          setToast(LIKE_FAIL);
         } finally {
           likeBusy.current.delete(id);
         }
