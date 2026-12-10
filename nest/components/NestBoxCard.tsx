@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CountryLabel } from "@/components/community/Flags";
-import { Img } from "@/components/community/Img";
 import { StoryIconView } from "@/components/StoryIconView";
 import { BOX_STOCKS, MIN_CASES } from "@/lib/cases";
 import type { BoardStock, NestBoardItem } from "@/lib/nests";
@@ -19,7 +18,7 @@ const THUMB_VERSION = 1;
 
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
 // 12/10 오후 석이 요청: 05 · 07 둥지 화면을 줄여 넣은 모양으로 바꿨어요. 연보라 바탕 위 흰 칸 둘:
-//   ① 키무새 게시물 축소판(머리: 원 · '닫힌 둥지 · 조회수 N' · 나라 · 연 시각, 12/10 오후부터 흰 칸 안 · '미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
+//   ① 키무새 게시물 축소판(머리: 원 · 국기 · 나라 / 연 시각 · 조회수 N, 12/10 오후부터 흰 칸 안 · '미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
 //   섹터 칩 한 줄 + 'AI 요약' · 하트 · 책갈피, 남는 높이는 게시물 칸이 가져요) → ② 관련 종목 축소판(2종목 높이 고정)('관련 종목 N' · 위 2종목의 과거 시그널 · 투표 결과).
 //   키무새 이름 줄 · 팔로우 · 원문 보기 · 검색 · 필터 · 머리 줄 · 채팅 입력창은 넣지 않아요.
 // (아래 줄들은 그 전 모양의 기록이에요. 다르면 이 줄이 맞아요.)
@@ -223,31 +222,16 @@ export function NestBoxCard({
               />
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-[2px]">
-            {open ? (
-              <span className="flex items-center gap-[4px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#6a42de]">
-                <span
-                  aria-hidden
-                  className="size-[6px] shrink-0 rounded-full bg-[#6a42de]"
-                />
-                열린 둥지
-                {views !== null && <ViewCount n={views} />}
-              </span>
-            ) : (
-              <span className="flex items-center gap-[3px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#999]">
-                <Img
-                  src="/figma/06/icon-clock.svg"
-                  width={12}
-                  height={12}
-                  className="size-[12px] shrink-0"
-                />
-                닫힌 둥지
-                {views !== null && <ViewCount n={views} />}
-              </span>
-            )}
+          {/* 머리 글(12/10 오후 석이 요청): 첫 줄 국기 · 나라, 둘째 줄 연 시각 · 조회수. '닫힌 둥지' 글은 뺐어요
+              (보관함은 닫힌 둥지만이라). 스크랩해 둔 열린 둥지만 둘째 줄 앞에 보라 '열린 둥지'를 붙여요. */}
+          <div className="flex min-w-0 flex-col gap-[3px]">
+            <span className="flex h-[15px] items-center">
+              <CountryLabel country={nest.country} />
+            </span>
             <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#999]">
-              <CountryLabel country={nest.country} muted />
-              <span>· {when}</span>
+              {open && <span className="font-semibold text-[#6a42de]">열린 둥지 ·</span>}
+              <span>{when}</span>
+              {views !== null && <span>· 조회수 {views.toLocaleString("ko-KR")}</span>}
             </span>
           </div>
         </div>
@@ -307,11 +291,6 @@ export function NestBoxCard({
 /** 하트 · 책갈피 줄의 아래쪽(카드 아래 끝에서 px): 테두리 1 + 안 여백 7 + 관련 종목 칸 139 + 사이 7 + 게시물 칸 아래 여백 6. NestBox가 버튼을 여기에 얹어요. */
 export const ACTION_BOTTOM = 1 + 7 + 139 + 7 + 6;
 
-function ViewCount({ n }: { n: number }) {
-  return (
-    <span className="font-normal text-[#aaa]">· 조회수 {n.toLocaleString("ko-KR")}</span>
-  );
-}
 
 // 'AI 요약' 표시(둥지 게시물의 AiBadge를 줄인 것)
 function AiMark() {

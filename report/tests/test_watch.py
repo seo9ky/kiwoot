@@ -45,6 +45,18 @@ class ToOpenTest(unittest.TestCase):
         self.assertEqual(to_open(rows, set(), NOW), [6, 7])
 
 
+class NewsTest(unittest.TestCase):
+    """12/10: 정책브리핑 정책뉴스(source_ref가 숫자만)는 분류 · 열기를 하지 않아요. 보도자료(press-)는 그대로."""
+
+    def test_policy_news_is_skipped(self):
+        news = dict(row(8, topic="trade", sectors=["N01"], hours=1), source="policy_kr", source_ref="1234")
+        press = dict(row(9, topic="trade", sectors=["N01"], hours=1), source="policy_kr", source_ref="press-1234")
+        self.assertEqual(to_open([news, press], set(), NOW), [9])
+        raw_news = dict(news, topic=None, speaker="부처")
+        raw_press = dict(press, topic=None, speaker="부처")
+        self.assertEqual(to_classify([raw_news, raw_press]), [9])
+
+
 class FakeRest:
     """statements · nests 읽기만 흉내 내요. 분류 명령이 돌면 classified의 주제 · 섹터가 붙어요."""
 
