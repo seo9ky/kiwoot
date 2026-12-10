@@ -5,7 +5,7 @@
 import datetime as dt
 import unittest
 
-from report.past_nests import as_of, kst_range, run, targets
+from report.past_nests import as_of, clip_end, kst_range, run, targets
 from report.same_event import Post
 
 T0 = dt.datetime(2026, 3, 2, 0, 0, tzinfo=dt.timezone.utc)
@@ -27,6 +27,13 @@ class TargetsTest(unittest.TestCase):
     def test_classified_with_sectors_without_nest_in_time_order(self):
         rows = [row(3, hours=5), row(1, hours=9), row(2, topic=None), row(4, sectors=()), row(5, hours=1)]
         self.assertEqual([p.id for p in targets(rows, has_nest=[5])], [3, 1])
+
+    def test_clip_end(self):
+        lo, hi = kst_range(dt.date(2026, 12, 9), dt.date(2026, 12, 9))
+        now = dt.datetime(2026, 12, 10, 16, 0, tzinfo=dt.timezone(dt.timedelta(hours=9)))
+        self.assertEqual(clip_end(lo, hi, now), now - dt.timedelta(hours=24))
+        self.assertEqual(clip_end(lo, hi, now + dt.timedelta(days=2)), hi)
+        self.assertIsNone(clip_end(lo, hi, lo + dt.timedelta(hours=23)))
 
     def test_kst_range(self):
         lo, hi = kst_range(dt.date(2026, 1, 1), dt.date(2026, 9, 30))

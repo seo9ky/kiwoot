@@ -8,6 +8,7 @@ import {
   type SheetMode,
 } from "@/components/ChatSheet";
 import { SignalBoard, type StockRow } from "@/components/SignalBoard";
+import { FreezeSignals } from "@/components/chat/FreezeSignals";
 import { InputBar, type Blocked } from "@/components/chat/InputBar";
 import { BellButton } from "@/components/community/HostControls";
 import { KiwootMenu } from "@/components/KiwootMenu";
@@ -82,7 +83,9 @@ export function NestRoom({
       </div>
       {!open && <ClosedInputBar />}
       {open && (
+        // 둥지마다 새로 그려요(12/10): 둥지에서 둥지로 바로 옮겨도 채팅 규칙 줄 등 화면 상태가 처음부터예요.
         <ChatSheet
+          key={nestId}
           nestId={nestId}
           open={open}
           closesAt={closesAt}
@@ -90,6 +93,7 @@ export function NestRoom({
           mode={mode}
           onMode={setMode}
           halfHeight={halfHeight}
+          freezeExtra={<FreezeSignals stocks={stocks} />}
         />
       )}
     </>

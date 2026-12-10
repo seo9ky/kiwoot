@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BandChat } from "./BandChat";
 import { BellButton, MoreMenu } from "./HostControls";
 import { ModePill } from "./HostMenuScreens";
 import { Img } from "./Img";
@@ -89,10 +90,15 @@ export function BottomBand() {
           </span>
         </span>
       </div>
-      <p className="relative shrink-0 whitespace-nowrap text-[14.5px] leading-[20px] tracking-[-0.29px] text-[#333]">
-        <span className="font-bold">실시간 대화중</span>
-        <span className="font-normal">! 의견 또는 질문 모두 환영해요</span>
-      </p>
+      {/* 종목방의 새 글이 3초마다 흘러요(12/10 동동 요청). 못 읽으면 원래 문구 그대로예요. */}
+      <BandChat
+        fallback={
+          <p className="relative shrink-0 whitespace-nowrap text-[14.5px] leading-[20px] tracking-[-0.29px] text-[#333]">
+            <span className="font-bold">실시간 대화중</span>
+            <span className="font-normal">! 의견 또는 질문 모두 환영해요</span>
+          </p>
+        }
+      />
     </div>
   );
 }

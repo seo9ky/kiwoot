@@ -2,6 +2,7 @@
 
 import { MoiReward } from "./MoiReward";
 import { NestStockRoom } from "./NestStockRoom";
+import { pingRoomPresence, useRollingLine } from "./community/host-room-data";
 import {
   useEffect,
   useId,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
 import { StockDisclosures } from "@/components/StockDisclosures";
+import { OPEN_STOCK_EVENT } from "@/components/chat/FreezeSignals";
 import { useLiveStats } from "@/components/live-stats";
 import { mergeLiveTally } from "@/lib/live-stats";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -58,6 +60,8 @@ export type StockRow = {
   none: number;
   enough: boolean; // 사례가 MIN_CASES건 이상(아니면 '근거 부족')
   level: number | null; // 섹터의 match_level(0 같은 유형 · 1~3 넓혀 찾음)
+  // 섹터의 비슷한 과거 발언이 어떤 정책이었는지(AI 요약, DB 변경 48번). 없으면 null이라 그리지 않아요
+  note: string | null;
 };
 
 type Tally = Omit<TallyRow, "stockId">;
@@ -119,6 +123,15 @@ export function SignalBoard({
   const [selected, setSelected] = useState<StockRow | null>(null);
   const [room, setRoom] = useState<StockRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // 투표 모이 안내(12/10 석이 요청, 노션 6절): 종목마다 한 표에 DB 트리거(votes_moi, DB 변경 43 · 47번)가 모이 1개를 줘요(47번 전에는 둥지마다 처음 한 표만).
+  // 화면은 투표 앞뒤로 my_moi()의 'vote' 수를 읽어, 늘었을 때만 '투표 모이 1개를 받았어요 · 내 모이 N'을 2.4초 띄워요.
+  // 수는 DB가 센 값 그대로예요. 43번 전이거나 못 읽으면 안내 없이 투표만 돼요.
+  const [voteMoi, setVoteMoi] = useState<number | null>(null);
+  useEffect(() => {
+    if (voteMoi === null) return;
+    const t = setTimeout(() => setVoteMoi(null), 2400);
+    return () => clearTimeout(t);
+  }, [voteMoi]);
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -191,6 +204,7 @@ export function SignalBoard({
           setNotice(NICKNAME_TEXT[prof.code]);
           return;
         }
+        const before = await readMoi(db);
         const { data, error } = await db.rpc("cast_vote", {
           p_nest_id: nestId,
           p_stock_id: stockId,
@@ -215,6 +229,10 @@ export function SignalBoard({
         }
         markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
         setNotice(null);
+        if (before) {
+          const after = await readMoi(db);
+          if (after && after.vote > before.vote) setVoteMoi(after.total);
+        }
         setTally((prev) => ({
           ...prev,
           [stockId]: {
@@ -276,6 +294,17 @@ export function SignalBoard({
       ul.style.maxHeight = "";
     };
   }, [boxed, onHalfEdge, shownKey, showHeld, anyHeld]);
+
+  // 얼리기 화면의 '양쪽 신호' 카드에서 '종목 시트'를 누르면 그 종목의 시트를 열어요(12/10).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<unknown>).detail;
+      const row = stocks.find((r) => r.stockId === id);
+      if (row) setSelected(row);
+    };
+    window.addEventListener(OPEN_STOCK_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_STOCK_EVENT, onOpen);
+  }, [stocks]);
 
   function closeSheet() {
     setSelected(null);
@@ -464,6 +493,16 @@ export function SignalBoard({
             rowRef.current?.focus();
           }}
         />
+      )}
+      {voteMoi !== null && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-[120px] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-[8px] whitespace-nowrap rounded-[20px] bg-[#222]/85 px-[16px] py-[10px] text-[14px] text-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/figma/06/icon-moi.svg" alt="" draggable={false} className="size-[18px]" />
+          투표 모이 1개를 받았어요 · 내 모이 {voteMoi.toLocaleString("ko-KR")}
+        </div>
       )}
     </>
   );
@@ -764,6 +803,8 @@ function StockRoomCard({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const read = async () => {
       try {
+        // 사람 수는 '지금 참여중'이라 서버에 이 방을 먼저 알려요(DB 변경 49번, host-room-data.ts의 pingRoomPresence).
+        await pingRoomPresence([row.stockId]);
         const { data, error } = await db.rpc("stock_room_brief", {
           p_nest_id: nestId,
           p_stock_id: row.stockId,
@@ -813,13 +854,25 @@ function StockRoomCard({
       }, 1000);
     };
     window.addEventListener("kiwoot:chat", onChat);
+    // 종목방 글은 둥지 채팅과 따로 올라와요. 시트를 열어 둔 동안 3초마다 다시 읽어 최근 채팅이 바로 바뀌어요(12/10 동동 요청).
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") void read();
+    }, 3000);
     return () => {
       cancelled = true;
+      clearInterval(poll);
       if (timer) clearTimeout(timer);
       window.removeEventListener("kiwoot:chat", onChat);
     };
   }, [nestId, row.stockId]);
 
+  // 종목방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청). 못 읽으면 가장 새 글 한 줄 그대로예요.
+  const rolling = useRollingLine(brief?.last ? row.stockId : null);
+  const shown = rolling
+    ? { key: String(rolling.id), nickname: rolling.nick, body: rolling.message }
+    : brief?.last
+      ? { key: `${brief.last.at}\n${brief.last.body}`, nickname: brief.last.nickname, body: brief.last.body }
+      : null;
   const pct = brief?.changePct ?? null;
   // % 알약(12/7 석이가 준 예시): 오르면 분홍, 내리면 파랑, 0이면 회색. 바탕은 같은 색을 옅게.
   const pctTone =
@@ -873,16 +926,19 @@ function StockRoomCard({
         )}
       </span>
       {brief && (
-        <span className="flex w-full items-center gap-[12px] rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
-          {brief.last ? (
-            <>
+        <span className="flex w-full items-center gap-[12px] overflow-hidden rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
+          {shown ? (
+            <span
+              key={shown.key}
+              className="preview-roll flex min-w-0 flex-1 items-center gap-[12px]"
+            >
               <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
-                {brief.last.nickname}
+                {shown.nickname}
               </span>
               <span className="min-w-0 flex-1 truncate text-[15px] leading-[20px] text-[#222]">
-                {brief.last.body}
+                {shown.body}
               </span>
-            </>
+            </span>
           ) : (
             <span className="text-[14px] leading-[20px] text-[#999]">
               아직 이 종목 이야기가 없어요
@@ -967,6 +1023,34 @@ function PastSignal({
           근거 부족 · 사례가 {row.cases}건이라 {minCases}건이 안 돼요.
         </p>
       )}
+      {row.note && <PolicyNote note={row.note} />}
+    </div>
+  );
+}
+
+// 비슷한 과거 발언이 어떤 정책이었는지(12/10 밤 한별, 노션 기획서 05절 ⑥ · report/CLAUDE.md '둥지 리포트 글').
+// 건수 · 방향은 위 틀(코드)이 쓰고, 이 문장은 Claude API가 쓴 공통점 한두 문장이라 'AI 요약' 표시를 늘 같이 둬요.
+// 숫자 · 방향 말이 든 문장은 report.sector_note가 버려서 여기 오지 않아요.
+function PolicyNote({ note }: { note: string }) {
+  return (
+    <div className="flex flex-col gap-[4px] border-t border-[#ececf2] pt-[10px]">
+      <span className="flex items-center gap-[2px] text-[11px] leading-[14px] text-[#999]">
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className="size-[11px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <circle cx="8" cy="8" r="6.6" />
+          <path d="M8 4.6v4.2" />
+          <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
+        </svg>
+        AI 요약 · 비슷한 과거 발언
+      </span>
+      <p className="text-[14px] leading-[20px] text-[#444]">{note}</p>
     </div>
   );
 }
@@ -1339,4 +1423,18 @@ function SignalCell({ row }: { row: StockRow }) {
       </span>
     </span>
   );
+}
+
+// 내 모이(my_moi(), DB 변경 41 · 43번): 투표로 받은 수와 합계. 못 읽으면 null.
+async function readMoi(
+  db: NonNullable<ReturnType<typeof getSupabaseBrowser>>,
+): Promise<{ vote: number; total: number } | null> {
+  try {
+    const { data, error } = await db.rpc("my_moi");
+    const m = data as { vote?: unknown; total?: unknown } | null;
+    if (error || !m || typeof m.vote !== "number" || typeof m.total !== "number") return null;
+    return { vote: m.vote, total: m.total };
+  } catch {
+    return null;
+  }
 }

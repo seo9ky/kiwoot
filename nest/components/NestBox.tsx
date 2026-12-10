@@ -16,6 +16,7 @@ import {
 } from "@/components/BoardParts";
 import { Img } from "@/components/community/Img";
 import { NestHeader } from "@/components/NestRoom";
+import { ACTION_BOTTOM } from "@/components/NestBoxCard";
 import {
   dayRangeLabel,
   NO_FILTER,
@@ -359,7 +360,7 @@ function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
   );
 }
 
-// 카드 + 왼쪽 아래 하트 · 오른쪽 아래 책갈피(스크랩). 둘 다 카드 링크 밖의 버튼이라 눌러도 둥지로 들어가지 않아요
+// 카드 + 게시물 칸 아래 줄의 하트(왼쪽) · 책갈피(스크랩, 오른쪽)(12/10 오후부터 ACTION_BOTTOM 자리, 전에는 카드 맨 아래). 둘 다 카드 링크 밖의 버튼이라 눌러도 둥지로 들어가지 않아요
 // (12/10 석이: 하트가 카드 링크 안에 있어 누르면 둥지로 들어갔어요).
 // 하트는 이 브라우저 이용자가 누른 둥지만 빨갛게 채워요(둥지 게시물의 하트와 같은 규칙). 수는 DB가 센 값, 못 읽으면 빼요.
 function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
@@ -375,7 +376,8 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
         onClick={() => board.toggleLike(entry.id)}
         aria-pressed={liked}
         aria-label={`${liked ? "공감 취소" : "공감"}${likes !== null ? `, 하트 ${likes}` : ""}`}
-        className="absolute bottom-[8px] left-[11px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
+        style={{ bottom: ACTION_BOTTOM - 2 }}
+        className="absolute left-[11px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
           <path
@@ -395,7 +397,8 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
         onClick={() => board.toggleScrap(entry.id)}
         aria-pressed={on}
         aria-label={`${on ? "스크랩 취소" : "스크랩"}${count !== null ? `, 스크랩 ${count}` : ""}`}
-        className="absolute right-[9px] bottom-[8px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
+        style={{ bottom: ACTION_BOTTOM - 2 }}
+        className="absolute right-[9px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
           <path

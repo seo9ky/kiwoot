@@ -45,6 +45,18 @@ class ToOpenTest(unittest.TestCase):
         self.assertEqual(to_open(rows, set(), NOW), [6, 7])
 
 
+class NewsTest(unittest.TestCase):
+    """12/10: 정책브리핑 정책뉴스(source_ref가 숫자만)는 분류 · 열기를 하지 않아요. 보도자료(press-)는 그대로."""
+
+    def test_policy_news_is_skipped(self):
+        news = dict(row(8, topic="trade", sectors=["N01"], hours=1), source="policy_kr", source_ref="1234")
+        press = dict(row(9, topic="trade", sectors=["N01"], hours=1), source="policy_kr", source_ref="press-1234")
+        self.assertEqual(to_open([news, press], set(), NOW), [9])
+        raw_news = dict(news, topic=None, speaker="부처")
+        raw_press = dict(press, topic=None, speaker="부처")
+        self.assertEqual(to_classify([raw_news, raw_press]), [9])
+
+
 class FakeRest:
     """statements · nests 읽기만 흉내 내요. 분류 명령이 돌면 classified의 주제 · 섹터가 붙어요."""
 
@@ -88,8 +100,17 @@ class OneRoundTest(unittest.TestCase):
         self.assertEqual(calls[: len(FAST)], FAST)
         self.assertIn(["report.classify", "--redo", "10,11"], calls)
         self.assertIn(["report.build", "--open", "10"], calls)
-        self.assertEqual(calls[-1], ["report.thumbnail"])
+        # 둥지를 연 뒤 그림 → 과거 정책 요약 문장 순서(둥지 열기는 둘을 기다리지 않아요)
+        self.assertEqual(calls[-2:], [["report.thumbnail"], ["report.sector_note"]])
         self.assertNotIn(SLOW[0], calls)
+
+    def test_sector_note_failure_does_not_undo_opening(self):
+        rest = FakeRest([row(40, topic="trade", sectors=["N01"])])
+        logs = []
+        got = one_round(rest, lambda c: 1 if c[0] == "report.sector_note" else 0, NOW,
+                        slow_due=False, dry_run=False, log=logs.append)
+        self.assertEqual(got["open"], [40])
+        self.assertTrue(any("과거 정책 요약 문장 실패" in line for line in logs))
 
     def test_slow_collectors_when_due(self):
         rest = FakeRest([])
@@ -119,6 +140,7 @@ class OneRoundTest(unittest.TestCase):
         got = one_round(rest, run, NOW, slow_due=False, dry_run=False, log=lambda _: None)
         self.assertEqual(got["failed"], [30])
         self.assertNotIn(["report.thumbnail"], calls)
+        self.assertNotIn(["report.sector_note"], calls)
 
     def test_dry_run_runs_nothing(self):
         rest = FakeRest([row(40), row(41, topic="trade", sectors=["N01"])])

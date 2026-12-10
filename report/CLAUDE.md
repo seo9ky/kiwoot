@@ -67,14 +67,14 @@ uv run python -m report.thumbnail
 
 ## 발언 · 공시 수집 넓히기 (12/8, 석이 요청)
 
-X 말고도 아래 일곱 곳에서 받아요. 모두 `report/collect/`에 있고, 같은 명령 틀(`feeds.py`의 `run_cli`)을 써요. 실행은 키를 받은 관리자예요.
+X 말고도 아래 일곱 곳에서 받아요(정책뉴스는 12/10부터 받지 않아요). 모두 `report/collect/`에 있고, 같은 명령 틀(`feeds.py`의 `run_cli`)을 써요. 실행은 키를 받은 관리자예요.
 
 | 파일 | 받는 곳 | 넣는 곳 | 키(.env) |
 | - | - | - | - |
-| `policy_kr.py` | 정책브리핑 정책뉴스 API(공공데이터포털). 편집진 기사만 와요(12/10 확인) | `statements` (`source='policy_kr'`, 한국 정부) | `POLICY_BRIEFING_SERVICE_KEY` |
+| ~~`policy_kr.py`~~ | **12/10 석이가 뺌**: 정책브리핑 정책뉴스 API(공공데이터포털, 편집진 기사). 뉴스는 둥지를 여는 기준이 아니라 `watch`가 부르지 않고 손으로도 돌리지 않아요. 그날 정책뉴스로 연 둥지 20개는 지웠어요(발언 줄은 남김) | `statements` (`source='policy_kr'`, `source_ref`가 숫자만) | `POLICY_BRIEFING_SERVICE_KEY` |
 | `press_kr.py` | 정책브리핑 보도자료 공개 목록 화면(경제 쪽 부처 일곱 곳, 가안, 12/10) | `statements` (`source='policy_kr'`, `source_ref='press-…'`, 한국 정부) | 없음 |
 | `whitehouse.py` | 백악관 발표 RSS(whitehouse.gov/news/feed, 행정명령 · 팩트시트 · 성명 등, 인사 발표는 뺌, 12/10) | `statements` (`source='policy_us'`, `source_ref='wh-…'`, 미국 정부) | 없음 |
-| `govinfo.py` | GovInfo 백악관 발표 문서(컬렉션 CPD, 문서 번호 DCPD-) | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
+| `govinfo.py` | GovInfo 백악관 발표 문서(컬렉션 CPD, 문서 번호 DCPD-). 12/10 저녁부터 `watch`가 부르지 않아요(약 3주 늦게 올라옴, 석이). 지난 글을 손으로 받을 때만 | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
 | `truth_social.py` | groundsocial(트루스소셜 공개 게시물, 외부 서비스) | `statements` (`source='truth'`, 미국 정부) | `GROUNDSOCIAL_API_KEY` |
 | `dart.py` | OpenDART 공시검색 | `disclosures` (`source='dart'`, 우리 국내 종목만) | `DART_API_KEY` |
 | `sec_8k.py` | SEC EDGAR 회사별 공시 목록의 8-K | `disclosures` (`source='sec'`, 우리 해외 종목만) | `SEC_USER_AGENT`(이름 · 이메일) |
@@ -154,6 +154,14 @@ uv run python -m report.thumbnail
 ## 비슷한 과거 발언 찾기 규칙 (12/6 확정, 12/8 임베딩을 더함)
 
 **12/8 석이가 정함: 임베딩을 써요.** 먼저 SQL로 같은 섹터 · 같은 방향 · 근거용 · 앞선 기준일 · 이벤트 대표만 남기고, BGE-M3(우리 컴퓨터에서 돎) 벡터의 코사인 순으로 후보를 뽑은 뒤, Claude API가 후보마다 같은 정책 대상 · 방향인지 확인해요. 코사인은 순서를 정하는 데만 쓰고, 문턱 값은 사람이 단 정답 세트로 정해요(가안). 유사도 값은 화면에 내지 않아요. BERTScore는 쓰지 않아요(BLEU · ROUGE · BERTScore는 번역 · 요약 평가에만). 무엇을 벡터로 만들지(원문 앞부분 또는 요지 한 줄), 재정렬 모델을 넣을지는 정답 세트로 견줘 정해요. 확인한 기준일이 5개가 안 되면 아래 유형 라벨 방식으로 넓혀요. 코드는 PR #139(`report/embed.py`, `report/semantic.py`)를 이 결정에 맞춰 고쳐 합쳐요.
+
+**12/10 저녁 견주기**(`report/similar_compare.py`, DB에 쓰지 않음): 위 방식(같은 섹터 · 같은 방향 · 근거용 · 앞선 기준일 → BGE-M3 코사인 상위 20개 → Claude 확인 → 확인한 기준일이 5개 미만이면 지금 방식)을 열린 둥지 19개의 섹터 30개에 돌려 지금 방식과 견줬어요. 모집단 1~25건, Claude 확인 30번(답 없음 0). 같은 정책으로 확인된 과거 발언이 30개 섹터 모두 0건이라 모두 지금 방식으로 넓혔고, 건수가 바뀐 종목은 0개예요. 근거용 발언(1~9월) 가운데 세부 정책까지 같은 발언이 적어서로 보여요(추정). 그래서 화면의 건수는 지금 방식 그대로예요. 표는 `report/data/cache/similar_compare/`(저장소에 올리지 않음)에 남고, 화면에는 번호와 건수만 찍어요. BGE-M3는 `torch`가 딸려 와 무거워서 따로 깔아요.
+
+```bash
+uv sync --group similar
+uv run --group similar python -m report.similar_compare --limit 2
+uv run --group similar python -m report.similar_compare
+```
 
 아래는 12/6에 정한 유형 라벨 방식이에요. Claude API가 발언마다 유형을 붙이고, SQL로 찾아요.
 
@@ -286,6 +294,7 @@ uv run python -m report.backtest --csv report/data/cache/backtest.csv
 - 시가총액(12/6): `market_cap.py`가 주식기본정보 ka10001(`/api/dostk/stkinfo`)의 `mac` 칸을 `stocks.market_cap`에 넣어요(단위 억원은 공식 스펙으로 확인, 화면은 정렬에만 써요. DB 칸 설명의 '추정'은 DB 변경 17번 그대로예요). 12/6 석이가 `--code 005930 --dry-run`으로 값이 나오는 것을 확인했어요(삼성전자 1,116조 원 규모, 억원 단위와 맞음). `mac` 칸이 없으면 응답 칸 이름만 찍고 멈춰요. DB 변경 17번(그 두 칸 고치기 권한)이 먼저 필요해요. 시험은 `report/tests/test_market_cap.py`.
 - 12/6 확인: 삼성전자(005930) 2025-06-02~2026-12-04 370일이 DB에 들어갔어요(요청 2번).
 - 수정주가가 바뀌면(분할 등) 겹치는 날의 종가가 0.5% 넘게 다르니 그 종목을 처음부터 다시 받아요.
+- 실시간 체결(12/10 석이 요청, `realtime.py`): `quotes.py`를 대신해요(둘을 같이 돌리지 않아요). 키움 웹소켓(`wss://api.kiwoom.com:10000/api/dostk/websocket`)에 LOGIN → REG(0B 주식체결, KRX 종목코드)를 보내고, 체결마다 오는 `values`의 10(현재가) · 12(등락율)를 받아요. 공식 저장소 9234fda의 `ws_client.py` · `packets.py` · 스펙 '주식체결(0B)'과 대조했어요(실제 연결은 석이가 처음 돌릴 때 확인). 현재가 · 등락율이 한 체결에서 같이 와서 둘의 기준이 같아요. 1초에 한 번 바뀐 종목만 `live_quotes`에 넣고 Supabase Realtime 공개 채널 `live-quotes`(알림 `quotes`)로 보내요. PING은 받은 그대로 돌려보내고, 끊기면 5초 뒤 다시 붙어요. 처음 붙을 때 ka10001로 한 번 값을 채워요(`--no-seed`면 안 함). 장 밖에는 체결이 오지 않아요. `websockets` 패키지가 필요해 `uv sync`를 먼저 해요. 시험은 `report/tests/test_realtime.py`.
 - 현재가 중계(12/10 석이 요청, `quotes.py`): 03 · 04 영웅문S# 영역의 가격 · 등락률을 실제 값으로 보여 주려고, 주식기본정보 ka10001의 `cur_prc`(현재가, 부호를 뗌) · `flu_rt`(등락률, 부호 그대로)를 10초마다 받아 `live_quotes`(DB 변경 40번)에 덮어써요. 화면은 Vercel에서 돌아 키움을 부를 수 없어서 석이 컴퓨터가 중계해요. 받는 종목은 `nest/lib/demo-community.ts`에 `stockId`가 적힌 국내 종목(지금 11개, 종목코드는 섹터 DB 파일)이고 미국 종목은 빼요. 두 칸 이름은 공식 스펙 기준 **추정**이라 처음엔 `--once --dry-run`으로 값을 봐요(`cur_prc` 칸이 없으면 칸 이름만 찍고 멈춰요). 한 바퀴에 11번이라 0.4초 간격으로 5초쯤 걸려요. 키움을 부르는 다른 명령(update · load_daily)과 같이 돌리지 않아요(한도를 나눠 써요). 장이 닫혀 있으면 값이 바뀌지 않아요. 시험은 `report/tests/test_quotes.py`. 현재가 · 등락률을 화면에 다시 내보내는 쓰임(시세 재배포)은 준법 검토 필요예요.
 
 돌리는 순서(석이): 응답 모양 보기 → 한 종목 건수만(DB에 안 씀) → 한 종목 넣기 → 지수 넣기(종목 하나와 같이) → 국내 전체와 지수(오래 걸려요)
@@ -308,6 +317,9 @@ uv run python -m report.kiwoom.market_cap --us
 uv run python -m report.kiwoom.quotes --once --dry-run
 uv run python -m report.kiwoom.quotes --once
 uv run python -m report.kiwoom.quotes --every 10
+uv sync
+uv run python -m report.kiwoom.realtime --dry-run
+nohup uv run python -u -m report.kiwoom.realtime < /dev/null >> report/data/cache/realtime.log 2>&1 &
 ```
 
 ## 코드 작성 약속 (12/6, 키움 공식 저장소를 본보기로)
@@ -326,7 +338,7 @@ uv run python -m report.kiwoom.quotes --every 10
 - **숫자는 테스트로 증명해요.** 반응 판정과 집계에는 손으로 계산한 값과 견주는 테스트를 꼭 둬요(`report/tests/`). 테스트용 가격은 지어낸 숫자열을 써요. 실제 시세는 저장소에 올리지 않아요.
 - **언어 모델에게 계산을 시키지 않아요.** Claude API가 하는 일은 번역, 요약, 섹터 고르기뿐이에요. 건수, 수익률, 날짜 계산은 코드가 해요.
 - **섹터와 종목은 파일에서만.** `report/data/reference/`의 섹터 DB(섹터 62개 N01~N62, 종목 1,505개, 종목 ID는 U0001·K1018 같은 모양)를 읽어요. 종목코드를 기억으로 적지 않아요. 모델이 고른 섹터가 62개 안에 없으면 버려요.
-- **키가 필요한 실행은 키를 받은 관리자가 자기 컴퓨터에서 해요**(12/9부터 석이 · 도연 · 현수). Claude API와 Supabase 적재가 그래요. 키움 수집은 석이만 해요. 시연 데이터 준비(둥지 열기·채우기, 원 안 그림)는 관리자가 시키면 Claude가 돌려요(루트 `CLAUDE.md` 3절 4번). 시험은 늘 가짜 응답(fixture)으로 하고, 실제로 돌린 결과(건수)는 돌린 사람이 PR에 적어요.
+- **키가 필요한 실행은 키를 받은 관리자가 자기 컴퓨터에서 해요**(12/9부터 석이 · 도연 · 현수, 12/10부터 `star983055` · `swlee129-dev`도). Claude API와 Supabase 적재가 그래요. 키움 수집은 석이만 해요. 시연 데이터 준비(둥지 열기·채우기, 원 안 그림)는 관리자가 시키면 Claude가 돌려요(루트 `CLAUDE.md` 3절 4번). 시험은 늘 가짜 응답(fixture)으로 하고, 실제로 돌린 결과(건수)는 돌린 사람이 PR에 적어요.
 - **키움**: 수집 코드는 `report/kiwoom/`에 쓰기만 해요. 실행하지 않아요. 받은 원본은 `report/data/raw/`에 두고 저장소에는 올리지 않아요(.gitignore).
 - **실존 인물의 발언을 고치지 않아요.** 원문은 그대로 두고, 번역과 요약은 따로 칸을 둬요. 요약에 원문에 없는 내용을 더하지 않아요. 인물에 대한 평가를 적지 않아요. 한 줄 요약은 1인칭 존댓말로 옮기지만(12/7 석이가 정함, 루트 `CLAUDE.md` 3절 9번) 실제 게시물의 뜻만 옮겨요.
 - 설치할 것이 생기면 저장소 맨 위 `pyproject.toml`에 적고 `uv lock`으로 `uv.lock`을 다시 만들어요(12/6부터. 예전 `report/requirements.txt`는 없어졌어요). 처음 한 번은 `brew install uv` → `uv sync`. 시험(`python3 -m unittest …`)은 표준 라이브러리만 써서 uv 없이도 돌아요.
@@ -340,6 +352,18 @@ uv run python -m report.kiwoom.quotes --every 10
 - 화면에는 'AI 요약' 표시를 같이 둬요. 둥지를 연 뒤 따로 만들고, 둥지 열기는 기다리지 않아요.
 - '반등 · 상승 지속 · 하락 전환' 같은 패턴은 모델이 찾지 않아요. 넣을지는 안 정했어요(넣는다면 코드가 1일째 · 2일째 초과수익률로 정함).
 - 공시는 이 글에 넣지 않아요. 공시는 위 '발언 · 공시 수집 넓히기'의 main 규칙(종목 시트 '관련 공시', 30일 안 모두, 숫자 없는 AI 요약)대로만 보여요.
+- **만드는 코드(12/10 밤 한별, 석이 지시 · 노션 기획서 05절 ⑥, 가안)**: `report/sector_note.py`. 문장이 빈 섹터(`nest_sectors.policy_note`가 null) · 근거가 있는 섹터(`match_level` 있음)만, 열린 둥지부터 골라요. 그 섹터의 `nest_similar` 앞쪽 10개의 제목 · 한 줄 요약(`one_line`)과 섹터 이름 · 설명만 Claude API(`claude-opus-5-5`, JSON 모양)로 보내요. 받은 문장은 `check_note`가 걸러요: 아라비아 · 전각 숫자, 한글 숫자(수 낱말이 혼자 쓰였거나 세는 말이 뒤따름), 방향 말(상승 · 하락 · 오르 · 올리 · 내리 · 급등 · 급락 · 반등 · 강세 · 약세 …), 판단 말(예측 · 추천 · 호재 · 악재 · 전망 · 수혜 …), `scripts/check_wording.py`의 쓰지 않는 말(목록을 그대로 불러요), 세 문장 이상 · 300자 넘음. 잘못 버려도 틀만 보여 안전해서 넉넉하게 버려요. 버린 섹터는 비어 있어 다음에 다시 해요. `report/watch.py`가 둥지를 연 뒤 원 안 그림 다음 단계로 불러요(둥지 열기는 기다리지 않음). 넣은 수 · 버린 수(이유별)는 화면과 `report/data/cache/sector_notes/last-run.json`(저장소에 올리지 않음)에 남고, 돌린 사람이 PR에 건수만 적어요. DB 변경 48번이 먼저 필요해요. 시험: `report/tests/test_sector_note.py`(가짜 답).
+
+```bash
+uv run python -m report.sector_note --limit 3 --dry-run
+uv run python -m report.sector_note --limit 3
+uv run python -m report.sector_note
+uv run python -m report.sector_note --redo --nest 4
+```
+
+- 12/10 밤 실행(한별 컴퓨터): `--limit 3 --dry-run`(문장 3 · 버림 0) → `--limit 24`로 열린 둥지 21개의 근거 있는 섹터 24개를 모두 채움(문장 24 · 버림 0 · 거절 0 · API 오류 0). DB에서 다시 읽어 `check_note`로 검사해 걸리는 문장 0개. 열린 둥지의 근거 부족 섹터 9개는 원래 붙이지 않아요. 닫힌 둥지 섹터 476개는 비용 때문에 아직 비워 두었어요(채울지는 관리자가 정함). 새로 열리는 둥지는 `report/watch.py`가 채워요.
+- 12/10 저녁 실행(석이 컴퓨터, 닫힌 둥지): `--limit 20`(문장 17 · 버림 3) → 나머지 459개. 같은 때 Claude Code와 터미널에서 두 번 겹쳐 돌아 459개를 두 번 보냈어요(문장 446 · 버림 13, 문장 440 · 버림 19, 둘 다 거절 0 · API 오류 0). 버림 이유는 한글 숫자 · 판단 말이 가장 많았어요. 끝난 뒤 DB: 근거 있는 섹터 500개 중 문장 494개, 빈 곳 6개. 돈이 드는 실행은 한 곳에서만 돌려요.
+- 윈도우에서 애플리케이션 제어 정책이 `uv`의 `.venv` 파이썬을 막으면, 막히지 않은 다른 파이썬(예: Anaconda)에 `anthropic`을 깔고 저장소 맨 위를 `PYTHONPATH`로 주어 `python -m report.sector_note`로 돌려요(12/10 한별 컴퓨터). 보안 정책은 건드리지 않아요.
 
 ## 아직 안 정해진 것 (정하기 전에 코드로 굳히지 않아요)
 

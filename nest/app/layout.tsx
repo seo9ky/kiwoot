@@ -3,6 +3,7 @@ import { Noto_Sans_KR } from "next/font/google";
 import localFont from "next/font/local";
 import { Suspense } from "react";
 import { NavTracker } from "@/components/NavTracker";
+import { NestOpenAlert } from "@/components/NestOpenAlert";
 import "./globals.css";
 
 // 피그마와 같은 글꼴(Noto Sans KR)이라야 글자 폭과 줄 높이가 피그마와 같아요.
@@ -65,6 +66,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* 주소를 읽는 부품이라 Suspense 안에 둬요(cacheComponents에서 미리 그릴 때 기다리지 않게) */}
         <Suspense fallback={null}>
           <NavTracker />
+        </Suspense>
+        {/* 새 둥지 알림창(12/10 석이 요청). 주소를 읽어서 Suspense 안에 둬요. */}
+        <Suspense fallback={null}>
+          <NestOpenAlert />
         </Suspense>
       </body>
     </html>

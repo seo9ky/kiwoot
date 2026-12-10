@@ -14,8 +14,17 @@ dependencies = [
     "anthropic>=2.0",
     # 팀원이 모은 X 수집 파일(엑셀) 읽기
     "openpyxl>=3.1",
+    # 키움 실시간 시세(웹소켓). 석이 컴퓨터에서만 붙어요(report/kiwoom/realtime.py)
+    "websockets>=13",
 ]
 
 [tool.uv]
 # 설치할 패키지(라이브러리)가 아니라 돌리는 도구 모음이라 프로젝트 자신은 깔지 않아요.
 package = false
+
+[dependency-groups]
+# 비슷한 과거 발언 찾기 비교(BGE-M3, report/similar_compare.py). torch가 딸려 와 무거워서 따로 묶었어요.
+# 설치: uv sync --group similar
+similar = [
+    "sentence-transformers>=3.0",
+]

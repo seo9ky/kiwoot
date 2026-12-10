@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BandChat } from "@/components/community/BandChat";
 import { BottomMenu } from "@/components/community/HostChrome";
 import { HomeEditButton, RankMore } from "@/components/community/HostLists";
 import { ModePill } from "@/components/community/HostMenuScreens";
 import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { FavStocks } from "@/components/community/HostStars";
 import { StockRows, type Logo, type Stock } from "./StockRows";
 
@@ -237,8 +239,7 @@ function Body() {
             >
               <span className="text-[15px] font-bold tracking-[-0.3px] text-[#111]">{x.name}</span>
               <span className="flex items-end gap-[6px]">
-                <span className="text-[18px] font-bold tracking-[-0.36px] text-[#666]">{x.value}</span>
-                <span className="text-[14px] tracking-[-0.28px] text-[#333]">0.00%</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[18px] font-bold tracking-[-0.36px] text-[#666]" rateClass="text-[14px] tracking-[-0.28px]" />
               </span>
             </div>
           ))}
@@ -258,10 +259,7 @@ function Body() {
             </div>
           ))}
         </div>
-        <div className="flex h-[56px] w-full items-center justify-center gap-[6px] rounded-[16px] bg-[#f2f6ff]">
-          <span className="text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#3f8dfb]">AI시황 보기</span>
-          <Img src={`${A}/icon-ai.svg`} width={18} height={18} className="block size-[18px]" />
-        </div>
+        {/* 피그마의 'AI시황 보기' 버튼(모양만 있던 것)은 12/10 동동 요청으로 뺐어요. */}
       </div>
 
       <div className={`${CARD} gap-[20px] pt-[28px] pb-[22px]`}>
@@ -388,9 +386,14 @@ function Band() {
           채팅
         </span>
       </div>
-      <p className="relative min-w-0 truncate text-[14.5px] leading-[20px] tracking-[-0.29px] text-[#333]">
-        혼자 머리 싸매지 말고, 주주들이랑 뇌피셜 <b className="font-bold">공유</b>ㄱㄱ
-      </p>
+      {/* 종목방의 새 글이 3초마다 흘러요(12/10 동동 요청). 못 읽으면 피그마 문구 그대로예요. */}
+      <BandChat
+        fallback={
+          <p className="relative min-w-0 truncate text-[14.5px] leading-[20px] tracking-[-0.29px] text-[#333]">
+            혼자 머리 싸매지 말고, 주주들이랑 뇌피셜 <b className="font-bold">공유</b>ㄱㄱ
+          </p>
+        }
+      />
     </div>
   );
 }

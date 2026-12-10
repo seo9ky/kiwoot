@@ -61,8 +61,11 @@ export const ENGINE = {
   sectorShare: 0.2,
   /** 종목 이름 자리에 넣는 종목: 시가총액 위에서 몇 개 */
   talkStocks: 6,
-  /** 둥지마다 1분에 가상 종목방 글 평균(종목 시트의 종목방 칸 '최근 채팅'이 바뀌게) */
-  roomPerMin: 0.3,
+  /** 열린 둥지의 종목방마다 1분에 가상 글 평균(12/10 동동 요청, 가안). 둥지에 나온 모든 종목방에 넣어요.
+   *  시가총액 위 talkStocks개는 roomPerMin, 나머지는 roomRestPerMin. 전에는 둥지마다 0.3줄을 위 6종목에만 넣어
+   *  방 하나에 20분에 한 줄꼴이었고 나머지 종목방은 글이 없었어요. */
+  roomPerMin: 1.2,
+  roomRestPerMin: 0.5,
   /** 04 '실시간 인기 채팅방'의 종목방(hotRooms)마다 1분에 글 평균. 목록 앞 방일수록 이 위 끝에 가까워요(12/10) */
   hotRoomPerMin: [0.3, 1.2] as const,
   /** 04 종목방마다 글을 쓰는 가상 이용자 무리(이 사이, 방마다 늘 같음) */
@@ -123,6 +126,8 @@ export const ENGINE = {
   /** 말썽 장면의 마디 사이 · 신고하는 사람 수 */
   sceneGapMs: [2_500, 6_000] as const,
   reporters: 3,
+  /** 페르소나의 관심 섹터가 그 둥지 섹터와 겹치는 사람이 무리에 뽑힐 무게(12/10 오후, 가안) */
+  affinity: 3,
 } as const;
 
 export type Register = "polite" | "banmal" | "self";
@@ -221,6 +226,13 @@ export type EngineBook = {
   troll?: readonly { text: string; flag?: string }[];
   trollReplies?: readonly string[];
   fights?: readonly (readonly { who: number; text: string; flag?: string; reported?: true }[])[];
+  /** 12/10 오후(가안): 가상 이용자의 페르소나(lib/crowd/personas.ts의 engineProfileOf). 관심 섹터 · 자주 들어오는 시각 ·
+   *  말하는 방식의 몫만 와요. 없으면(또는 null이면) 예전처럼 무작위예요 */
+  profileOf?: (userId: string) => {
+    sectors: readonly string[];
+    weightAt: (seoulHour: number) => number;
+    register: { polite: number; banmal: number; self: number };
+  } | null;
 };
 
 /** 둥지의 종목 한 줄. 신호 건수는 받지 않아요(위 '지키는 것') */
@@ -281,6 +293,21 @@ export function hotRoomRosterOf(stockId: string, users: readonly string[]): stri
   const rand = seeded(seedOf(`hotroom:${stockId}`));
   const size = Math.min(users.length, intBetween(rand, ENGINE.hotRoomRoster[0], ENGINE.hotRoomRoster[1]));
   return shuffled(users, rand).slice(0, size);
+}
+
+/**
+ * 종목방에 그 분(minute)에 '들어와 있는' 사람(12/10 저녁 석이 요청: 종목방 참여자 수가 실시간으로 바뀌게).
+ * 그 방의 무리(hotRoomRosterOf) 가운데, 둥지와 같은 규칙(presenceOf: 사람마다 6~20분 단위로 들어왔다 나감, 서울 새벽에는 덜)으로 골라요.
+ * 씨앗은 종목 id라 늘 같고, 둥지 번호와 겹치지 않게 큰 수로 옮겨요. 웹 서버가 DB crowd_room_seen()에 남기고 SQL이 세요.
+ */
+export function roomPresenceOf(
+  stockId: string,
+  users: readonly string[],
+  minute: number,
+  profileOf?: EngineBook["profileOf"],
+): string[] {
+  const key = 2_000_000_000 + (seedOf(`room-present:${stockId}`) % 1_000_000_000);
+  return presenceOf(key, hotRoomRosterOf(stockId, users), minute, profileOf);
 }
 
 /** 04 종목방의 글 묶음(방마다 순서를 섞어 늘 같음). 둥지 지킴이 규칙을 그대로 통과한 글만, 겹치지 않게 */
@@ -358,15 +385,34 @@ export function nestPace(openedAt: number, now: number): number {
   return 1;
 }
 
-/** 둥지의 가상 참여자 무리(50~200명). 둥지 번호가 씨앗이라 늘 같아요 */
-export function rosterOf(nestId: number, users: readonly string[]): string[] {
+/** 둥지의 가상 참여자 무리(50~200명). 둥지 번호가 씨앗이라 늘 같아요.
+ *  페르소나가 있으면(12/10 오후, 가안) 그 둥지 섹터에 관심 있는 사람이 ENGINE.affinity배 더 잘 뽑혀요 */
+export function rosterOf(
+  nestId: number,
+  users: readonly string[],
+  sectors?: readonly string[],
+  profileOf?: EngineBook["profileOf"],
+): string[] {
   const rand = seeded(seedOf(`roster:${nestId}`));
   const size = Math.min(users.length, intBetween(rand, ENGINE.roster[0], ENGINE.roster[1]));
-  return shuffled(users, rand).slice(0, size);
+  if (!profileOf || !sectors || sectors.length === 0) return shuffled(users, rand).slice(0, size);
+  const want = new Set(sectors);
+  // 무게를 둔 뒤섞기: 열쇠 = u^(1/무게)가 큰 순서(무게가 클수록 앞에 오기 쉬워요)
+  const keyed = users.map((u) => {
+    const p = profileOf(u);
+    const w = p && p.sectors.some((x) => want.has(x)) ? ENGINE.affinity : 1;
+    return { u, k: Math.pow(rand(), 1 / w) };
+  });
+  return keyed.sort((a, b) => b.k - a.k || (a.u < b.u ? -1 : 1)).slice(0, size).map((x) => x.u);
 }
 
 /** 그 분(minute)에 채팅방에 들어와 있는 무리. 사람마다 들어왔다 나가는 단위(6~20분)가 달라요 */
-export function presenceOf(nestId: number, roster: readonly string[], minute: number): string[] {
+export function presenceOf(
+  nestId: number,
+  roster: readonly string[],
+  minute: number,
+  profileOf?: EngineBook["profileOf"],
+): string[] {
   const base = seeded(seedOf(`present:${nestId}`));
   let share = between(base, ENGINE.presentShare[0], ENGINE.presentShare[1]);
   const seoulHour = Math.floor(((minute + 9 * 60) % 1440) / 60);
@@ -376,7 +422,10 @@ export function presenceOf(nestId: number, roster: readonly string[], minute: nu
     const len = intBetween(r, ENGINE.sessionMin[0], ENGINE.sessionMin[1]);
     const offset = Math.floor(r() * len);
     const block = Math.floor((minute + offset) / len);
-    return seeded(seedOf(`in:${nestId}:${u}:${block}`))() < share;
+    // 페르소나가 있으면 그 사람이 자주 들어오는 시각에 더, 아닐 때 덜(12/10 오후, 가안)
+    const p = profileOf?.(u);
+    const mine = p ? Math.min(0.95, share * p.weightAt(seoulHour)) : share;
+    return seeded(seedOf(`in:${nestId}:${u}:${block}`))() < mine;
   });
 }
 
@@ -390,7 +439,8 @@ export function personaOf(
   const flair = n > 0 ? Math.floor(r() * n) : -1;
   const interest = Math.floor(r() * ENGINE.talkStocks);
   const x = seeded(seedOf(`register:${userId}`))();
-  const share = ENGINE.registerShare;
+  // 페르소나가 있으면 나이대마다 몫이 조금 달라요(12/10 오후, 가안). 지역 말투는 쓰지 않아요
+  const share = book.profileOf?.(userId)?.register ?? ENGINE.registerShare;
   const register: Register = x < share.polite ? "polite" : x < share.polite + share.banmal ? "banmal" : "self";
   return { flair, interest, register };
 }
@@ -588,8 +638,8 @@ export function planTick(input: TickInput): EngineAction[] {
     const span = (hi - lo) / ENGINE.windowMs;
     const pace = nestPace(openedAt, now) * scale * span;
     const at = () => Math.floor(between(rand, lo, hi));
-    const roster = rosterOf(nest.id, users);
-    const present = presenceOf(nest.id, roster, minute);
+    const roster = rosterOf(nest.id, users, nest.sectors, book.profileOf);
+    const present = presenceOf(nest.id, roster, minute, book.profileOf);
     // 말하는 사람은 들어와 있는 사람에서 먼저(모자라면 무리에서)
     const who = shuffled(present.length >= 2 ? present : roster, rand);
     let w = 0;
@@ -713,20 +763,30 @@ export function planTick(input: TickInput): EngineAction[] {
         });
       }
 
-      // 가상 종목방 글(시가총액 위쪽 종목)
-      const rooms = countOf(rand, ENGINE.roomPerMin * pace);
-      const roomStocks = ranked.slice(0, ENGINE.talkStocks);
-      for (let i = 0; i < rooms; i++) {
-        const stock = roomStocks[Math.floor(rand() * roomStocks.length)];
-        const useName = rand() < 0.5 && book.roomStock.length > 0;
-        const body = useName
-          ? book.fill(book.roomStock[Math.floor(rand() * book.roomStock.length)], { stock: stock.name })
-          : book.roomPlain.length > 0
-            ? book.roomPlain[Math.floor(rand() * book.roomPlain.length)]
-            : null;
-        if (body && book.isShown(body))
-          actions.push({ kind: "room", at: at(), nestId: nest.id, stockId: stock.id, userId: nextUser(), body });
-      }
+      // 가상 종목방 글: 둥지에 나온 모든 종목방에 넣어요(시가총액 위쪽 종목은 더 자주, 12/10 동동 요청).
+      // 빈도를 바꿔도 다른 활동(하트 · 스크랩)의 순서가 바뀌지 않게 따로 씨앗을 써요.
+      const roomRand = seeded(seedOf(`rooms:${nest.id}:${minute}`));
+      ranked.forEach((stock, k) => {
+        const mean = (k < ENGINE.talkStocks ? ENGINE.roomPerMin : ENGINE.roomRestPerMin) * pace;
+        const rooms = countOf(roomRand, mean);
+        for (let i = 0; i < rooms; i++) {
+          const useName = roomRand() < 0.5 && book.roomStock.length > 0;
+          const body = useName
+            ? book.fill(book.roomStock[Math.floor(roomRand() * book.roomStock.length)], { stock: stock.name })
+            : book.roomPlain.length > 0
+              ? book.roomPlain[Math.floor(roomRand() * book.roomPlain.length)]
+              : null;
+          if (body && book.isShown(body))
+            actions.push({
+              kind: "room",
+              at: Math.floor(between(roomRand, lo, hi)),
+              nestId: nest.id,
+              stockId: stock.id,
+              userId: nextUser(),
+              body,
+            });
+        }
+      });
     }
 
     // 하트 · 스크랩(DB가 한 사람 1번을 지켜요. 이미 누른 사람이면 건너뛰어요)
@@ -748,8 +808,9 @@ export function planTick(input: TickInput): EngineAction[] {
   // 모이 · 고치기 · 지우기: 지난 바퀴들에 보낸 가상 채팅마다 글 번호로 정해 두고, 이 바퀴 안에 오는 것만 해요.
   const open = new Map(input.nests.map((n) => [n.id, Date.parse(n.closesAt)]));
   const rosters = new Map<number, string[]>();
+  const sectorsOf = new Map(input.nests.map((n) => [n.id, n.sectors]));
   const rosterFor = (id: number) => {
-    if (!rosters.has(id)) rosters.set(id, rosterOf(id, users));
+    if (!rosters.has(id)) rosters.set(id, rosterOf(id, users, sectorsOf.get(id), book.profileOf));
     return rosters.get(id)!;
   };
   const inTick = (t: number, closesAt: number) => t >= start && t < windowEnd && t < closesAt - 1_000;
@@ -918,7 +979,7 @@ export function planBurst(input: BurstInput): Extract<EngineAction, { kind: "cha
   const end = Math.min(now + BURST.ms, closesAt - 1_000);
   if (!(end > now)) return [];
 
-  const people = shuffled(rosterOf(nest.id, input.users), rand).slice(0, intBetween(rand, BURST.users[0], BURST.users[1]));
+  const people = shuffled(rosterOf(nest.id, input.users, nest.sectors, book.profileOf), rand).slice(0, intBetween(rand, BURST.users[0], BURST.users[1]));
   const total = intBetween(rand, BURST.lines[0], BURST.lines[1]);
   const bodies: string[] = [];
   if (input.repeatLines.length > 0) {

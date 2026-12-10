@@ -12,6 +12,7 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   phone_number_spelled: "personal_info",
   email: "personal_info",
   account_number: "personal_info",
+  account_like: "personal_info",
   messenger_link: "solicit",
   link: "solicit",
   // external_link · short_link는 12/10 낮까지 쓰던 규칙이에요. 그때 가린 채팅의 '이유 보기'를 위해 남겨요.
@@ -29,6 +30,7 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   profanity_election: "abuse",
   abuse_user: "abuse",
   abuse_group: "abuse",
+  sexual_insult: "abuse",
   violent_threat: "abuse",
   meaningless_repeat: "flood",
   repeat_post: "flood",

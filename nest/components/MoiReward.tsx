@@ -150,7 +150,7 @@ export function MoiReward({ nestId }: { nestId: number }) {
               : "이 둥지의 모이는 받았어요"
             : state === "fail"
               ? "모이를 받지 못했어요. 다시 눌러 주세요"
-              : "리포트를 끝까지 봤어요 · 둥지마다 한 번"}
+              : "리포트를 끝까지 봤어요"}
         </p>
         {!done && (
           <button

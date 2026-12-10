@@ -1,5 +1,6 @@
 "use client";
 
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   DEMO_CHAT_ROOMS,
@@ -14,7 +15,7 @@ import {
 import { byPeople, type RoomInfo } from "@/lib/host-rooms";
 import { withQuote, type Quote } from "@/lib/live-quotes";
 import { KrBadge } from "./Flags";
-import { useLiveQuotes, useRoomInfo } from "./host-room-data";
+import { useLiveQuotes, useRoomInfo, useRollingLine } from "./host-room-data";
 import { HostStockChat } from "./HostStockChat";
 import { Img } from "./Img";
 
@@ -23,6 +24,7 @@ import { Img } from "./Img";
 // 값 · 사람 수는 시연용(가상 수치), 닉네임과 글은 지어낸 것이에요(lib/demo-community.ts). 종목 이름은 섹터 DB 파일에서 옮겼어요.
 // 종목 방을 누르면 그 종목 채팅방(HostStockChat)이 위에 열려요. '국내주식' 방은 모양만 있어요.
 // 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 04에 돌아와요.
+// 12/10 저녁 석이 요청: 실시간 인기 채팅방(04 카드 · 더보기 목록)의 등락률 · 가격 칸은 깜빡이지 않고 글만 바뀌어요(quote-flash를 쓰지 않음).
 // 12/10 석이 요청: 종목 방의 'N명 참여중' · 미리보기 채팅은 가상 종목방 DB(stock_room_info)에서 읽고, 사람이 많은 방부터 세워요.
 // 04 카드는 그 앞 세 방이에요. 못 읽으면 lib/demo-community.ts의 값과 순서 그대로예요. 값(등락률 · 가격)은 아직 시연용이에요.
 
@@ -111,11 +113,18 @@ function Logo({ room }: { room: Room }) {
   );
 }
 
-function Preview({ nick, message }: { nick: string; message: string }) {
+function Preview({ nick: lastNick, message: lastMessage, stockId = null }: { nick: string; message: string; stockId?: string | null }) {
+  // 방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청). 못 읽으면 넘겨받은 글 그대로예요.
+  const rolling = useRollingLine(stockId);
+  const nick = rolling?.nick ?? lastNick;
+  const message = rolling?.message ?? lastMessage;
   return (
-    <span className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] tracking-[-0.3px]">
-      <span className="w-[98px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
-      <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+    <span className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] tracking-[-0.3px]">
+      {/* 글이 바뀌면(key) 새 글이 아래에서 올라와요(12/10 동동 요청, globals.css의 preview-roll) */}
+      <span key={`${nick}\n${message}`} className="preview-roll flex min-w-0 flex-1 items-center">
+        <span className="w-[98px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+      </span>
     </span>
   );
 }
@@ -206,8 +215,7 @@ function RoomList({
                 {x.name}
               </span>
               <span className="flex items-baseline gap-[10px] whitespace-nowrap">
-                <span className="text-[18px] font-bold text-[#666]">{x.value}</span>
-                <span className="text-[14px] text-[#666]">{x.rate}</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[18px] font-bold text-[#666]" rateClass="text-[14px]" />
               </span>
             </div>
           ))}
@@ -257,16 +265,11 @@ function RoomList({
                       <span className="text-[14px] text-[#b6b6b6]">{r.people}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-[4px]">
-                      <span
-                        className="flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium"
-                        style={{ color: c.color, backgroundColor: c.bg }}
-                      >
-                        {r.rate}
-                      </span>
-                      <span className="whitespace-nowrap text-[14px] text-[#666]">{r.price}</span>
+                      <span className="flex h-[29px] w-[100px] items-center justify-end rounded-[6px] px-[8px] text-[16px] font-medium" style={{ color: c.color, backgroundColor: c.bg }}>{r.rate}</span>
+                      <span className="whitespace-nowrap text-[14px] text-[#666] mr-[-2px] rounded-[3px] px-[2px]">{r.price}</span>
                     </span>
                   </span>
-                  <Preview nick={r.nick} message={r.message} />
+                  <Preview nick={r.nick} message={r.message} stockId={r.stockId} />
                 </button>
               </li>
             );
@@ -289,6 +292,39 @@ function RoomList({
         />
       )}
     </div>
+  );
+}
+
+// 04 카드 방 줄의 미리보기 채팅. 그 방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청, useRollingLine).
+// 못 읽으면 넘겨받은 글(가장 새 글) 그대로예요.
+function CardPreview({
+  name,
+  nick: lastNick,
+  message: lastMessage,
+  stockId,
+  onOpen,
+}: {
+  name: string;
+  nick: string;
+  message: string;
+  stockId: string;
+  onOpen: () => void;
+}) {
+  const rolling = useRollingLine(stockId);
+  const nick = rolling?.nick ?? lastNick;
+  const message = rolling?.message ?? lastMessage;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${name} 채팅방 열기 · ${lastNick}: ${lastMessage}`}
+      className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
+    >
+      <span key={`${nick}\n${message}`} className="preview-roll flex min-w-0 flex-1 items-center">
+        <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+      </span>
+    </button>
   );
 }
 
@@ -360,31 +396,11 @@ export function ChatRoomsBody() {
               <span className="h-px min-w-px flex-[1_0_0]" />
               {/* 피그마에서 오른쪽 칸(100px)은 카드 안쪽 여백으로 11px 나가 있어요 */}
               <span className="mr-[-11px] flex shrink-0 flex-col items-end gap-[4px]">
-                <span
-                  className="flex h-[29px] w-[100px] shrink-0 items-center justify-end rounded-[6px] px-[8px]"
-                  style={{ backgroundColor: c.bg }}
-                >
-                  <span
-                    className="whitespace-nowrap text-[16px] font-medium leading-[1.2] tracking-[-0.32px]"
-                    style={{ color: c.color }}
-                  >
-                    {r.rate}
-                  </span>
-                </span>
-                <span className="whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px] text-[#666]">
-                  {r.price}
-                </span>
+                <span className="flex h-[29px] w-[100px] shrink-0 items-center justify-end rounded-[6px] px-[8px] whitespace-nowrap text-[16px] font-medium leading-[1.2] tracking-[-0.32px]" style={{ color: c.color, backgroundColor: c.bg }}>{r.rate}</span>
+                <span className="whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px] text-[#666] mr-[-2px] rounded-[3px] px-[2px]">{r.price}</span>
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setRoom(r)}
-              aria-label={`${r.name} 채팅방 열기 · ${r.nick}: ${r.message}`}
-              className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
-            >
-              <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{r.nick}</span>
-              <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{r.message}</span>
-            </button>
+            <CardPreview name={r.name} nick={r.nick} message={r.message} stockId={r.stockId} onOpen={() => setRoom(r)} />
           </div>
         );
       })}
