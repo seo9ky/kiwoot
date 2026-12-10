@@ -29,7 +29,8 @@ export function CardTabs({ children }: { children: ReactNode }) {
             aria-pressed={alrimi}
             className={`flex h-full min-w-0 items-center gap-[6px] overflow-clip pr-[14px] active:opacity-80 max-[405px]:pr-[10px] ${alrimi ? "rounded-t-[20px] bg-white pl-[20px] pt-[8px] max-[405px]:pl-[16px]" : "rounded-t-[18px] bg-[#e6e1f6] pl-[44px] max-[405px]:pl-[40px]"}`}
           >
-            <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className="block size-[22px] shrink-0 max-[405px]:hidden" />
+            {/* 뒤에 있을 때는 키웃키웃 로고처럼 흑백 · 흐리게(12/10 석이 요청) */}
+            <Img src="/figma/04/icon-alrimi.svg" width={22} height={22} className={`block size-[22px] shrink-0 max-[405px]:hidden ${alrimi ? "" : "opacity-55 grayscale"}`} />
             <span className={`min-w-0 truncate text-[15px] leading-[1.2] max-[405px]:text-[14px] ${alrimi ? "font-bold text-[#222]" : "font-medium text-[#8a86a3]"}`}>키움증권 알리미</span>
           </button>
           {/* 알리미 탭이 앞일 때: 탭 양옆 아래를 몸통과 둥글게 이어요(키웃키웃 탭의 오목한 모서리와 같은 그림, 왼쪽은 뒤집어 씀. 12/9 동동 요청) */}

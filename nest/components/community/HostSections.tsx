@@ -4,6 +4,7 @@ import {
   DEMO_TRADERS,
 } from "@/lib/demo-community";
 import { DiscussionActions, FollowToggle, RefreshButton } from "./HostControls";
+import { hostFace } from "@/lib/room";
 import { ListLink, type HostListKind } from "./HostLists";
 import { ChatRoomsBody } from "./HostRoomList";
 import { WeeklyProfilesRow } from "./PopularProfiles";
@@ -19,11 +20,12 @@ const CARD = "flex w-full shrink-0 flex-col items-start rounded-[26px] bg-white 
 const NAME18 = "whitespace-nowrap text-[18px] font-medium leading-[1.2] tracking-[-0.36px] text-[#222]";
 const SUB14 = "whitespace-nowrap text-[14px] font-normal leading-[1.2] tracking-[-0.28px]";
 
-function Profile44({ kind }: { kind: "default" | "sample" }) {
+// 그림이 없는 프로필은 새 얼굴에서 이름으로 골라요(12/10 석이 요청, lib/room.ts의 hostFace. 전에는 기본 프로필 그림).
+function Profile44({ kind, name }: { kind: "default" | "sample"; name: string }) {
   return kind === "sample" ? (
     <Img src="/figma/04/profile-sample-44.png" width={44} height={44} className="block size-[44px] shrink-0" />
   ) : (
-    <Img src="/figma/04/profile-default-44.svg" width={44} height={44} className="block size-[44px] shrink-0" />
+    <Img src={hostFace(name)} width={44} height={44} className="block size-[44px] shrink-0 rounded-full object-cover" />
   );
 }
 
@@ -71,7 +73,7 @@ function Discussions() {
             className="flex h-[360px] w-[342px] shrink-0 flex-col items-start gap-[14px] rounded-[26px] bg-white px-[24px] pb-[22px] pt-[24px]"
           >
             <div className="flex w-full shrink-0 items-center gap-[10px]">
-              <Profile44 kind={d.profile} />
+              <Profile44 kind={d.profile} name={d.author} />
               <div className="flex shrink-0 flex-col items-start gap-[2px] whitespace-nowrap leading-[1.2]">
                 <span className={NAME18}>{d.author}</span>
                 <span className="flex shrink-0 items-start gap-[5px] text-[14px] font-normal tracking-[-0.28px]">
@@ -114,7 +116,7 @@ function Rising() {
           <span className="w-[14px] shrink-0 text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#444]">
             {p.rank}
           </span>
-          <Profile44 kind={p.profile} />
+          <Profile44 kind={p.profile} name={p.name} />
           <div className="flex shrink-0 flex-col items-start gap-[2px] whitespace-nowrap leading-[1.2]">
             <span className={NAME18}>{p.name}</span>
             <span className={`${SUB14} text-[#999]`}>{p.followers}</span>
@@ -138,7 +140,7 @@ function Traders() {
             {i > 0 && <div className="h-[160px] w-px shrink-0 bg-[#eee]" />}
             <div className="flex w-[262px] shrink-0 flex-col items-start gap-[12px]">
               <div className="flex shrink-0 items-center gap-[10px]">
-                <Profile44 kind="default" />
+                <Profile44 kind="default" name={t.name} />
                 <div className="flex shrink-0 flex-col items-start gap-[2px] whitespace-nowrap leading-[1.2]">
                   <span className={NAME18}>{t.name}</span>
                   <span className={`${SUB14} text-[#999]`}>{t.followers}</span>

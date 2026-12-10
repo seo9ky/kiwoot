@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DEMO_RISING_ALL, DEMO_TRADERS_ALL } from "@/lib/demo-community";
 import { FollowToggle } from "./HostControls";
+import { hostFace } from "@/lib/room";
 import { useViewRank } from "./host-room-data";
 import { WeeklyProfilesList } from "./PopularProfiles";
 import { Img } from "./Img";
@@ -24,13 +25,11 @@ const TITLES: Record<HostListKind, string> = {
 
 const MEDAL = ["#f2b90f", "#9aa3b2", "#b98a6a"];
 
-function Avatar({ kind, size }: { kind: "default" | "sample"; size: number }) {
+// 그림이 없는 프로필은 새 얼굴에서 이름으로 골라요(12/10 석이 요청, lib/room.ts의 hostFace. 전에는 기본 프로필 그림).
+function Avatar({ kind, size, name }: { kind: "default" | "sample"; size: number; name: string }) {
   const big = size > 50;
-  const src =
-    kind === "sample"
-      ? `/figma/04/profile-sample-${big ? 82 : 44}.png`
-      : `/figma/04/profile-default-${big ? 82 : 44}.svg`;
-  return <Img src={src} width={size} height={size} className="block shrink-0 rounded-full" style={{ width: size, height: size }} />;
+  const src = kind === "sample" ? `/figma/04/profile-sample-${big ? 82 : 44}.png` : hostFace(name);
+  return <Img src={src} width={size} height={size} className="block shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
 }
 
 // 1~3위 불꽃 모양 등수 표시
@@ -64,7 +63,7 @@ function RisingList() {
           <span className="flex w-[26px] shrink-0 items-center justify-center text-[17px] leading-[1.2] text-[#222]">
             {i < 3 ? <Flame rank={i + 1} /> : i + 1}
           </span>
-          <Avatar kind={p.profile} size={44} />
+          <Avatar kind={p.profile} size={44} name={p.name} />
           <span className="flex min-w-0 flex-1 flex-col gap-[3px] leading-[1.2]">
             <span className="truncate text-[18px] font-medium tracking-[-0.36px] text-[#222]">{p.name}</span>
             <span className="text-[14px] tracking-[-0.28px] text-[#999]">{p.followers}</span>
@@ -99,7 +98,7 @@ function TraderList() {
               <span className="absolute -top-[14px] left-1/2 -translate-x-1/2">
                 <Crown rank={t.rank} />
               </span>
-              <Avatar kind="default" size={first ? 58 : 48} />
+              <Avatar kind="default" size={first ? 58 : 48} name={t.name} />
               <span className="max-w-full truncate pt-[4px] text-[16px] font-medium leading-[1.2] tracking-[-0.32px] text-[#222]">{t.name}</span>
               <span className="max-w-full truncate text-[12px] leading-[1.2] tracking-[-0.24px] text-[#e22d72]">{t.pnl}</span>
             </div>
@@ -112,7 +111,7 @@ function TraderList() {
             <div className="flex flex-col gap-[14px] px-[18px] pt-[18px] pb-[16px]">
               <div className="flex items-start gap-[12px]">
                 <span className="relative block shrink-0">
-                  <Avatar kind="default" size={48} />
+                  <Avatar kind="default" size={48} name={t.name} />
                   <span className="absolute -right-[6px] -bottom-[2px]">
                     <Crown rank={t.rank} size={20} />
                   </span>

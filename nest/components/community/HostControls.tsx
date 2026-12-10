@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { markPost, parseHostPosts } from "@/lib/host-posts";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { AlertCenter, CommentSheet, ShareSheet, type DiscussionPost, type MyComment } from "./HostMenuScreens";
@@ -131,6 +132,7 @@ export function RefreshButton() {
 // 누르면 파란 '팔로우'가 회색 테두리의 '팔로잉'으로 바뀌고, 다시 누르면 돌아와요(12/9 동동 요청, 실제 앱 모양).
 // 누른 닉네임을 이 브라우저(localStorage `kiwoot-host-follows`)에 남겨요(12/9 동동 요청: 다른 화면에 다녀오거나 목록을 열면
 // 풀려 있던 것을 고침). 04 카드와 목록 화면의 같은 닉네임은 같이 바뀌어요. 저장소가 막힌 환경에서는 이 탭에서만 기억해요.
+// 누르거나 취소하면 화면 아래에 알림이 2초 떠요(12/10 석이 요청: '○○ 님을 팔로우했어요.' · '○○ 님 팔로우를 취소했어요.').
 // 실제로 팔로우하지 않고 팔로워 수도 바뀌지 않아요(시연용 값). 01 설정 창의 '새 이용자로'에서 같이 지워요.
 const FOLLOW_KEY = "kiwoot-host-follows";
 const FOLLOW_EVENT = "kiwoot:host-follows";
@@ -151,13 +153,22 @@ export function FollowToggle({ name }: { name: string }) {
   // 서버에서는 모르니 '팔로우'로 그려요.
   const raw = useSyncExternalStore(subscribeFollow, followRaw, () => "");
   const on = raw.split("\n").includes(name);
+  // 누를 때마다 화면 아래에 안내가 2초 떠요(12/10 석이 요청, 둥지 게시물의 스크랩 · 하트 알림과 같은 모양).
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const toggle = () => {
     const rest = followRaw().split("\n").filter((n) => n && n !== name);
     const next = (on ? rest : [...rest, name]).join("\n");
     followMemory = storageSet(FOLLOW_KEY, next) ? null : next;
     window.dispatchEvent(new Event(FOLLOW_EVENT));
+    setToast(on ? `${name} 님 팔로우를 취소했어요.` : `${name} 님을 팔로우했어요.`);
   };
   return (
+    <>
     <button
       type="button"
       onClick={toggle}
@@ -175,6 +186,17 @@ export function FollowToggle({ name }: { name: string }) {
         {on ? "팔로잉" : "팔로우"}
       </span>
     </button>
+    {toast &&
+      createPortal(
+        <p
+          role="status"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+104px)] left-1/2 z-[95] flex w-[calc(100%-48px)] max-w-[392px] -translate-x-1/2 items-center justify-center rounded-[24px] bg-[#222]/90 px-[20px] py-[14px] text-center text-[15px] leading-[18px] font-medium tracking-[-0.02em] text-white shadow-[0px_4px_16px_0px_rgba(0,0,0,0.12)]"
+        >
+          {toast}
+        </p>,
+        document.body,
+      )}
+    </>
   );
 }
 

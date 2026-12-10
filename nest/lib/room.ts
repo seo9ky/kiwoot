@@ -70,6 +70,16 @@ export function avatarFor(nickname: string, chosen?: string | null): string {
   return isFaceKey(chosen) ? faceSrc(chosen) : birdAvatar(nickname);
 }
 
+// 영웅문S# 기존 영역(04 커뮤니티 탭과 그 목록 · 토론 글)의 시연용 프로필 가운데 그림이 없는 사람의 그림(12/10 석이 요청).
+// 전에는 모두 같은 기본 프로필 그림이었어요. 새 얼굴 21장에서 이름으로 골라, 같은 이름은 어느 화면에서나 같은 그림이에요
+// (무작위로 뽑으면 서버와 브라우저가 다른 그림을 그려요). 시연용 값이고 실제 이용자의 그림이 아니에요.
+// 시작값 38은 지금 시연용 목록(토론 · 급상승 · 트레이더 · 인기 프로필 · 댓글)에서 한 목록 안에 같은 그림이 겹치지 않는 값이에요.
+export function hostFace(name: string): string {
+  let h = 38;
+  for (const ch of name) h = (h * 131 + ch.codePointAt(0)!) >>> 0;
+  return faceSrc(PICKABLE_FACES[h % PICKABLE_FACES.length]);
+}
+
 export function birdAvatar(nickname: string): string {
   const fixed = FIXED_AVATARS[nickname];
   if (fixed) return fixed;

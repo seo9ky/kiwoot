@@ -7,6 +7,8 @@
 // 공시마다: 출처(SEC · DART) · 무슨 공시인지(AI 제목, 없으면 항목 이름) · 양식 · 접수일 · AI 요약(사실만, 숫자 없이).
 // AI 요약에는 'AI 요약' 표시와 '원문 보기'를 늘 같이 둬요. 숫자는 원문에서 봐요.
 // 30번 전이거나 못 읽으면 칸을 빼요. 공시는 신호 · 투표와 서로 읽지 않아요.
+// 목록의 '원문 보기 >'는 바깥으로 바로 나가지 않고 공시 화면을 띄워요(12/10 석이 요청. 줄 오른쪽 위 '>' 그림은 뺐어요).
+// DART · SEC 원문은 공시 화면 맨 아래 '원문 보기 >'에서만 새 창으로 열어요.
 // 공시 줄을 누르면 공시 화면이 겹쳐 떠요(12/9 동동 요청, DisclosureScreen): 제목 · 접수일 · 양식 · 항목 이름 → 'AI 요약' 칸(요약 전체) → 맨 아래 '원문 보기'.
 // 요약 글은 새로 만들지 않고 DB에 받아 둔 글 그대로예요. 공시 원문은 DB에 없어서 화면에 싣지 않고 원문 사이트로 가는 버튼만 둬요.
 
@@ -201,18 +203,9 @@ function DisclosureItem({
           aria-label={`${d.headline} 공시 자세히 보기`}
           className="flex flex-col gap-[3px] text-left active:opacity-70"
         >
-          <span className="flex w-full items-start justify-between gap-[6px]">
-            <span className="text-[16px] leading-[22px] font-bold text-[#222]">
-              {d.headline}
-            </span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/figma/05/icon-chevron-16.svg"
-              alt=""
-              width={16}
-              height={16}
-              className="mt-[3px] size-[16px] shrink-0 opacity-60"
-            />
+          {/* 오른쪽 위 '>' 그림은 뺐어요(12/10 석이 요청). 공시 화면은 아래 '원문 보기 >'와 이 줄을 눌러 열어요. */}
+          <span className="text-[16px] leading-[22px] font-bold text-[#222]">
+            {d.headline}
           </span>
           {/* 날짜를 앞에 두고 늘 다 보이게, 긴 보고서명은 뒤에서 잘려요 */}
           <span className="flex min-w-0 items-center gap-[6px] text-[13px] leading-[18px] text-[#888]">
@@ -248,14 +241,15 @@ function DisclosureItem({
           ) : (
             <span />
           )}
-          <a
-            href={d.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative text-[13px] leading-[18px] font-medium text-[#6a42de] after:absolute after:-inset-[8px] after:content-['']"
+          {/* 바깥 사이트로 바로 나가지 않고 공시 화면을 띄워요(12/10 석이 요청). DART · SEC 원문은 공시 화면 맨 아래 '원문 보기 >'에서 새 창으로 열어요. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-haspopup="dialog"
+            className="relative text-[13px] leading-[18px] font-medium text-[#6a42de] after:absolute after:-inset-[8px] after:content-[''] active:opacity-70"
           >
             원문 보기 &gt;
-          </a>
+          </button>
         </span>
       </div>
     </li>

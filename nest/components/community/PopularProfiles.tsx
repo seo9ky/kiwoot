@@ -5,6 +5,7 @@ import { Avatar as FaceAvatar } from "@/components/chat/Avatar";
 import { DEMO_PROFILES, DEMO_PROFILES_ALL } from "@/lib/demo-community";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { FollowToggle } from "./HostControls";
+import { hostFace } from "@/lib/room";
 import { Img } from "./Img";
 
 // 04 '주간 인기 프로필'(12/10 석이, 노션 '둥지지킴이 (관리감독) 기획 및 기술' 6절: 모이를 쓰는 곳은 배지와 주간 인기 프로필 등재).
@@ -58,7 +59,7 @@ export function WeeklyProfilesRow() {
               {p.profile === "sample" ? (
                 <Img src="/figma/04/profile-sample-82.png" width={82} height={82} className="block size-[82px] shrink-0" />
               ) : (
-                <Img src="/figma/04/profile-default-82.svg" width={82} height={82} className="block size-[82px] shrink-0" />
+                <Img src={hostFace(p.name)} width={82} height={82} className="block size-[82px] shrink-0 rounded-full object-cover" />
               )}
             </div>
             <span className="whitespace-nowrap text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-[#222]">{p.name}</span>
@@ -90,7 +91,7 @@ export function WeeklyProfilesRow() {
 export function WeeklyProfilesList({
   Fallback,
 }: {
-  Fallback: (props: { kind: "default" | "sample"; size: number }) => React.ReactNode;
+  Fallback: (props: { kind: "default" | "sample"; size: number; name: string }) => React.ReactNode;
 }) {
   const rows = usePopularProfiles(10);
   if (!rows) {
@@ -99,7 +100,7 @@ export function WeeklyProfilesList({
         {DEMO_PROFILES_ALL.map((p) => (
           <li key={p.name} className="flex h-[80px] items-center gap-[16px]">
             <span className="flex size-[52px] shrink-0 items-center justify-center rounded-full border border-solid border-[#dcdce2] bg-white">
-              <Fallback kind={p.profile} size={44} />
+              <Fallback kind={p.profile} size={44} name={p.name} />
             </span>
             <span className="min-w-0 flex-1 truncate text-[18px] font-medium leading-[1.2] tracking-[-0.36px] text-[#222]">{p.name}</span>
             <FollowToggle name={p.name} />
