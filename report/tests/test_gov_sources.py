@@ -9,7 +9,7 @@ import json
 import unittest
 from urllib.parse import parse_qs, urlparse
 
-from report.collect import dart, govinfo, policy_kr, press_kr, sec_8k, truth_social
+from report.collect import dart, govinfo, policy_kr, press_kr, sec_8k, truth_social, whitehouse
 from report.collect.feeds import Got, html_text
 
 
@@ -172,6 +172,53 @@ class PressKrTest(unittest.TestCase):
         route = Router([(press_kr.LIST_URL, Got(404, {}, b""))])
         with self.assertRaises(RuntimeError):
             press_kr.collect(route, FakeSink(), None, quiet, now=self.NOW, depts=self.DEPT)
+
+
+def wh_item(post_id, title, when, cats, body="<p>자리표시 본문</p>"):
+    cat = "".join(f"<category><![CDATA[{c}]]></category>" for c in cats)
+    return (f"<item><title>{title}</title><link>https://www.whitehouse.gov/test/{post_id}/</link>"
+            f"<pubDate>{when}</pubDate>{cat}<guid isPermaLink=\"false\">https://www.whitehouse.gov/?p={post_id}</guid>"
+            f"<description><![CDATA[짧은 글]]></description>"
+            f"<content:encoded><![CDATA[<nav>메뉴</nav>{body}<form><input/>검색</form>]]></content:encoded></item>")
+
+
+def wh_feed(items):
+    return Got(200, {}, ('<?xml version="1.0"?><rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>'
+                         + "".join(items) + "</channel></rss>").encode())
+
+
+class WhiteHouseTest(unittest.TestCase):
+    NOW = dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc)
+
+    def test_shape_and_skip(self):
+        route = Router([(whitehouse.FEED_URL, wh_feed([
+            wh_item(901, "Placeholder Order &amp; Notice", "Wed, 09 Dec 2026 21:07:53 +0000", ["Presidential Actions", "Executive Orders"]),
+            wh_item(900, "Placeholder Nomination", "Wed, 09 Dec 2026 20:00:00 +0000", ["Nominations & Appointments"]),
+        ]))])
+        sink = FakeSink()
+        n = whitehouse.collect(route, sink, None, quiet, now=self.NOW)
+        self.assertEqual(n, 1)
+        self.assertEqual(sink.latest_extra, {"source_ref": "like.wh-*"})
+        row = sink.rows["statements"][0]
+        self.assertEqual(row["source"], "policy_us")
+        self.assertEqual(row["source_ref"], "wh-901")
+        self.assertEqual(row["actor"], "us_gov")
+        self.assertEqual(row["published_at"], "2026-12-09T21:07:53Z")
+        self.assertEqual(row["original_text"], "Placeholder Order & Notice\n\n자리표시 본문")  # 메뉴 · 입력칸은 빠져요
+        self.assertEqual(row["url"], "https://www.whitehouse.gov/test/901/")
+        self.assertEqual(row["role"], "replay")
+
+    def test_pages_until_since(self):
+        def reply(url):
+            if "paged=2" in url:
+                return wh_feed([wh_item(800, "Old", "Mon, 07 Dec 2026 10:00:00 +0000", ["Releases"])])
+            return wh_feed([wh_item(902, "New", "Wed, 09 Dec 2026 10:00:00 +0000", ["Fact Sheets"])])
+
+        route = Router([(whitehouse.FEED_URL, reply)])
+        sink = FakeSink()
+        whitehouse.collect(route, sink, dt.date(2026, 12, 8), quiet, now=self.NOW)
+        self.assertEqual([u for u, _ in route.calls], [whitehouse.FEED_URL, whitehouse.FEED_URL + "?paged=2"])
+        self.assertEqual([r["source_ref"] for r in sink.rows["statements"]], ["wh-902"])
 
 
 class GovInfoTest(unittest.TestCase):
