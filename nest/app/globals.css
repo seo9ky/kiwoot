@@ -64,6 +64,57 @@ body {
   }
 }
 
+/* 공유하기 → SMS 보내기(12/10 동동 요청, HostMenuScreens.tsx의 SmsSent): 메시지가 아래 쓰던 자리에서 제자리로 올라오고, 그 뒤 '전송됨'이 떠요. 움직임을 줄인 기기에서는 바로 다 보여요. */
+@keyframes host-sms-send {
+  from {
+    transform: translateY(46vh) scale(0.92);
+    opacity: 0.3;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes host-sms-sent {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.host-sms-send {
+  transform-origin: 100% 100%;
+  animation: host-sms-send 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.host-sms-sent {
+  animation: host-sms-sent 0.25s ease-out 0.6s both;
+}
+/* 이어서 보낸 글: 입력 줄 쪽에서 짧게 올라와요. */
+@keyframes host-sms-more {
+  from {
+    transform: translateY(48px) scale(0.9);
+    opacity: 0.3;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.host-sms-more {
+  transform-origin: 100% 100%;
+  animation: host-sms-more 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.host-sms-more .host-sms-sent {
+  animation-delay: 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-sms-send,
+  .host-sms-more,
+  .host-sms-sent {
+    animation: none;
+  }
+}
+
 /* 키무새 로딩 화면(12/10 석이 요청, components/KimusaeLoading.tsx). 움직임을 줄인 기기에서는 모두 멈춰요. */
 @keyframes kimu-bob {
   0%, 100% { transform: translateY(0); }
