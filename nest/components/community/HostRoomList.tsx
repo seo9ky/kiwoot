@@ -299,6 +299,39 @@ function RoomList({
   );
 }
 
+// 04 카드 방 줄의 미리보기 채팅. 그 방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청, useRollingLine).
+// 못 읽으면 넘겨받은 글(가장 새 글) 그대로예요.
+function CardPreview({
+  name,
+  nick: lastNick,
+  message: lastMessage,
+  stockId,
+  onOpen,
+}: {
+  name: string;
+  nick: string;
+  message: string;
+  stockId: string;
+  onOpen: () => void;
+}) {
+  const rolling = useRollingLine(stockId);
+  const nick = rolling?.nick ?? lastNick;
+  const message = rolling?.message ?? lastMessage;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${name} 채팅방 열기 · ${lastNick}: ${lastMessage}`}
+      className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
+    >
+      <span key={`${nick}\n${message}`} className="preview-roll flex min-w-0 flex-1 items-center">
+        <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+      </span>
+    </button>
+  );
+}
+
 // 04 '실시간 인기 채팅방' 카드의 몸통: 탭 알약 · 방 세 줄 · '더보기'.
 // 탭을 누르면 방이 바뀌고, 방(방 줄 · 미리보기 채팅)을 누르면 그 종목 채팅방이 열려요.
 export function ChatRoomsBody() {
@@ -383,15 +416,7 @@ export function ChatRoomsBody() {
                 </span>
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setRoom(r)}
-              aria-label={`${r.name} 채팅방 열기 · ${r.nick}: ${r.message}`}
-              className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-left text-[15px] font-normal leading-[1.2] tracking-[-0.3px] active:bg-[#f1f1f5]"
-            >
-              <span className="w-[92px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{r.nick}</span>
-              <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{r.message}</span>
-            </button>
+            <CardPreview name={r.name} nick={r.nick} message={r.message} stockId={r.stockId} onOpen={() => setRoom(r)} />
           </div>
         );
       })}
