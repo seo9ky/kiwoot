@@ -8,6 +8,7 @@ import {
   type SheetMode,
 } from "@/components/ChatSheet";
 import { SignalBoard, type StockRow } from "@/components/SignalBoard";
+import { FreezeSignals } from "@/components/chat/FreezeSignals";
 import { InputBar, type Blocked } from "@/components/chat/InputBar";
 import { BellButton } from "@/components/community/HostControls";
 import { KiwootMenu } from "@/components/KiwootMenu";
@@ -90,6 +91,7 @@ export function NestRoom({
           mode={mode}
           onMode={setMode}
           halfHeight={halfHeight}
+          freezeExtra={<FreezeSignals stocks={stocks} />}
         />
       )}
     </>

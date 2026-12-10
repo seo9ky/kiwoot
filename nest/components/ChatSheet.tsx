@@ -9,6 +9,7 @@ import {
   useState,
   useTransition,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -357,6 +358,7 @@ export function ChatSheet({
   mode,
   onMode,
   halfHeight = null,
+  freezeExtra = null,
 }: {
   nestId: number;
   open: boolean;
@@ -366,6 +368,8 @@ export function ChatSheet({
   onMode: (m: SheetMode) => void;
   // 반쯤 올린 높이(px, 홈 막대 자리 포함). NestRoom이 관련 종목 2종목 아래에 맞춰 재요(12/10). 없으면 SHEET_HEIGHT.half.
   halfHeight?: number | null;
+  // 얼리기 카드 바로 아래에 같이 그릴 것(양쪽 신호 카드, 12/10). 얼어 있는 동안만 보여요.
+  freezeExtra?: ReactNode;
 }) {
   const router = useRouter();
   const [load, setLoad] = useState<"loading" | "ready" | "error" | "no_config">(
@@ -1931,7 +1935,10 @@ export function ChatSheet({
               )}
               {!open && load === "ready" && <ClosedNote text={closedNote} />}
               {showFreezeCard && latestFreeze && (
-                <FreezeCard freeze={latestFreeze} />
+                <>
+                  <FreezeCard freeze={latestFreeze} />
+                  {freezeExtra}
+                </>
               )}
               {showSanctionCard && sanction && (
                 <SanctionCard
