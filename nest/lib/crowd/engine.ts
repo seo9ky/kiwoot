@@ -61,8 +61,11 @@ export const ENGINE = {
   sectorShare: 0.2,
   /** 종목 이름 자리에 넣는 종목: 시가총액 위에서 몇 개 */
   talkStocks: 6,
-  /** 둥지마다 1분에 가상 종목방 글 평균(종목 시트의 종목방 칸 '최근 채팅'이 바뀌게) */
-  roomPerMin: 0.3,
+  /** 열린 둥지의 종목방마다 1분에 가상 글 평균(12/10 동동 요청, 가안). 둥지에 나온 모든 종목방에 넣어요.
+   *  시가총액 위 talkStocks개는 roomPerMin, 나머지는 roomRestPerMin. 전에는 둥지마다 0.3줄을 위 6종목에만 넣어
+   *  방 하나에 20분에 한 줄꼴이었고 나머지 종목방은 글이 없었어요. */
+  roomPerMin: 0.6,
+  roomRestPerMin: 0.25,
   /** 04 '실시간 인기 채팅방'의 종목방(hotRooms)마다 1분에 글 평균. 목록 앞 방일수록 이 위 끝에 가까워요(12/10) */
   hotRoomPerMin: [0.3, 1.2] as const,
   /** 04 종목방마다 글을 쓰는 가상 이용자 무리(이 사이, 방마다 늘 같음) */
@@ -745,20 +748,21 @@ export function planTick(input: TickInput): EngineAction[] {
         });
       }
 
-      // 가상 종목방 글(시가총액 위쪽 종목)
-      const rooms = countOf(rand, ENGINE.roomPerMin * pace);
-      const roomStocks = ranked.slice(0, ENGINE.talkStocks);
-      for (let i = 0; i < rooms; i++) {
-        const stock = roomStocks[Math.floor(rand() * roomStocks.length)];
-        const useName = rand() < 0.5 && book.roomStock.length > 0;
-        const body = useName
-          ? book.fill(book.roomStock[Math.floor(rand() * book.roomStock.length)], { stock: stock.name })
-          : book.roomPlain.length > 0
-            ? book.roomPlain[Math.floor(rand() * book.roomPlain.length)]
-            : null;
-        if (body && book.isShown(body))
-          actions.push({ kind: "room", at: at(), nestId: nest.id, stockId: stock.id, userId: nextUser(), body });
-      }
+      // 가상 종목방 글: 둥지에 나온 모든 종목방에 넣어요(시가총액 위쪽 종목은 더 자주, 12/10 동동 요청)
+      ranked.forEach((stock, k) => {
+        const mean = (k < ENGINE.talkStocks ? ENGINE.roomPerMin : ENGINE.roomRestPerMin) * pace;
+        const rooms = countOf(rand, mean);
+        for (let i = 0; i < rooms; i++) {
+          const useName = rand() < 0.5 && book.roomStock.length > 0;
+          const body = useName
+            ? book.fill(book.roomStock[Math.floor(rand() * book.roomStock.length)], { stock: stock.name })
+            : book.roomPlain.length > 0
+              ? book.roomPlain[Math.floor(rand() * book.roomPlain.length)]
+              : null;
+          if (body && book.isShown(body))
+            actions.push({ kind: "room", at: at(), nestId: nest.id, stockId: stock.id, userId: nextUser(), body });
+        }
+      });
     }
 
     // 하트 · 스크랩(DB가 한 사람 1번을 지켜요. 이미 누른 사람이면 건너뛰어요)
