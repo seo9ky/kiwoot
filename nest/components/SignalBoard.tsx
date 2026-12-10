@@ -2,7 +2,7 @@
 
 import { MoiReward } from "./MoiReward";
 import { NestStockRoom } from "./NestStockRoom";
-import { useRollingLine } from "./community/host-room-data";
+import { pingRoomPresence, useRollingLine } from "./community/host-room-data";
 import {
   useEffect,
   useId,
@@ -801,6 +801,8 @@ function StockRoomCard({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const read = async () => {
       try {
+        // 사람 수는 '지금 참여중'이라 서버에 이 방을 먼저 알려요(DB 변경 48번, host-room-data.ts의 pingRoomPresence).
+        await pingRoomPresence([row.stockId]);
         const { data, error } = await db.rpc("stock_room_brief", {
           p_nest_id: nestId,
           p_stock_id: row.stockId,

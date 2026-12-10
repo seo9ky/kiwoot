@@ -53,12 +53,35 @@ function usePoll<T>(key: string | null, ms: number, load: () => Promise<T | null
   return value && value.key === key ? value.v : null;
 }
 
-/** 종목 id마다 방 요약(글쓴 사람 수 · 가장 새 글). 못 읽으면 null */
+// 종목방 '지금 참여중'(12/10 저녁 석이 요청, DB 변경 48번): 사람 수를 읽기 전에 서버(/api/rooms/presence)에
+// 이 방들을 보내면, 서버가 그 분에 들어와 있는 가상 이용자를 DB에 남기고 stock_room_info()가 최근 2분 안의 사람을 세요.
+// 방마다 30초에 한 번만 보내요(서버도 1분에 한 번만 남겨요). 못 보내도 사람 수는 읽어요.
+const pinged = new Map<string, number>();
+const PING_MS = 30_000;
+export async function pingRoomPresence(ids: readonly string[]): Promise<void> {
+  const now = Date.now();
+  const todo = ids.filter((id) => now - (pinged.get(id) ?? 0) >= PING_MS).slice(0, 20);
+  if (todo.length === 0) return;
+  for (const id of todo) pinged.set(id, now);
+  try {
+    await fetch("/api/rooms/presence", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids: todo }),
+      keepalive: true,
+    });
+  } catch {
+    // 다음 번에 다시 보내요.
+  }
+}
+
+/** 종목 id마다 방 요약(지금 참여중 사람 수 · 가장 새 글). 못 읽으면 null */
 export function useRoomInfo(ids: readonly string[]): Map<string, RoomInfo> | null {
   const key = ids.length > 0 ? ids.join(",") : null;
   return usePoll(key, INFO_MS, async () => {
     const db = getSupabaseBrowser();
     if (!db) return null;
+    await pingRoomPresence(ids);
     const { data, error } = await db.rpc("stock_room_info", { p_stock_ids: ids });
     if (error) return null;
     const info = toRoomInfo(data);
