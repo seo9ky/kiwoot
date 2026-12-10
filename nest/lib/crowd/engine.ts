@@ -64,8 +64,8 @@ export const ENGINE = {
   /** 열린 둥지의 종목방마다 1분에 가상 글 평균(12/10 동동 요청, 가안). 둥지에 나온 모든 종목방에 넣어요.
    *  시가총액 위 talkStocks개는 roomPerMin, 나머지는 roomRestPerMin. 전에는 둥지마다 0.3줄을 위 6종목에만 넣어
    *  방 하나에 20분에 한 줄꼴이었고 나머지 종목방은 글이 없었어요. */
-  roomPerMin: 0.6,
-  roomRestPerMin: 0.25,
+  roomPerMin: 1.2,
+  roomRestPerMin: 0.5,
   /** 04 '실시간 인기 채팅방'의 종목방(hotRooms)마다 1분에 글 평균. 목록 앞 방일수록 이 위 끝에 가까워요(12/10) */
   hotRoomPerMin: [0.3, 1.2] as const,
   /** 04 종목방마다 글을 쓰는 가상 이용자 무리(이 사이, 방마다 늘 같음) */
@@ -748,19 +748,28 @@ export function planTick(input: TickInput): EngineAction[] {
         });
       }
 
-      // 가상 종목방 글: 둥지에 나온 모든 종목방에 넣어요(시가총액 위쪽 종목은 더 자주, 12/10 동동 요청)
+      // 가상 종목방 글: 둥지에 나온 모든 종목방에 넣어요(시가총액 위쪽 종목은 더 자주, 12/10 동동 요청).
+      // 빈도를 바꿔도 다른 활동(하트 · 스크랩)의 순서가 바뀌지 않게 따로 씨앗을 써요.
+      const roomRand = seeded(seedOf(`rooms:${nest.id}:${minute}`));
       ranked.forEach((stock, k) => {
         const mean = (k < ENGINE.talkStocks ? ENGINE.roomPerMin : ENGINE.roomRestPerMin) * pace;
-        const rooms = countOf(rand, mean);
+        const rooms = countOf(roomRand, mean);
         for (let i = 0; i < rooms; i++) {
-          const useName = rand() < 0.5 && book.roomStock.length > 0;
+          const useName = roomRand() < 0.5 && book.roomStock.length > 0;
           const body = useName
-            ? book.fill(book.roomStock[Math.floor(rand() * book.roomStock.length)], { stock: stock.name })
+            ? book.fill(book.roomStock[Math.floor(roomRand() * book.roomStock.length)], { stock: stock.name })
             : book.roomPlain.length > 0
-              ? book.roomPlain[Math.floor(rand() * book.roomPlain.length)]
+              ? book.roomPlain[Math.floor(roomRand() * book.roomPlain.length)]
               : null;
           if (body && book.isShown(body))
-            actions.push({ kind: "room", at: at(), nestId: nest.id, stockId: stock.id, userId: nextUser(), body });
+            actions.push({
+              kind: "room",
+              at: Math.floor(between(roomRand, lo, hi)),
+              nestId: nest.id,
+              stockId: stock.id,
+              userId: nextUser(),
+              body,
+            });
         }
       });
     }
