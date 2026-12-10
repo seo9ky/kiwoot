@@ -259,10 +259,7 @@ function Body() {
             </div>
           ))}
         </div>
-        <div className="flex h-[56px] w-full items-center justify-center gap-[6px] rounded-[16px] bg-[#f2f6ff]">
-          <span className="text-[17px] font-medium leading-[1.2] tracking-[-0.34px] text-[#3f8dfb]">AI시황 보기</span>
-          <Img src={`${A}/icon-ai.svg`} width={18} height={18} className="block size-[18px]" />
-        </div>
+        {/* 피그마의 'AI시황 보기' 버튼(모양만 있던 것)은 12/10 동동 요청으로 뺐어요. */}
       </div>
 
       <div className={`${CARD} gap-[20px] pt-[28px] pb-[22px]`}>
