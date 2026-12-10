@@ -12,6 +12,9 @@ import {
 import { Img } from "@/components/community/Img";
 import {
   dayLabel,
+  dayRangeLabel,
+  pickDay,
+  type DayRange,
   monthGrid,
   NO_FILTER,
   searchSectors,
@@ -156,12 +159,17 @@ export function BoardFilterSheet({
           )}
           {page === "date" && (
             <DateSheet
-              initial={draft.day}
+              initial={
+                draft.dayFrom && draft.dayTo
+                  ? { from: draft.dayFrom, to: draft.dayTo }
+                  : null
+              }
               nestDays={nestDays}
               today={today}
-              onApply={(d) => {
-                if (direct) return onApply({ ...draft, day: d });
-                setDraft({ ...draft, day: d });
+              onApply={(r) => {
+                const next = { ...draft, dayFrom: r?.from ?? null, dayTo: r?.to ?? null };
+                if (direct) return onApply(next);
+                setDraft(next);
                 setPage("main");
               }}
               onClose={back}
@@ -300,16 +308,20 @@ function MainSheet({
       />
       <LinkRow
         title="섹터별 조회"
-        sub="여러 개를 고를 수 있어요"
+        sub="여러 개를 고르면 모두 든 둥지만 보여요"
         value={sectorValue ?? "전체 섹터"}
         active={sectorValue !== null}
         onClick={onSector}
       />
       <LinkRow
         title="날짜별 조회"
-        sub="전체 기간에서 골라요"
-        value={draft.day ? dayLabel(draft.day) : "전체 기간"}
-        active={draft.day !== null}
+        sub="하루 또는 기간을 골라요"
+        value={
+          draft.dayFrom && draft.dayTo
+            ? dayRangeLabel(draft.dayFrom, draft.dayTo)
+            : "전체 기간"
+        }
+        active={draft.dayFrom !== null}
         onClick={onDate}
       />
     </Sheet>
@@ -417,7 +429,7 @@ function SectorSheet({
   return (
     <Sheet
       title="섹터 선택"
-      sub={`${all.length}개 · 여러 개 선택`}
+      sub={`${all.length}개 · 여러 개를 고르면 모두 든 둥지만`}
       label="섹터 선택"
       closeLabel="섹터 선택 닫기"
       onClose={onClose}
@@ -477,7 +489,9 @@ function SectorSheet({
   );
 }
 
-// 11 날짜 선택: 하루를 골라요. 점은 둥지가 열린 날, 테두리는 오늘이에요.
+// 11 날짜 선택: 하루 또는 기간을 골라요(12/10 석이 요청, `pickDay`). 한 날을 누르면 그날 하루, 이어서 다른 날을
+// 누르면 두 날 사이 기간(양 끝 포함), 기간이 있을 때 누르면 새로 하루부터예요. 달을 넘겨 다른 달 날도 고를 수 있어요.
+// 점은 둥지가 열린 날, 테두리는 오늘이에요.
 // 12/10 석이 요청: 달력은 늘 6주 자리라(5주인 달은 빈 줄) 창 높이와 아래 버튼 자리가 달마다 같아요.
 // 2026년 1월 앞으로는 넘어가지 않고(둥지가 2026년 1월 발언부터 있어요), 오늘 뒤 날짜와 2026년 1월 1일 앞 날짜는
 // 고를 수 없어요. 고를 수 없는 날은 흐린 글씨에 취소선, 누르지 못해요(이번 달이 아닌 날의 흐린 글씨보다 더 옅게).
@@ -490,14 +504,14 @@ function DateSheet({
   onApply,
   onClose,
 }: {
-  initial: string | null;
+  initial: DayRange;
   nestDays: ReadonlySet<string>;
   today: string;
-  onApply: (d: string | null) => void;
+  onApply: (r: DayRange) => void;
   onClose: () => void;
 }) {
-  const [picked, setPicked] = useState<string | null>(initial);
-  const start = (initial ?? today).split("-").map(Number);
+  const [picked, setPicked] = useState<DayRange>(initial);
+  const start = (initial?.to ?? today).split("-").map(Number);
   const [ym, setYm] = useState({ y: start[0], m: start[1] });
   const [ty, tm] = today.split("-").map(Number);
   const canNext = ym.y < ty || (ym.y === ty && ym.m < tm);
@@ -517,7 +531,9 @@ function DateSheet({
       closeLabel="날짜 선택 닫기"
       onClose={onClose}
       onReset={() => setPicked(null)}
-      applyText={picked ? `${dayLabel(picked)} 적용` : "전체 기간 적용"}
+      applyText={
+        picked ? `${dayRangeLabel(picked.from, picked.to)} 적용` : "전체 기간 적용"
+      }
       onApply={() => onApply(picked)}
     >
       <div className="flex h-[40px] shrink-0 items-center justify-center gap-[20px]">
@@ -579,7 +595,12 @@ function DateSheet({
         {weeks.map((week) => (
           <div key={week[0].day} className="flex h-[48px]" role="row">
             {week.map((d) => {
-              const sel = d.day === picked;
+              const edge =
+                picked !== null && (d.day === picked.from || d.day === picked.to);
+              const inside =
+                picked !== null && d.day > picked.from && d.day < picked.to;
+              const isRange = picked !== null && picked.from !== picked.to;
+              const sel = edge || inside;
               const isToday = d.day === today;
               const off = d.day > today || d.day < FIRST_DAY;
               const has = !off && nestDays.has(d.day);
@@ -598,13 +619,22 @@ function DateSheet({
                   disabled={off}
                   aria-disabled={off}
                   aria-label={`${dayLabel(d.day)}${off ? ", 고를 수 없음" : ""}${has ? ", 둥지 있음" : ""}${isToday ? ", 오늘" : ""}`}
-                  onClick={() => !off && setPicked(sel ? null : d.day)}
+                  onClick={() => !off && setPicked((p) => pickDay(p, d.day))}
                   className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px] ${off ? "cursor-not-allowed" : ""}`}
                 >
+                  {/* 기간이면 양 끝 사이를 연보라 띠로 이어요(12/10). */}
                   <span
-                    className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${sel ? `${GRADIENT} font-bold text-white` : isToday ? `border-[1.5px] border-[#6a42de] ${dayColor}` : dayColor}`}
+                    className={`flex h-[32px] w-full items-center justify-center ${
+                      isRange && (inside || edge)
+                        ? `bg-[#ece6ff] ${d.day === picked?.from ? "rounded-l-[16px]" : ""} ${d.day === picked?.to ? "rounded-r-[16px]" : ""}`
+                        : ""
+                    }`}
                   >
-                    {d.date}
+                    <span
+                      className={`flex size-[32px] items-center justify-center rounded-[16px] text-[14px] leading-[20px] ${edge ? `${GRADIENT} font-bold text-white` : inside ? "font-bold text-[#6a42de]" : isToday ? `border-[1.5px] border-[#6a42de] ${dayColor}` : dayColor}`}
+                    >
+                      {d.date}
+                    </span>
                   </span>
                   <span className="size-[4px]">
                     {has && (
@@ -636,7 +666,7 @@ function DateSheet({
           height={4}
           className="size-[4px]"
         />
-        점은 둥지가 있던 날이에요. 오늘 뒤의 날은 고를 수 없어요.
+        두 날을 차례로 누르면 기간이에요. 점은 둥지가 있던 날이에요.
       </p>
     </Sheet>
   );

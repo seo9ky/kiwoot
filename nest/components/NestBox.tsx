@@ -19,7 +19,7 @@ import { Img } from "@/components/community/Img";
 import { BellButton } from "@/components/community/HostControls";
 import { KiwootMenu } from "@/components/KiwootMenu";
 import {
-  dayLabel,
+  dayRangeLabel,
   NO_FILTER,
   pageCount,
   pageList,
@@ -354,7 +354,9 @@ function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
           {popup(
             "date",
             "날짜별 조회",
-            filter.day ? dayLabel(filter.day) : null,
+            filter.dayFrom && filter.dayTo
+              ? dayRangeLabel(filter.dayFrom, filter.dayTo)
+              : null,
           )}
           {active > 0 && (
             <>
