@@ -14,6 +14,7 @@ import {
   dressFor,
   feedsFor,
   personaOf,
+  talkPoolOf,
   troublemakersOf,
   hotRoomPoolOf,
   hotRoomRosterOf,
@@ -29,6 +30,9 @@ import {
   CROWD_FLAIRS,
   CROWD_TYPO_KEYS,
   NEST_CASUAL_LINES,
+  NEST_BANMAL_LINES,
+  NEST_SELF_LINES,
+  NEST_THREADS,
   FLAGGED_LINES,
   NEST_LINES,
   NEST_SECTOR_LINES,
@@ -505,4 +509,67 @@ test("관심 종목 이름이 든 글은 그 종목에 관심 있는 사람이 �
     }
   assert.ok(named > 20);
   assert.ok(fans / named > 0.5, `${fans}/${named}`);
+});
+
+// ── 12/10 오후: 존댓말 · 반말 · 혼잣말 · 몇 명이 함께 나누는 대화 ────────────────────────────
+
+const TALKY = { ...REAL, banmal: NEST_BANMAL_LINES, self: NEST_SELF_LINES, threads: NEST_THREADS };
+
+test("사람마다 말하는 방식(존댓말 · 반말 · 혼잣말)이 정해지고, 그 사람의 글은 그 방식 묶음에서 와요", () => {
+  const counts = { polite: 0, banmal: 0, self: 0 };
+  for (const u of USERS) counts[personaOf(u, TALKY).register] += 1;
+  for (const [k, share] of Object.entries(ENGINE.registerShare)) assert.ok(Math.abs(counts[k] / USERS.length - share) < 0.08, `${k} ${counts[k]}`);
+  const nest = nestOf(61);
+  const banmal = new Set(talkPoolOf(nest, NEST_BANMAL_LINES, TALKY));
+  const self = new Set(talkPoolOf(nest, NEST_SELF_LINES, TALKY));
+  const core = (body) => {
+    let b = body;
+    for (const k of CROWD_TYPO_KEYS) if (b.endsWith(k)) b = b.slice(0, -1);
+    return b;
+  };
+  const inPool = (pool, body) => [...pool].some((t) => core(body).includes(t));
+  const seen = { polite: 0, banmal: 0, self: 0 };
+  for (let m = 0; m < 120; m++)
+    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 1, book: TALKY })) {
+      if (a.kind !== "chat" || FLAGGED_TEXTS.has(a.body)) continue;
+      assert.equal(applyRules(a.body).state, "shown", a.body);
+      const reg = personaOf(a.userId, TALKY).register;
+      if (reg === "banmal" && inPool(banmal, a.body)) seen.banmal += 1;
+      if (reg === "self" && inPool(self, a.body)) seen.self += 1;
+      if (reg === "polite" && !inPool(banmal, a.body) && !inPool(self, a.body)) seen.polite += 1;
+    }
+  assert.ok(seen.polite > 50 && seen.banmal > 20 && seen.self > 15, JSON.stringify(seen));
+});
+
+test("대본 대화: 서로 다른 사람들이 대본 순서대로 몇 초 간격으로, 같은 이름으로 말해요", () => {
+  const nest = nestOf(62);
+  let threads = 0;
+  for (let m = 0; m < 600; m++) {
+    const acts = planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 1, book: TALKY }).filter((a) => a.kind === "chat");
+    for (const script of NEST_THREADS) {
+      const first = script[0].text;
+      const starts = acts.filter((a) => {
+        const re = new RegExp("^" + first.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\\{(stock|sector)\\\}|\{(stock|sector)\}/g, ".+") + "$");
+        return re.test(a.body);
+      });
+      for (const s of starts) {
+        threads += 1;
+        // 뒤 마디들이 그 뒤에 차례로 와요(바퀴 끝을 넘으면 거기서 멈춤)
+        let prev = s;
+        const cast = new Map([[0, s.userId]]);
+        for (let k = 1; k < script.length; k++) {
+          const next = acts.find((a) => a.at > prev.at && a.at - prev.at <= ENGINE.threadGapMs[1] + ENGINE.sameUserGapMs && (script[k].text.includes("{") || a.body === script[k].text));
+          if (!next) break;
+          if (cast.has(script[k].who)) assert.equal(next.userId, cast.get(script[k].who), script[k].text);
+          else {
+            assert.ok(![...cast.values()].includes(next.userId), "같은 사람이 두 역을 맡지 않아요");
+            cast.set(script[k].who, next.userId);
+          }
+          prev = next;
+        }
+      }
+    }
+  }
+  // 600분 × 0.08 ≈ 48(연 지 30분 안은 천천히)
+  assert.ok(threads >= 20 && threads <= 90, `대화 ${threads}`);
 });

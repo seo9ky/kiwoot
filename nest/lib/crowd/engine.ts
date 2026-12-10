@@ -28,6 +28,8 @@
 // - 말썽 계정: 서울 날짜마다 무리에서 8명을 골라, 가끔 보통 바퀴에 걸리는 글(FLAGGED_LINES)을 보내요.
 //   둥지 지킴이가 실제 규칙대로 가리고 벌점 · 조치 단계(경고 → 채팅 금지 → 채팅 정지 → 7일 → 임시 이용 정지)를 밟아요.
 //   영구 이용 정지는 운영자가 '임시 이용 정지 검토'에서 정해요.
+// - 말하는 방식(personaOf의 register): 존댓말 · 반말 · 혼잣말. 반말 · 혼잣말인 사람은 그 묶음(NEST_BANMAL_LINES · NEST_SELF_LINES)에서 골라요.
+// - 몇 명이 함께 나누는 대화(NEST_THREADS 대본): 둥지마다 가끔, 서로 다른 2~3명이 몇 초 간격으로 차례로 말해요.
 
 const MINUTE = 60_000;
 
@@ -102,7 +104,14 @@ export const ENGINE = {
   /** 말썽 계정 수(서울 날짜마다 바뀜) · 둥지마다 1분에 걸리는 글을 보낼 몫 */
   troublemakers: 8,
   troublePerMin: 0.012,
+  /** 말하는 방식의 몫(존댓말 · 반말 · 혼잣말, 사람마다 하나) */
+  registerShare: { polite: 0.55, banmal: 0.25, self: 0.2 },
+  /** 대본 대화: 둥지마다 1분에 시작할 몫 · 마디 사이 */
+  threadPerMin: 0.08,
+  threadGapMs: [4_000, 14_000] as const,
 } as const;
+
+export type Register = "polite" | "banmal" | "self";
 
 /** 폭주 장면(기획서 4절): 40초 동안 12~15명이 25~30줄, 같은 글 4~6줄과 걸리는 글 3~4줄 */
 export const BURST = {
@@ -187,6 +196,10 @@ export type EngineBook = {
   flairs?: readonly (readonly string[])[];
   typoKeys?: readonly string[];
   flagged?: readonly string[];
+  /** 반말 · 혼잣말 글(이름 자리 있음)과 대본 대화(lines.ts NEST_BANMAL_LINES · NEST_SELF_LINES · NEST_THREADS). 없으면 모두 존댓말 */
+  banmal?: readonly string[];
+  self?: readonly string[];
+  threads?: readonly (readonly { who: number; text: string }[])[];
 };
 
 /** 둥지의 종목 한 줄. 신호 건수는 받지 않아요(위 '지키는 것') */
@@ -337,10 +350,31 @@ export function presenceOf(nestId: number, roster: readonly string[], minute: nu
 }
 
 /** 가상 이용자 한 사람의 말투(이용자 id가 씨앗이라 늘 같아요). flair는 book.flairs의 번호, interest는 시가총액 위 몇 번째 종목 */
-export function personaOf(userId: string, book: EngineBook): { flair: number; interest: number } {
+export function personaOf(
+  userId: string,
+  book: EngineBook,
+): { flair: number; interest: number; register: Register } {
   const r = seeded(seedOf(`persona:${userId}`));
   const n = book.flairs?.length ?? 0;
-  return { flair: n > 0 ? Math.floor(r() * n) : -1, interest: Math.floor(r() * ENGINE.talkStocks) };
+  const flair = n > 0 ? Math.floor(r() * n) : -1;
+  const interest = Math.floor(r() * ENGINE.talkStocks);
+  const x = seeded(seedOf(`register:${userId}`))();
+  const share = ENGINE.registerShare;
+  const register: Register = x < share.polite ? "polite" : x < share.polite + share.banmal ? "banmal" : "self";
+  return { flair, interest, register };
+}
+
+/** 반말 · 혼잣말 글감: 이름 자리는 그 둥지의 종목 · 섹터를 돌아가며 채워요 */
+export function talkPoolOf(nest: EngineNest, lines: readonly string[], book: EngineBook): string[] {
+  const talk = byMarketCap(nest.stocks).slice(0, ENGINE.talkStocks).map((s) => s.name);
+  const out: string[] = [];
+  lines.forEach((t, k) => {
+    const stock = talk.length > 0 ? talk[k % talk.length] : null;
+    const sector = nest.sectors.length > 0 ? nest.sectors[k % nest.sectors.length] : null;
+    const text = book.fill(t, { stock, sector });
+    if (text && book.isShown(text)) out.push(text);
+  });
+  return [...new Set(out)];
 }
 
 /** 그 사람의 버릇을 붙인 글. 끝말이 이미 있거나 규칙에 걸리면 그대로예요 */
@@ -560,10 +594,19 @@ export function planTick(input: TickInput): EngineAction[] {
       return nextUser();
     };
     const typoKeys = book.typoKeys ?? [];
+    // 반말 · 혼잣말인 사람은 그 묶음에서 골라요(둥지마다 순서를 섞고 앞말 · 끝말을 붙여요. 혼잣말은 앞말 없이).
+    const banmalPool = book.banmal && book.banmal.length > 0 ? talkPoolOf(nest, book.banmal, book) : [];
+    const selfPool = book.self && book.self.length > 0 ? talkPoolOf(nest, book.self, book) : [];
+    const selfBook: EngineBook = { ...book, openers: [""] };
     for (let i = 0; i < chats; i++) {
-      const core = write ? write() : chatAt(nest.id, pool, book, minuteNo * ENGINE.chatSlots + i);
+      const n = minuteNo * ENGINE.chatSlots + i;
+      let core = write ? write() : chatAt(nest.id, pool, book, n);
       if (!core || !book.isShown(core)) continue;
       const userId = speakerFor(core);
+      const { register } = personaOf(userId, book);
+      if (register === "banmal" && banmalPool.length > 0) core = chatAt(nest.id * 31 + 1, banmalPool, book, n) ?? core;
+      else if (register === "self" && selfPool.length > 0) core = chatAt(nest.id * 31 + 2, selfPool, selfBook, n) ?? core;
+      if (!book.isShown(core)) continue;
       let body = book.flairs ? dressFor(core, userId, book, rand) : core;
       if (typoKeys.length > 0 && rand() < ENGINE.typoShare) {
         const typo = `${body}${typoKeys[Math.floor(rand() * typoKeys.length)]}`;
@@ -571,6 +614,36 @@ export function planTick(input: TickInput): EngineAction[] {
       }
       spoke.push(userId);
       actions.push({ kind: "chat", at: chatTime(), nestId: nest.id, userId, body });
+    }
+
+    // 몇 명이 함께 나누는 대화(대본): 들어와 있는 사람 가운데 서로 다른 사람이 몇 초 간격으로 차례로 말해요.
+    if (book.threads && book.threads.length > 0 && rand() < ENGINE.threadPerMin * pace) {
+      const order = shuffled(
+        book.threads.map((_, k) => k),
+        seeded(seedOf(`threads:${nest.id}`)),
+      );
+      const script = book.threads[order[minuteNo % order.length]];
+      const roles = Math.max(...script.map((t) => t.who)) + 1;
+      const cast = shuffled(present.length >= roles ? present : roster, rand).slice(0, roles);
+      const talk = byMarketCap(nest.stocks).slice(0, ENGINE.talkStocks);
+      const slots = {
+        stock: talk.length > 0 ? talk[Math.floor(rand() * talk.length)].name : null,
+        sector: nest.sectors.length > 0 ? nest.sectors[Math.floor(rand() * nest.sectors.length)] : null,
+      };
+      const avgGap = (ENGINE.threadGapMs[0] + ENGINE.threadGapMs[1]) / 2;
+      let t = Math.floor(lo + rand() * Math.max(0, hi - lo - avgGap * (script.length - 1)));
+      if (cast.length === roles) {
+        for (let k = 0; k < script.length; k++) {
+          if (k > 0) t += Math.floor(between(rand, ENGINE.threadGapMs[0], ENGINE.threadGapMs[1]));
+          if (t >= hi) break;
+          const body = book.fill(script[k].text, slots);
+          // 한 마디라도 이름이 없거나 걸리면 그 대화는 거기서 멈춰요(앞뒤가 안 맞는 대화를 남기지 않게).
+          if (!body || !book.isShown(body)) break;
+          const userId = cast[script[k].who];
+          spoke.push(userId);
+          actions.push({ kind: "chat", at: t, nestId: nest.id, userId, body });
+        }
+      }
     }
 
     // 말썽 계정: 가끔 걸리는 글을 보내요(둥지 지킴이가 실제 규칙대로 가리고 조치해요).
