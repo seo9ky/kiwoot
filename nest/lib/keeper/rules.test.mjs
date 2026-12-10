@@ -229,3 +229,12 @@ test("⑤ 같은 글 되풀이: 1분 안에 같은 글이 세 번째부터 가�
   assert.equal(countRepeats(rows, "가나", "다른 글", now), 0);
   assert.equal(countRepeats(rows, "", "여기 사람 있어요?", now), 0);
 });
+
+test("④ 욕설: '애들' · '놈들'을 향한 욕설은 집단을 향한 욕설이에요(12/10)", () => {
+  for (const t of ["채팅방 애들 ㅈㄴ 한심하네", "여기 놈들 다 ㅂㅅ같네", "애들은 ㅅㅂ 왜 저래"]) {
+    assert.equal(applyRules(t).state, "hidden", t);
+    assert.ok(rules(t).includes("abuse_group"), t);
+  }
+  // 욕설이 없으면 그대로예요.
+  for (const t of ["애들 데리고 왔어요", "저 놈들 또 발표만 하네"]) assert.equal(applyRules(t).state, "shown", t);
+});
