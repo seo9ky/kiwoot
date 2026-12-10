@@ -162,11 +162,10 @@ async function closedFactsOrRead(ids: number[]): Promise<ClosedFacts | null> {
 }
 
 // 카드는 브라우저 부품이라 넘기는 값이 그대로 페이지에 실려요(12/10). 카드가 쓰는 것만 남겨요:
-// 보이는 2종목, 그 종목의 투표 결과. 원 안 그림 · 한 줄 요약은 넘기지 않아요(그림은 /nest-thumb/<id>).
+// 보이는 2종목, 그 종목의 투표 결과, 한 줄 요약(12/10 오후부터 카드에 보여요). 원 안 그림은 넘기지 않아요(/nest-thumb/<id>).
 function slim(n: NestBoardItem): NestBoardItem {
   return {
     ...n,
-    oneLine: null,
     thumbnailSvg: null,
     topStocks: n.topStocks.slice(0, BOX_STOCKS),
   };

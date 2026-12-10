@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CountryLabel } from "@/components/community/Flags";
 import { Img } from "@/components/community/Img";
 import { StoryIconView } from "@/components/StoryIconView";
@@ -9,6 +9,7 @@ import { BOX_STOCKS, MIN_CASES } from "@/lib/cases";
 import type { BoardStock, NestBoardItem } from "@/lib/nests";
 import { votePercent } from "@/lib/room";
 import { sectorIcon } from "@/lib/sector-icons";
+import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { stockLogo } from "@/lib/stock-logos";
 import type { StoryRing } from "@/lib/stories";
 import type { TallyRow } from "@/lib/tally";
@@ -17,8 +18,11 @@ import type { TallyRow } from "@/lib/tally";
 const THUMB_VERSION = 1;
 
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
-// 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 섹터 칩(모두, 여러 줄로 감김)
-//       → 관련 종목 칸(시가총액 위 2종목, 종목마다 과거 시그널 · 투표 결과) → 하트 수.
+// 12/10 오후 석이 요청: 05 · 07 둥지 화면을 줄여 넣은 모양으로 바꿨어요. 연보라 바탕 위 흰 칸 둘:
+//   머리(원 · '닫힌 둥지 · 조회수 N' · 나라 · 연 시각) → ① 키무새 게시물 축소판('미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
+//   섹터 칩 한 줄 + 'AI 요약' · 하트 · 책갈피, 남는 높이는 게시물 칸이 가져요) → ② 관련 종목 축소판(2종목 높이 고정)('관련 종목 N' · 위 2종목의 과거 시그널 · 투표 결과).
+//   키무새 이름 줄 · 팔로우 · 원문 보기 · 검색 · 필터 · 머리 줄 · 채팅 입력창은 넣지 않아요.
+// (아래 줄들은 그 전 모양의 기록이에요. 다르면 이 줄이 맞아요.)
 // 참여자 · 모이 수는 12/10 석이 요청으로 뺐어요(닫힌 둥지의 채팅은 보이지 않아서 12/8에 채팅 수를 먼저 뺐어요).
 // 자리 고정(12/10 석이 요청, 첫 쪽 왼쪽 위 카드 기준): 제목은 늘 두 줄 자리(38px), 섹터 칩은 한 줄(22px).
 // 칩이 한 줄에 다 들어가지 않으면 들어가는 만큼만 보이고 나머지는 '+N'으로 줄여요(SectorRow, 섹터 이름은 읽기 글에 다 있어요).
@@ -34,7 +38,7 @@ const BLUE = "#1c4fde";
 const PINK = "#e22d72";
 
 const CHIP =
-  "flex h-[22px] shrink-0 items-center gap-[2px] rounded-[11px] bg-[#f0ebfc] pr-[7px] pl-[5px] text-[11px] font-medium whitespace-nowrap text-[#5b3fd6]";
+  "flex h-[20px] shrink-0 items-center gap-[2px] rounded-[10px] bg-[#f0ebfc] pr-[6px] pl-[4px] text-[10px] font-medium whitespace-nowrap text-[#5b3fd6]";
 
 function Chip({ name }: { name: string }) {
   const icon = sectorIcon(name);
@@ -45,9 +49,9 @@ function Chip({ name }: { name: string }) {
         <img
           src={icon}
           alt=""
-          width={14}
-          height={14}
-          className="size-[14px] shrink-0"
+          width={12}
+          height={12}
+          className="size-[12px] shrink-0"
         />
       )}
       <span>{name}</span>
@@ -92,7 +96,7 @@ function SectorRow({ names }: { names: string[] }) {
   return (
     <div
       ref={boxRef}
-      className="relative mt-[7px] flex h-[22px] shrink-0 gap-[4px] overflow-hidden"
+      className="relative flex h-[20px] shrink-0 gap-[4px] overflow-hidden"
     >
       {names.slice(0, shown).map((s, i) => (
         <span
@@ -110,9 +114,9 @@ function SectorRow({ names }: { names: string[] }) {
                 <img
                   src={sectorIcon(s)!}
                   alt=""
-                  width={14}
-                  height={14}
-                  className="size-[14px] shrink-0"
+                  width={12}
+                  height={12}
+                  className="size-[12px] shrink-0"
                 />
               )}
               <span className="min-w-0 truncate">{s}</span>
@@ -136,6 +140,32 @@ function SectorRow({ names }: { names: string[] }) {
       </div>
     </div>
   );
+}
+
+// 조회수(12/10 오후 석이 요청): DB nest_view_count()가 센 값(DB 변경 38번, 한 사람이 한 둥지에 1). 둥지 화면과 같은 수예요.
+// 카드는 지금 쪽과 양옆 쪽만 그려져서, 그려진 카드만 한 번씩 읽고 이 탭에서 기억해요. 못 읽으면 빼요(지어낸 숫자 금지).
+const viewMemo = new Map<number, number>();
+function useViewCount(nestId: number): number | null {
+  const [views, setViews] = useState<number | null>(viewMemo.get(nestId) ?? null);
+  useEffect(() => {
+    if (viewMemo.has(nestId)) return;
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    let alive = true;
+    void db
+      .rpc("nest_view_count", { p_nest_id: nestId })
+      .then(({ data, error }) => {
+        if (error || data === null || data === undefined) return;
+        const n = Number(data);
+        if (!Number.isFinite(n)) return;
+        viewMemo.set(nestId, n);
+        if (alive) setViews(n);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [nestId]);
+  return views;
 }
 
 export function NestBoxCard({
@@ -166,13 +196,17 @@ export function NestBoxCard({
         })
       : null;
 
+  const views = useViewCount(nest.id);
+  const title = nest.country
+    ? `${nest.country === "KR" ? "한국" : "미국"}, ${nest.title}`
+    : nest.title;
   return (
     <Link
       href={`/nest/${nest.id}`}
-      aria-label={cardLabel(nest, when, likes, stocks, tallyOf, open)}
-      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-white px-[11px] pt-[12px] pb-[10px] tracking-[-0.02em]"
+      aria-label={cardLabel(nest, when, likes, stocks, tallyOf, open, views)}
+      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[#ebe6fb] px-[7px] pt-[9px] pb-[7px] tracking-[-0.02em]"
     >
-      <div className="flex items-center gap-[8px]">
+      <div className="flex h-[40px] shrink-0 items-center gap-[8px] px-[3px]">
         {/* 04와 같은 원(68px)을 40px로 줄여 그려요 */}
         <div className="size-[40px] shrink-0">
           <div className="origin-top-left scale-[0.5882]">
@@ -192,6 +226,7 @@ export function NestBoxCard({
                 className="size-[6px] shrink-0 rounded-full bg-[#6a42de]"
               />
               열린 둥지
+              {views !== null && <ViewCount n={views} />}
             </span>
           ) : (
             <span className="flex items-center gap-[3px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#999]">
@@ -202,25 +237,50 @@ export function NestBoxCard({
                 className="size-[12px] shrink-0"
               />
               닫힌 둥지
+              {views !== null && <ViewCount n={views} />}
             </span>
           )}
-          <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#aaa]">
+          <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#999]">
             <CountryLabel country={nest.country} />
             <span>· {when}</span>
           </span>
         </div>
       </div>
 
-      <p className="mt-[9px] line-clamp-2 h-[38px] text-[14.5px] leading-[19px] font-bold tracking-[-0.03em] break-keep text-[#222]">
-        {nest.title}
-      </p>
+      {/* ① 키무새 게시물 축소판(05 · 07 게시물 카드의 짜임, 12/10 석이 요청). 칸마다 높이를 정해 두어
+          하트 · 책갈피 줄은 늘 게시물 칸 맨 아래(ACTION_BOTTOM)에 와요. 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
+      <div className="mt-[8px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-white px-[9px] pt-[9px] pb-[6px]">
+        <p className="line-clamp-2 max-h-[34px] shrink-0 text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
+          {title}
+        </p>
+        {/* 한 줄 요약: 카드 높이가 허락하는 만큼(최대 4줄). 칩 · 하트 줄은 게시물 칸 맨 아래에 붙어요. */}
+        <p className="mt-[4px] flex min-h-0 flex-1 overflow-hidden text-[10px] leading-[14px] text-[#555]">
+          {nest.oneLine && (
+            <>
+              <span aria-hidden className="w-[9px] shrink-0">
+                •
+              </span>
+              <span className="line-clamp-4 min-w-0 break-keep">
+                {nest.oneLine}
+              </span>
+            </>
+          )}
+        </p>
+        <div className="mt-[6px] flex h-[20px] shrink-0 items-center gap-[4px]">
+          <div className="min-w-0 flex-1">
+            <SectorRow names={nest.sectorNames} />
+          </div>
+          <AiMark />
+        </div>
+        {/* 하트(왼쪽) · 책갈피(오른쪽) 줄 자리: 카드 링크 밖의 버튼이라 NestBox가 이 자리(ACTION_BOTTOM)에 얹어요. */}
+        <div aria-hidden className="mt-[6px] h-[22px] shrink-0" />
+      </div>
 
-      <SectorRow names={nest.sectorNames} />
-
-      <div className="mt-[8px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-[#f8f7fc] px-[8px] pt-[7px] pb-[3px]">
-        <span className="text-[11.5px] leading-[16px] font-bold text-[#222]">
+      {/* ② 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 높이는 2종목에 딱 맞춘 139px(12/10 오후 석이 요청: 아래 빈칸을 줄이고 그만큼 게시물 칸을 키움). */}
+      <div className="mt-[6px] flex h-[139px] shrink-0 flex-col overflow-hidden rounded-[14px] bg-white px-[9px] pt-[7px] pb-[3px]">
+        <span className="text-[12px] leading-[16px] font-bold text-[#222]">
           관련 종목
-          <span className="ml-[2px] text-[#6a42de]">
+          <span className="ml-[3px] text-[#6a42de]">
             {nest.stockCount.toLocaleString("ko-KR")}
           </span>
         </span>
@@ -240,10 +300,38 @@ export function NestBoxCard({
           ))
         )}
       </div>
-
-      {/* 아래 줄 자리: 하트(왼쪽) · 책갈피(오른쪽)는 카드 링크 밖의 버튼이라 NestBox가 이 자리에 얹어요. */}
-      <div aria-hidden className="mt-[8px] h-[22px]" />
     </Link>
+  );
+}
+
+/** 하트 · 책갈피 줄의 아래쪽(카드 아래 끝에서 px): 아래 여백 7 + 관련 종목 칸 139 + 사이 6 + 게시물 칸 아래 여백 6. NestBox가 버튼을 여기에 얹어요. */
+export const ACTION_BOTTOM = 7 + 139 + 6 + 6;
+
+function ViewCount({ n }: { n: number }) {
+  return (
+    <span className="font-normal text-[#aaa]">· 조회수 {n.toLocaleString("ko-KR")}</span>
+  );
+}
+
+// 'AI 요약' 표시(둥지 게시물의 AiBadge를 줄인 것)
+function AiMark() {
+  return (
+    <span className="flex shrink-0 items-center gap-[2px] text-[9px] leading-[12px] whitespace-nowrap text-[#999]">
+      <svg
+        aria-hidden
+        viewBox="0 0 16 16"
+        className="size-[10px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      >
+        <circle cx="8" cy="8" r="6.6" />
+        <path d="M8 4.6v4.2" />
+        <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
+      </svg>
+      AI 요약
+    </span>
   );
 }
 
@@ -387,6 +475,7 @@ function cardLabel(
   stocks: BoardStock[],
   tallyOf: (id: string) => TallyRow | null,
   open = false,
+  views: number | null = null,
 ): string {
   const country =
     nest.country === "KR" ? "한국" : nest.country === "US" ? "미국" : null;
@@ -404,6 +493,7 @@ function cardLabel(
     `${open ? "열린" : "닫힌"} 둥지 ${nest.title}`,
     country,
     `${when} 열림`,
+    views !== null ? `조회수 ${views}` : null,
     nest.sectorNames.length > 0 ? `섹터 ${nest.sectorNames.join(", ")}` : null,
     `관련 종목 ${nest.stockCount}`,
     ...stockText,
