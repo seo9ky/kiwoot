@@ -13,7 +13,7 @@ import unittest
 from datetime import date, datetime, time, timedelta, timezone
 
 from report import reaction
-from report.reaction import Reaction, base_date_for, count_signal, judge, judgement_dates
+from report.reaction import Params, Reaction, base_date_for, count_signal, judge, judgement_dates
 
 ALPHA, BETA, S = 0.001, 1.5, 0.01
 N_DAYS = 200
@@ -99,13 +99,29 @@ class JudgeTest(unittest.TestCase):
 
     def test_skip_same_sector_dates(self):
         stock, idx = build((0.015, 0.015))
+        # 12/10 규칙: 뺀 날만큼 더 과거로 가서 120일을 채워요. 달력은 0번째부터라 수익률은 1~20번째가 더 있어요
         skip20 = {CAL[k] for k in range(21, 41)}
-        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip20).est_days, 100)
-        skip41 = {CAL[k] for k in range(21, 62)}
-        r = judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip41)
+        r = judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip20)
+        self.assertEqual((r.verdict != "insufficient", r.est_days), (True, 120))  # 41~140번째 100일 + 1~20번째 20일
+        skip60 = {CAL[k] for k in range(21, 81)}
+        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip60).est_days, 80)  # 81~140 60일 + 1~20 20일
+        skip61 = {CAL[k] for k in range(21, 82)}
+        r = judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip61)
         self.assertEqual((r.verdict, r.est_days), ("insufficient", 79))
-        skip40 = {CAL[k] for k in range(21, 61)}
-        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip40).est_days, 80)
+
+    def test_extend_stops_at_span(self):
+        # 늘리는 범위를 120거래일로 막으면 처음 규칙(그 앞 120거래일에서 빼기만)과 같아요
+        stock, idx = build((0.015, 0.015))
+        skip20 = {CAL[k] for k in range(21, 41)}
+        old = Params(max_span_days=120)
+        self.assertEqual(judge(stock, idx, CAL, CAL[EVENT], skip_dates=skip20, params=old).est_days, 100)
+
+    def test_no_skip_same_as_before(self):
+        # 뺄 날이 없으면 −139번째부터 −20번째까지 120일 그대로예요
+        stock, idx = build((0.015, 0.015))
+        a = judge(stock, idx, CAL, CAL[EVENT])
+        b = judge(stock, idx, CAL, CAL[EVENT], params=Params(max_span_days=120))
+        self.assertEqual((a.est_days, a.sigma, a.verdict), (b.est_days, b.sigma, b.verdict))
 
     def test_listing_too_short(self):
         stock, idx = build((0.015, 0.015), first=21)  # 기준일 앞 139일
