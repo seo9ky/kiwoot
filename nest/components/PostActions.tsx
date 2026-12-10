@@ -11,6 +11,7 @@ import { saveScrap } from "@/lib/scrap-db";
 // - 하트: DB(nest_likes, DB 변경 22번)에 한 사람 1번, 다시 누르면 취소. 닫힌 둥지도 눌러요(12/8 석이 요청, DB 변경 32번.
 //   32번 전에는 DB가 'closed'로 막아 토스트가 떠요).
 //   수는 DB가 센 값만 써요(nest_like_info). 못 읽으면 수를 빼요.
+//   누르거나 취소하면 스크랩처럼 토스트로 알려 줘요(12/10 석이 요청: '게시물에 공감했어요.' · '공감을 취소했어요.').
 // - 스크랩: 08 카드의 책갈피와 같은 표시예요(브라우저 표시 lib/marks.ts는 09 '스크랩한 둥지만'에 들어가요).
 //   12/10부터 DB(nest_scraps, DB 변경 36번 set_nest_scrap)에도 남기고, 하트처럼 옆에 DB가 센 수를 보여요. 못 읽으면 수를 빼요.
 // - 열린 둥지는 10초마다 하트 · 스크랩 수를 다시 읽어요(nest_live_stats, components/live-stats.ts). 닫힌 둥지는 처음 한 번만.
@@ -148,6 +149,8 @@ export function PostActions({
       setLiked(Boolean(res.liked));
       if (typeof res.likes === "number" || typeof res.likes === "string")
         setLikes(Number(res.likes));
+      // 스크랩처럼 눌렀는지 · 취소했는지 알려 줘요(12/10 석이 요청). DB가 답한 상태로 말해요.
+      setToast(res.liked ? "게시물에 공감했어요." : "공감을 취소했어요.");
     } catch {
       setToast(LIKE_FAIL);
     } finally {
