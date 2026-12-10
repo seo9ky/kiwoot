@@ -175,7 +175,7 @@ function WriteScreen({ onClosed }: { onClosed: () => void }) {
         <div role="alertdialog" aria-modal="true" aria-label="게시글 등록 확인" className="absolute inset-0 z-[2] flex items-center justify-center bg-black/40 px-[30px]">
           <div className="w-full rounded-[24px] bg-white px-[18px] pt-[26px] pb-[18px]">
             <h2 className="text-[19px] leading-[1.3] font-bold text-[#333]">게시글을 등록하시겠습니까?</h2>
-            <p className="mt-[14px] text-[15px] leading-[1.45] text-[#333]">내가 쓴 모든 게시물은 프로필에서 확인 가능해요</p>
+            {/* 실제 앱의 '내가 쓴 모든 게시물은 프로필에서 확인 가능해요' 줄은 12/10 현수 요청으로 뺐어요(글을 남기지 않아 프로필에 나오지 않음) */}
             <div className="mt-[30px] flex gap-[8px]">
               <button type="button" onClick={() => setConfirming(false)} className="h-[50px] w-[76px] shrink-0 rounded-[14px] bg-[#e8e9ec] text-[16px] font-bold text-[#333] active:opacity-70">
                 취소
