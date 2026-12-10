@@ -173,3 +173,15 @@ body {
 .kimu-appear {
   animation: kimu-appear 0.2s ease-out 0.35s both;
 }
+
+/* 종목방 미리보기 채팅(04 방 목록 · 종목 시트의 종목방 칸): 새 글이 오면 아래에서 올라와요(12/10 동동 요청). */
+@keyframes preview-roll {
+  from { transform: translateY(60%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.preview-roll {
+  animation: preview-roll 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-roll { animation: none; }
+}

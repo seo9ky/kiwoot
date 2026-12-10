@@ -7,11 +7,11 @@ import { toQuotes, withQuote, type Quote } from "@/lib/live-quotes";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 04 '실시간 인기 채팅방'과 영웅문S# 종목 채팅방이 가상 종목방 DB를 읽어요(12/10 석이 요청, lib/host-rooms.ts).
-// 방 목록은 15초, 열어 둔 채팅방은 5초마다 다시 읽어요(간격은 가안). 탭이 가려져 있으면 쉬고, 다시 보이면 바로 읽어요.
+// 방 목록 · 열어 둔 채팅방 모두 3초마다(12/10 동동 요청: 밖에서 봐도 미리보기 채팅이 바로 바뀌게. 처음에는 방 목록 15초 · 채팅방 5초였어요) 다시 읽어요(간격은 가안). 탭이 가려져 있으면 쉬고, 다시 보이면 바로 읽어요.
 // 못 읽으면(DB 연결 없음 · 함수 없음) null이라 화면은 lib/demo-community.ts의 값을 그대로 써요.
 
-const INFO_MS = 15_000;
-const LINES_MS = 5_000;
+const INFO_MS = 3_000;
+const LINES_MS = 3_000;
 const QUOTES_MS = 10_000;
 const PAGE = 50;
 

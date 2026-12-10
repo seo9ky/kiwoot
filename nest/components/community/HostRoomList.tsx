@@ -113,9 +113,12 @@ function Logo({ room }: { room: Room }) {
 
 function Preview({ nick, message }: { nick: string; message: string }) {
   return (
-    <span className="flex h-[46px] w-full shrink-0 items-center whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] tracking-[-0.3px]">
-      <span className="w-[98px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
-      <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+    <span className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] tracking-[-0.3px]">
+      {/* 글이 바뀌면(key) 새 글이 아래에서 올라와요(12/10 동동 요청, globals.css의 preview-roll) */}
+      <span key={`${nick}\n${message}`} className="preview-roll flex min-w-0 flex-1 items-center">
+        <span className="w-[98px] shrink-0 overflow-hidden text-ellipsis text-[#999]">{nick}</span>
+        <span className="min-w-0 overflow-hidden text-ellipsis text-[#3e3e3f]">{message}</span>
+      </span>
     </span>
   );
 }

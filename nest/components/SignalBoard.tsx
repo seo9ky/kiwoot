@@ -825,8 +825,13 @@ function StockRoomCard({
       }, 1000);
     };
     window.addEventListener("kiwoot:chat", onChat);
+    // 종목방 글은 둥지 채팅과 따로 올라와요. 시트를 열어 둔 동안 3초마다 다시 읽어 최근 채팅이 바로 바뀌어요(12/10 동동 요청).
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") void read();
+    }, 3000);
     return () => {
       cancelled = true;
+      clearInterval(poll);
       if (timer) clearTimeout(timer);
       window.removeEventListener("kiwoot:chat", onChat);
     };
@@ -885,16 +890,19 @@ function StockRoomCard({
         )}
       </span>
       {brief && (
-        <span className="flex w-full items-center gap-[12px] rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
+        <span className="flex w-full items-center gap-[12px] overflow-hidden rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
           {brief.last ? (
-            <>
+            <span
+              key={`${brief.last.at}\n${brief.last.body}`}
+              className="preview-roll flex min-w-0 flex-1 items-center gap-[12px]"
+            >
               <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
                 {brief.last.nickname}
               </span>
               <span className="min-w-0 flex-1 truncate text-[15px] leading-[20px] text-[#222]">
                 {brief.last.body}
               </span>
-            </>
+            </span>
           ) : (
             <span className="text-[14px] leading-[20px] text-[#999]">
               아직 이 종목 이야기가 없어요
