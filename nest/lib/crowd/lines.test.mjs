@@ -5,6 +5,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   BURST_REPEAT_LINES,
+  CROWD_FLAIRS,
+  CROWD_TYPO_KEYS,
+  EDIT_ADDONS,
+  NEST_CASUAL_LINES,
+  NEST_CHAT_FELT,
+  NEST_CHAT_TAILS,
   FLAGGED_KIND_CATEGORY,
   FLAGGED_LINES,
   NEST_LINES,
@@ -98,6 +104,8 @@ test("화면 문구 검사의 쓰지 않는 말이 들지 않아요", () => {
     ...WITH_SECTOR.flatMap((t) => SECTORS.map((sector) => fillCrowdLine(t, { sector }))),
     ...WITH_STOCK,
     ...FLAGGED_LINES.map((f) => f.text),
+    ...NEST_CASUAL_LINES,
+    ...CROWD_FLAIRS.flat(),
   ];
   for (const text of texts)
     for (const re of patterns) assert.ok(!re.test(text), `${text} ← ${re}`);
@@ -105,7 +113,7 @@ test("화면 문구 검사의 쓰지 않는 말이 들지 않아요", () => {
 
 test("문장에 종목 이름을 직접 적지 않아요(이름은 자리로만 들어가요)", () => {
   const names = STOCKS.map((s) => crowdStockName(s.name).toLowerCase()).filter((n) => [...n].length >= 2);
-  for (const text of [...NORMAL, ...FLAGGED_LINES.map((f) => f.text)]) {
+  for (const text of [...NORMAL, ...NEST_CASUAL_LINES, ...FLAGGED_LINES.map((f) => f.text)]) {
     const low = text.replace(/\{(sector|stock)\}/g, " ").toLowerCase();
     for (const n of names) assert.ok(!low.includes(n), `${text} ⊃ ${n}`);
   }
@@ -136,4 +144,38 @@ test("자리 채우기: 종목 이름 끝 표시는 빼고, 채울 이름이 없
   assert.equal(fillCrowdLine("{stock}도 {sector} 쪽", { stock: "가나다" }), null);
   assert.equal(fillCrowdLine("{sector} 쪽", {}), null);
   assert.equal(fillCrowdLine("원문 먼저 읽고 왔어요"), "원문 먼저 읽고 왔어요");
+});
+
+// ── 12/10 오후: 사람마다 말투 · 일상 글 · 오타 자판 글자 ────────────────────────────
+
+test("일상 글은 규칙을 통과하고, 숫자는 시각 · 횟수 · 날짜만 써요(값 · 비율 · 금액 없음)", () => {
+  assert.equal(new Set(NEST_CASUAL_LINES).size, NEST_CASUAL_LINES.length);
+  const NOT_IN_CASUAL =
+    /매수|매도|사세요|파세요|손절|익절|급등|급락|수익|리딩|상승|하락|실적|매출|이익|보유|존버|%|\$|\d\s*(원|만|억|조|달러)/;
+  for (const t of NEST_CASUAL_LINES) {
+    assert.equal(applyRules(t).state, "shown", t);
+    assert.ok(!NOT_IN_CASUAL.test(t), `${t} ← ${t.match(NOT_IN_CASUAL)?.[0]}`);
+    for (const m of t.matchAll(/\d+/g)) {
+      const after = t.slice(m.index + m[0].length);
+      assert.ok(/^(시|분|번째|번|개째|일차|회)/.test(after), `${t}: 숫자 ${m[0]} 뒤 '${after.slice(0, 3)}'`);
+      assert.ok(m[0].length <= 2, t);
+    }
+    assert.ok(!t.includes("@") && !t.includes("{"), t);
+  }
+  assert.ok(NEST_CASUAL_LINES.some((t) => /\d/.test(t)));
+  assert.ok(NEST_CASUAL_LINES.some((t) => /[A-Za-z]/.test(t)));
+  assert.ok(NEST_CASUAL_LINES.some((t) => /\p{Extended_Pictographic}/u.test(t)));
+});
+
+test("말투 버릇을 붙여도 규칙을 통과하고, 오타 자판 글자로 끝나지 않아요", () => {
+  assert.ok(CROWD_FLAIRS.length >= 4 && CROWD_FLAIRS[0].length === 0);
+  const ends = (t) => CROWD_TYPO_KEYS.some((k) => t.endsWith(k));
+  for (const set of CROWD_FLAIRS)
+    for (const f of set) {
+      assert.ok(!ends(f), f);
+      for (const t of [...NEST_LINES, ...NEST_CASUAL_LINES]) assert.equal(applyRules(`${t}${f}`).state, "shown", `${t}${f}`);
+    }
+  for (const t of [...NORMAL, ...NEST_CASUAL_LINES, ...NEST_CHAT_FELT, ...NEST_CHAT_TAILS, ...EDIT_ADDONS]) assert.ok(!ends(t), t);
+  // 오타 글자를 붙여도 걸리지 않아요(보낸 뒤 엔진이 떼어 고쳐요).
+  for (const k of CROWD_TYPO_KEYS) for (const t of [...NEST_LINES, ...NEST_CASUAL_LINES]) assert.equal(applyRules(`${t}${k}`).state, "shown", `${t}${k}`);
 });

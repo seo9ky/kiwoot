@@ -19,6 +19,15 @@
 //   앞말 · 끝말을 붙여요. 둥지가 열린 뒤 몇 번째 글인지로 고르므로 한 둥지 안에서 같은 글이 다시 나오지 않아요(chatPoolOf).
 // - 엔진이 보낸 가상 채팅 일부는 몇 분 뒤 쓴 사람이 고치거나 지워요(changeFor). 지울 글에는 모이를 주지 않아요.
 // - 하트는 늘었다 줄었다 해요. 열린 둥지는 하트 거두기를 섞고, 닫힌 둥지도 바퀴마다 몇 개를 골라 하트를 더하거나 거둬요.
+//
+// 12/10 오후 석이 요청으로 더한 것(가안): 실제 커뮤니티처럼
+// - 사람마다 말투(personaOf): 끝말 버릇(lines.ts CROWD_FLAIRS) · 관심 종목. 관심 종목 이름이 든 글은 그 종목에 관심 있는 사람이 먼저 써요.
+// - 일상 숫자 · 영어 · 기호 · 이모지가 든 글(NEST_CASUAL_LINES)도 글감에 넣어요.
+// - 채팅 시각은 고르게 흩지 않고 몇 군데에 몰려요(대화가 붙었다 끊겼다).
+// - 오타: 글 끝에 자판 글자 하나를 잘못 붙여 보냈다가 몇 초 뒤 고쳐요. 지운 글 일부는 몇 초 뒤 같은 글로 다시 올려요.
+// - 말썽 계정: 서울 날짜마다 무리에서 8명을 골라, 가끔 보통 바퀴에 걸리는 글(FLAGGED_LINES)을 보내요.
+//   둥지 지킴이가 실제 규칙대로 가리고 벌점 · 조치 단계(경고 → 채팅 금지 → 채팅 정지 → 7일 → 임시 이용 정지)를 밟아요.
+//   영구 이용 정지는 운영자가 '임시 이용 정지 검토'에서 정해요.
 
 const MINUTE = 60_000;
 
@@ -78,6 +87,21 @@ export const ENGINE = {
   deleteDelayMs: [15_000, 3 * MINUTE] as const,
   /** 열린 둥지 하트 거두기(1분 평균) */
   unheartPerMin: 0.12,
+  /** 끝말이 없는 글에 그 사람의 버릇을 붙이는 몫 */
+  flairShare: 0.45,
+  /** 채팅이 몰리는 곳(한 바퀴에 둥지마다 이 사이 개수) · 몰리는 몫 · 퍼짐 */
+  clusters: [1, 3] as const,
+  clusterShare: 0.65,
+  clusterSpreadMs: 7_000,
+  /** 오타를 내고 고치는 몫 · 고치는 때(보낸 뒤) */
+  typoShare: 0.04,
+  typoFixMs: [4_000, 25_000] as const,
+  /** 지운 글을 같은 글로 다시 올리는 몫 · 때(지운 뒤) */
+  repostShare: 0.4,
+  repostDelayMs: [3_000, 15_000] as const,
+  /** 말썽 계정 수(서울 날짜마다 바뀜) · 둥지마다 1분에 걸리는 글을 보낼 몫 */
+  troublemakers: 8,
+  troublePerMin: 0.012,
 } as const;
 
 /** 폭주 장면(기획서 4절): 40초 동안 12~15명이 25~30줄, 같은 글 4~6줄과 걸리는 글 3~4줄 */
@@ -157,6 +181,12 @@ export type EngineBook = {
   tails?: readonly string[];
   /** 고칠 때 덧붙이는 말(lines.ts EDIT_ADDONS). 없으면 고치지 않아요 */
   editAddons?: readonly string[];
+  /** 12/10 오후: 일상 숫자 · 영어 · 기호 · 이모지 글(NEST_CASUAL_LINES), 사람마다 끝말 버릇(CROWD_FLAIRS),
+   *  오타 자판 글자(CROWD_TYPO_KEYS), 말썽 계정이 보내는 걸리는 글(FLAGGED_LINES의 글). 없으면 그 일을 하지 않아요 */
+  casual?: readonly string[];
+  flairs?: readonly (readonly string[])[];
+  typoKeys?: readonly string[];
+  flagged?: readonly string[];
 };
 
 /** 둥지의 종목 한 줄. 신호 건수는 받지 않아요(위 '지키는 것') */
@@ -306,6 +336,28 @@ export function presenceOf(nestId: number, roster: readonly string[], minute: nu
   });
 }
 
+/** 가상 이용자 한 사람의 말투(이용자 id가 씨앗이라 늘 같아요). flair는 book.flairs의 번호, interest는 시가총액 위 몇 번째 종목 */
+export function personaOf(userId: string, book: EngineBook): { flair: number; interest: number } {
+  const r = seeded(seedOf(`persona:${userId}`));
+  const n = book.flairs?.length ?? 0;
+  return { flair: n > 0 ? Math.floor(r() * n) : -1, interest: Math.floor(r() * ENGINE.talkStocks) };
+}
+
+/** 그 사람의 버릇을 붙인 글. 끝말이 이미 있거나 규칙에 걸리면 그대로예요 */
+export function dressFor(body: string, userId: string, book: EngineBook, rand: Rand): string {
+  const { flair } = personaOf(userId, book);
+  const set = flair >= 0 ? book.flairs![flair] : [];
+  if (set.length === 0 || !/[가-힣?]$/.test(body) || rand() >= ENGINE.flairShare) return body;
+  const text = `${body}${set[Math.floor(rand() * set.length)]}`;
+  return book.isShown(text) ? text : body;
+}
+
+/** 그날(서울 날짜)의 말썽 계정 */
+export function troublemakersOf(now: number, users: readonly string[]): string[] {
+  const day = new Date(now + 9 * 60 * MINUTE).toISOString().slice(0, 10);
+  return shuffled(users, seeded(seedOf(`trouble:${day}`))).slice(0, ENGINE.troublemakers);
+}
+
 function gcd(a: number, b: number): number {
   while (b) [a, b] = [b, a % b];
   return a;
@@ -314,7 +366,7 @@ function gcd(a: number, b: number): number {
 /** 둥지의 채팅 글감(앞말 · 끝말 붙이기 전). 순서는 상관없어요(chatAt이 둥지마다 섞어요) */
 export function chatPoolOf(nest: EngineNest, book: EngineBook): string[] {
   const talk = byMarketCap(nest.stocks).slice(0, ENGINE.talkStocks).map((s) => s.name);
-  const pool: string[] = [...book.plain];
+  const pool: string[] = [...book.plain, ...(book.casual ?? [])];
   for (const sector of nest.sectors)
     for (const t of book.sector) {
       const text = book.fill(t, { sector });
@@ -378,12 +430,27 @@ export function chatAt(nestId: number, pool: readonly string[], book: EngineBook
 export function changeFor(
   chat: RecentChat,
   book: EngineBook,
-): { kind: "edit"; at: number; body: string } | { kind: "delete"; at: number } | null {
+):
+  | { kind: "edit"; at: number; body: string }
+  | { kind: "delete"; at: number; repost?: { at: number; body: string } }
+  | null {
   const rand = seeded(seedOf(`change:${chat.id}`));
   const r = rand();
   const posted = Date.parse(chat.at);
-  if (r < ENGINE.deleteShare)
-    return { kind: "delete", at: Math.floor(posted + between(rand, ENGINE.deleteDelayMs[0], ENGINE.deleteDelayMs[1])) };
+  // 오타로 끝에 붙은 자판 글자는 몇 초 뒤 떼어 고쳐요.
+  const keys = book.typoKeys ?? [];
+  if (chat.body && keys.some((k) => chat.body!.endsWith(k))) {
+    const body = chat.body.slice(0, -1);
+    if (book.isShown(body))
+      return { kind: "edit", at: Math.floor(posted + between(rand, ENGINE.typoFixMs[0], ENGINE.typoFixMs[1])), body };
+  }
+  if (r < ENGINE.deleteShare) {
+    const at = Math.floor(posted + between(rand, ENGINE.deleteDelayMs[0], ENGINE.deleteDelayMs[1]));
+    const again = chat.body && rand() < ENGINE.repostShare;
+    return again
+      ? { kind: "delete", at, repost: { at: Math.floor(at + between(rand, ENGINE.repostDelayMs[0], ENGINE.repostDelayMs[1])), body: chat.body! } }
+      : { kind: "delete", at };
+  }
   const addons = book.editAddons ?? [];
   if (r < ENGINE.deleteShare + ENGINE.editShare && chat.body && addons.length > 0) {
     const body = `${chat.body}${addons[Math.floor(rand() * addons.length)]}`;
@@ -473,12 +540,48 @@ export function planTick(input: TickInput): EngineAction[] {
     const write = useCompose ? null : chatWriter(nest, book, rand);
     const minuteNo = Math.max(0, minute - Math.floor(openedAt / MINUTE));
     const spoke: string[] = [];
+    // 대화는 몇 군데에 몰려요(나머지는 고르게).
+    const centers = Array.from({ length: intBetween(rand, ENGINE.clusters[0], ENGINE.clusters[1]) }, at);
+    const chatTime = () => {
+      if (rand() >= ENGINE.clusterShare) return at();
+      const c = centers[Math.floor(rand() * centers.length)];
+      return Math.floor(Math.min(hi - 1, Math.max(lo, c + (rand() - 0.5) * 2 * ENGINE.clusterSpreadMs)));
+    };
+    // 관심 종목 이름이 든 글은 그 종목에 관심 있는 사람이 먼저 써요.
+    const talkNames = byMarketCap(nest.stocks)
+      .slice(0, ENGINE.talkStocks)
+      .map((s) => book.fill("{stock}", { stock: s.name }) ?? s.name);
+    const speakerFor = (body: string) => {
+      const k = talkNames.findIndex((name) => name && body.includes(name));
+      if (k >= 0 && book.flairs) {
+        const fan = who.find((u) => !spoke.includes(u) && personaOf(u, book).interest === k);
+        if (fan) return fan;
+      }
+      return nextUser();
+    };
+    const typoKeys = book.typoKeys ?? [];
     for (let i = 0; i < chats; i++) {
-      const body = write ? write() : chatAt(nest.id, pool, book, minuteNo * ENGINE.chatSlots + i);
-      if (!body || !book.isShown(body)) continue;
-      const userId = nextUser();
+      const core = write ? write() : chatAt(nest.id, pool, book, minuteNo * ENGINE.chatSlots + i);
+      if (!core || !book.isShown(core)) continue;
+      const userId = speakerFor(core);
+      let body = book.flairs ? dressFor(core, userId, book, rand) : core;
+      if (typoKeys.length > 0 && rand() < ENGINE.typoShare) {
+        const typo = `${body}${typoKeys[Math.floor(rand() * typoKeys.length)]}`;
+        if (book.isShown(typo)) body = typo;
+      }
       spoke.push(userId);
-      actions.push({ kind: "chat", at: at(), nestId: nest.id, userId, body });
+      actions.push({ kind: "chat", at: chatTime(), nestId: nest.id, userId, body });
+    }
+
+    // 말썽 계정: 가끔 걸리는 글을 보내요(둥지 지킴이가 실제 규칙대로 가리고 조치해요).
+    if (book.flagged && book.flagged.length > 0 && rand() < ENGINE.troublePerMin * scale * span) {
+      const inRoster = new Set(roster);
+      const bad = troublemakersOf(now, users).filter((u) => inRoster.has(u));
+      if (bad.length > 0) {
+        const userId = bad[Math.floor(rand() * bad.length)];
+        spoke.push(userId);
+        actions.push({ kind: "chat", at: at(), nestId: nest.id, userId, body: book.flagged[Math.floor(rand() * book.flagged.length)] });
+      }
     }
 
     // 투표: 시가총액 위쪽 종목일수록 많이. 오른다 비율은 둥지 · 종목마다 무작위(신호를 읽지 않음)
@@ -551,6 +654,12 @@ export function planTick(input: TickInput): EngineAction[] {
       if (change.kind === "edit")
         actions.push({ kind: "edit", at: change.at, nestId: c.nestId, messageId: c.id, userId: c.userId, body: change.body });
       else actions.push({ kind: "delete", at: change.at, nestId: c.nestId, messageId: c.id, userId: c.userId });
+    }
+    // 지운 글 일부는 몇 초 뒤 같은 글로 다시 올려요(오타 자판 글자는 떼고). 지운 바퀴와 다른 바퀴일 수도 있어요.
+    const again = change?.kind === "delete" ? change.repost : undefined;
+    if (again && inTick(again.at, closesAt)) {
+      const body = (book.typoKeys ?? []).some((k) => again.body.endsWith(k)) ? again.body.slice(0, -1) : again.body;
+      if (book.isShown(body)) actions.push({ kind: "chat", at: again.at, nestId: c.nestId, userId: c.userId, body });
     }
     // 지울 글에는 모이를 주지 않아요.
     if (change?.kind === "delete") continue;

@@ -14,6 +14,8 @@ import { judgeText, verdict } from "@/lib/keeper/verdict";
 import { CHANNEL_EVENTS, type ChatLine, type SanctionEvent } from "@/lib/chat-types";
 import {
   BURST_REPEAT_LINES,
+  CROWD_FLAIRS,
+  CROWD_TYPO_KEYS,
   EDIT_ADDONS,
   FLAGGED_LINES,
   NEST_CHAT_DID,
@@ -21,6 +23,7 @@ import {
   NEST_CHAT_OPENERS,
   NEST_CHAT_TAILS,
   NEST_CHAT_WHEN,
+  NEST_CASUAL_LINES,
   NEST_LINES,
   NEST_SECTOR_LINES,
   NEST_STOCK_LINES,
@@ -109,6 +112,11 @@ const BOOK: EngineBook = {
   openers: NEST_CHAT_OPENERS,
   tails: NEST_CHAT_TAILS,
   editAddons: EDIT_ADDONS,
+  // 12/10 오후(가안): 사람마다 말투 · 일상 글 · 오타 고치기 · 말썽 계정의 걸리는 글
+  casual: NEST_CASUAL_LINES,
+  flairs: CROWD_FLAIRS,
+  typoKeys: CROWD_TYPO_KEYS,
+  flagged: FLAGGED_LINES.map((l) => l.text),
 };
 
 const sleepUntil = (at: number) =>
@@ -504,7 +512,8 @@ async function runAction(
         return;
       }
       summary.chats += 1;
-      if (out.state === "shown" || out.state === "partly_masked")
+      // 보통 글만 모이 · 고치기 · 지우기 대상으로 기억해요(말썽 계정의 일부 가린 글에는 모이를 주지 않게).
+      if (out.state === "shown")
         posted.push({ id: out.id, nestId: a.nestId, userId: a.userId, at: out.createdAt, body: a.body });
       else summary.hidden += 1;
       return;

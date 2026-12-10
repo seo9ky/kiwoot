@@ -11,7 +11,10 @@ import {
   chatAt,
   chatPoolOf,
   clampScale,
+  dressFor,
   feedsFor,
+  personaOf,
+  troublemakersOf,
   hotRoomPoolOf,
   hotRoomRosterOf,
   nestPace,
@@ -23,6 +26,9 @@ import {
 } from "./engine.ts";
 import {
   BURST_REPEAT_LINES,
+  CROWD_FLAIRS,
+  CROWD_TYPO_KEYS,
+  NEST_CASUAL_LINES,
   FLAGGED_LINES,
   NEST_LINES,
   NEST_SECTOR_LINES,
@@ -370,4 +376,133 @@ test("04 종목방: 같은 분은 늘 같은 계획, 방이 없으면 아무것�
   const input = { now: NOW, nests: [], users: USERS, recent: [], scale: 1, book: FULL, hotRooms: HOT };
   assert.deepEqual(planHotRooms(input), planHotRooms(input));
   assert.deepEqual(planHotRooms({ ...input, hotRooms: [] }), []);
+});
+
+// ── 12/10 오후: 실제 커뮤니티처럼(말투 · 몰리는 대화 · 오타 고치기 · 다시 올리기 · 말썽 계정) ──────────────
+
+const REAL = {
+  ...FULL,
+  casual: NEST_CASUAL_LINES,
+  flairs: CROWD_FLAIRS,
+  typoKeys: CROWD_TYPO_KEYS,
+  flagged: FLAGGED_LINES.map((l) => l.text),
+};
+const FLAGGED_TEXTS = new Set(REAL.flagged);
+
+test("사람마다 말투가 늘 같고, 버릇은 그 사람 묶음에서만 붙어요", () => {
+  const seen = new Set();
+  for (const u of USERS) {
+    const p = personaOf(u, REAL);
+    assert.deepEqual(p, personaOf(u, REAL));
+    assert.ok(p.flair >= 0 && p.flair < CROWD_FLAIRS.length);
+    assert.ok(p.interest >= 0 && p.interest < ENGINE.talkStocks);
+    seen.add(p.flair);
+  }
+  assert.equal(seen.size, CROWD_FLAIRS.length);
+  let i = 0;
+  const rand = () => ((i = (i * 9301 + 49297) % 233280) / 233280);
+  for (const u of USERS.slice(0, 60)) {
+    const set = CROWD_FLAIRS[personaOf(u, REAL).flair];
+    for (let k = 0; k < 10; k++) {
+      const out = dressFor("원문부터 읽어 봤는데 볼 게 꽤 많네요", u, REAL, rand);
+      const tail = out.slice("원문부터 읽어 봤는데 볼 게 꽤 많네요".length);
+      assert.ok(tail === "" || set.includes(tail), `${u}: ${tail}`);
+      assert.ok(isShown(out));
+    }
+  }
+});
+
+test("보통 바퀴의 채팅은 몰렸다 끊기고, 일상 글 · 버릇 · 오타가 섞여요", () => {
+  const nests = [nestOf(31), nestOf(32), nestOf(33)];
+  let chats = 0;
+  let casual = 0;
+  let typo = 0;
+  let close = 0;
+  for (let m = 0; m < 240; m++) {
+    const acts = planTick({ now: NOW + m * MIN, nests, users: USERS, recent: [], scale: 1, book: REAL });
+    for (const n of nests) {
+      const at = acts.filter((a) => a.kind === "chat" && a.nestId === n.id && !FLAGGED_TEXTS.has(a.body)).map((a) => a.at).sort((x, y) => x - y);
+      for (let k = 1; k < at.length; k++) if (at[k] - at[k - 1] < 5_000) close += 1;
+    }
+    for (const a of acts) {
+      if (a.kind !== "chat" || FLAGGED_TEXTS.has(a.body)) continue;
+      chats += 1;
+      assert.equal(applyRules(a.body).state, "shown", a.body);
+      if (NEST_CASUAL_LINES.some((t) => a.body.includes(t))) casual += 1;
+      if (CROWD_TYPO_KEYS.some((k) => a.body.endsWith(k))) typo += 1;
+    }
+  }
+  assert.ok(casual > 0, "일상 글");
+  assert.ok(typo / chats > 0.02 && typo / chats < 0.07, `오타 몫 ${typo / chats}`);
+  // 고르게 흩으면 50초에 4줄일 때 5초 안에 붙는 짝은 드물어요. 몰리면 많아요.
+  assert.ok(close / chats > 0.35, `붙은 짝 ${close / chats}`);
+});
+
+test("오타 낸 글은 몇 초 뒤 자판 글자를 떼어 고치고, 지운 글 일부는 같은 글로 다시 올려요", () => {
+  const typo = { id: 77, nestId: 11, userId: USERS[3], at: new Date(NOW).toISOString(), body: "원문 먼저 읽고 왔어요ㅇ" };
+  const fix = changeFor(typo, REAL);
+  assert.equal(fix?.kind, "edit");
+  assert.equal(fix.body, "원문 먼저 읽고 왔어요");
+  assert.ok(fix.at >= NOW + ENGINE.typoFixMs[0] && fix.at <= NOW + ENGINE.typoFixMs[1]);
+  let deletes = 0;
+  let reposts = 0;
+  for (let id = 1; id <= 6000; id++) {
+    const c = changeFor({ id, nestId: 11, userId: USERS[id % 300], at: new Date(NOW).toISOString(), body: "원문 먼저 읽고 왔어요" }, REAL);
+    if (c?.kind !== "delete") continue;
+    deletes += 1;
+    if (c.repost) {
+      reposts += 1;
+      assert.equal(c.repost.body, "원문 먼저 읽고 왔어요");
+      assert.ok(c.repost.at >= c.at + ENGINE.repostDelayMs[0] && c.repost.at <= c.at + ENGINE.repostDelayMs[1]);
+    }
+  }
+  assert.ok(reposts > 0 && Math.abs(reposts / deletes - ENGINE.repostShare) < 0.15, `${reposts}/${deletes}`);
+  // 다시 올리는 글은 쓴 사람이 그 바퀴 안에 보내요.
+  const chats = Array.from({ length: 3000 }, (_, i) => ({ id: 20000 + i, nestId: 11, userId: rosterOf(11, USERS)[i % 50], at: new Date(NOW - 150_000).toISOString(), body: "원문 먼저 읽고 왔어요" }));
+  const acts = tick([nestOf(11)], { recent: chats, book: REAL });
+  const again = acts.filter((a) => a.kind === "chat" && a.body === "원문 먼저 읽고 왔어요");
+  assert.ok(again.length > 0);
+  for (const a of again) assert.ok(a.at >= NOW && a.at < NOW + ENGINE.windowMs);
+});
+
+test("말썽 계정: 날마다 8명, 가끔 걸리는 글을 보내고 그 둥지 무리 안에서만 보내요", () => {
+  const today = troublemakersOf(NOW, USERS);
+  assert.equal(today.length, ENGINE.troublemakers);
+  assert.deepEqual(today, troublemakersOf(NOW + 3 * HOUR, USERS));
+  assert.notDeepEqual(today, troublemakersOf(NOW + 24 * HOUR, USERS));
+  const nests = Array.from({ length: 10 }, (_, i) => nestOf(40 + i));
+  let flagged = 0;
+  for (let m = 0; m < 300; m++) {
+    const acts = planTick({ now: NOW + m * MIN, nests, users: USERS, recent: [], scale: 1, book: REAL });
+    for (const a of acts) {
+      if (a.kind !== "chat" || !FLAGGED_TEXTS.has(a.body)) continue;
+      flagged += 1;
+      assert.ok(troublemakersOf(NOW + m * MIN, USERS).includes(a.userId));
+      assert.ok(rosterOf(a.nestId, USERS).includes(a.userId));
+      assert.notEqual(applyRules(a.body).state, "shown");
+    }
+  }
+  // 둥지 10개 × 300분 × 0.012 ≈ 36(무리에 말썽 계정이 없는 둥지는 빠져요)
+  assert.ok(flagged >= 10 && flagged <= 60, `걸리는 글 ${flagged}`);
+  // 묶음을 넘기지 않으면 보내지 않아요(폭주 장면 밖에서는 보통 글만이던 예전 그대로).
+  for (let m = 0; m < 60; m++)
+    for (const a of planTick({ now: NOW + m * MIN, nests, users: USERS, recent: [], scale: 1, book: FULL }))
+      if (a.kind === "chat") assert.equal(applyRules(a.body).state, "shown");
+});
+
+test("관심 종목 이름이 든 글은 그 종목에 관심 있는 사람이 쓰는 일이 많아요", () => {
+  const nest = nestOf(51);
+  const talk = nest.stocks.slice(0, ENGINE.talkStocks).map((s) => fillCrowdLine("{stock}", { stock: s.name }));
+  let named = 0;
+  let fans = 0;
+  for (let m = 0; m < 300; m++)
+    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 1, book: REAL })) {
+      if (a.kind !== "chat") continue;
+      const k = talk.findIndex((n) => a.body.includes(n));
+      if (k < 0) continue;
+      named += 1;
+      if (personaOf(a.userId, REAL).interest === k) fans += 1;
+    }
+  assert.ok(named > 20);
+  assert.ok(fans / named > 0.5, `${fans}/${named}`);
 });
