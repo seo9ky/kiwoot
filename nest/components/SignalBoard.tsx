@@ -121,6 +121,15 @@ export function SignalBoard({
   const [selected, setSelected] = useState<StockRow | null>(null);
   const [room, setRoom] = useState<StockRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // 투표 모이 안내(12/10 석이 요청, 노션 6절): 둥지마다 처음 한 표에 DB 트리거(votes_moi, DB 변경 43번)가 모이 1개를 줘요.
+  // 화면은 투표 앞뒤로 my_moi()의 'vote' 수를 읽어, 늘었을 때만 '투표 모이 1개를 받았어요 · 내 모이 N'을 2.4초 띄워요.
+  // 수는 DB가 센 값 그대로예요. 43번 전이거나 못 읽으면 안내 없이 투표만 돼요.
+  const [voteMoi, setVoteMoi] = useState<number | null>(null);
+  useEffect(() => {
+    if (voteMoi === null) return;
+    const t = setTimeout(() => setVoteMoi(null), 2400);
+    return () => clearTimeout(t);
+  }, [voteMoi]);
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -193,6 +202,7 @@ export function SignalBoard({
           setNotice(NICKNAME_TEXT[prof.code]);
           return;
         }
+        const before = await readMoi(db);
         const { data, error } = await db.rpc("cast_vote", {
           p_nest_id: nestId,
           p_stock_id: stockId,
@@ -217,6 +227,10 @@ export function SignalBoard({
         }
         markJoined(nestId); // 08 조회의 '참여한 둥지만'(이 브라우저에만)
         setNotice(null);
+        if (before) {
+          const after = await readMoi(db);
+          if (after && after.vote > before.vote) setVoteMoi(after.total);
+        }
         setTally((prev) => ({
           ...prev,
           [stockId]: {
@@ -477,6 +491,16 @@ export function SignalBoard({
             rowRef.current?.focus();
           }}
         />
+      )}
+      {voteMoi !== null && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-[120px] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-[8px] whitespace-nowrap rounded-[20px] bg-[#222]/85 px-[16px] py-[10px] text-[14px] text-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/figma/06/icon-moi.svg" alt="" draggable={false} className="size-[18px]" />
+          투표 모이 1개를 받았어요 · 내 모이 {voteMoi.toLocaleString("ko-KR")}
+        </div>
       )}
     </>
   );
@@ -1367,4 +1391,18 @@ function SignalCell({ row }: { row: StockRow }) {
       </span>
     </span>
   );
+}
+
+// 내 모이(my_moi(), DB 변경 41 · 43번): 투표로 받은 수와 합계. 못 읽으면 null.
+async function readMoi(
+  db: NonNullable<ReturnType<typeof getSupabaseBrowser>>,
+): Promise<{ vote: number; total: number } | null> {
+  try {
+    const { data, error } = await db.rpc("my_moi");
+    const m = data as { vote?: unknown; total?: unknown } | null;
+    if (error || !m || typeof m.vote !== "number" || typeof m.total !== "number") return null;
+    return { vote: m.vote, total: m.total };
+  } catch {
+    return null;
+  }
 }
