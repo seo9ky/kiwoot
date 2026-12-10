@@ -9,6 +9,7 @@ import {
   FREE_AVATARS,
   birdAvatar,
   chatTime,
+  closeText,
   leftLabel,
   leftClock,
   parseNestId,
@@ -228,4 +229,20 @@ test("agoLabel: 열린 둥지 게시물의 '몇 전' 시각", () => {
   assert.equal(agoLabel(at, t + 60 * 60_000), "1시간 전");
   assert.equal(agoLabel(at, t + (5 * 60 + 59) * 60_000), "5시간 전");
   assert.equal(agoLabel(at, t + 24 * 3600_000), "1일 전");
+});
+
+test("종목방 칸 종가: 국내는 원, 해외는 달러 값 그대로예요", () => {
+  // 값은 지어낸 숫자예요(실제 시세 아님)
+  assert.equal(closeText(205500, true), "205,500원");
+  assert.equal(closeText(1234000, true), "1,234,000원");
+  assert.equal(closeText(987, true), "987원");
+  // 해외: 둘째 자리까지 0으로 채우고, DB에 있는 넷째 자리까지는 그대로
+  assert.equal(closeText(123.45, false), "$123.45");
+  assert.equal(closeText(87.5, false), "$87.50");
+  assert.equal(closeText(250, false), "$250.00");
+  assert.equal(closeText(9.875, false), "$9.875");
+  assert.equal(closeText(0.0345, false), "$0.0345");
+  assert.equal(closeText(1234.56, false), "$1,234.56");
+  // 해외 값에는 '원'을 붙이지 않아요
+  assert.ok(!closeText(123.45, false).includes("원"));
 });
