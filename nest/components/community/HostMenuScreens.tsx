@@ -399,8 +399,8 @@ function AlertToggles({ data, onHistory, onSave }: { data: typeof ALERT_KR; onHi
 // ── 화면 공유 → 공유하기 ───────────────────────────────────────
 // 카카오톡 · SMS 두 가지만 있어요(실제 앱의 '더보기'는 동동 요청으로 뺌).
 // 카카오톡: 휴대폰이 묻는 창 모양('열려고 합니다' · 취소/열기)이 뜨고, '취소'는 닫혀요. '열기'는 아래 KakaoLaunch(흉내)예요. 다른 앱을 열지 않아요.
-// SMS: 새 메시지 창 모양이 뜨고, 닫기만 돼요(문자를 쓰거나 보내지 않아요). 붙는 그림 자리는 화면 모양의 회색 칸이에요.
-type ShareStep = "pick" | "kakao" | "sms" | "launch";
+// SMS: 새 메시지 창 모양이 뜨고, '받는 사람'을 쓰고 보내기 화살표를 누르면 보낸 화면(SmsSent)으로 넘어가요. 문자를 실제로 보내지 않아요. 붙는 그림 자리는 화면 모양의 회색 칸이에요.
+type ShareStep = "pick" | "kakao" | "sms" | "launch" | "sent";
 
 function AppIcon({ kind, size }: { kind: "kakao" | "sms"; size: number }) {
   return (
@@ -492,9 +492,220 @@ function KakaoLaunch({ close }: { close: () => void }) {
   );
 }
 
+// 붙는 화면 그림 자리(12/10 동동 요청: 회색 칸 대신 글이 보이게): 03 영웅문S# 홈(해외)의 윗부분을 작게 그려요.
+// 동동이 준 캡처의 짜임 · 글(애프터마켓 · 미국주식 거래시간 연장 · 로그인하고 내 자산 확인하기 · 서비스 둘러보기 · 지금 이 순간)을
+// 코드로 옮긴 것이고, 실제 화면을 찍은 그림은 쓰지 않아요. 값(시세 · 금액)은 없어요. 아이콘은 단순한 도형이에요.
+function SharePreview() {
+  const row = (color: string, title: string, desc: string) => (
+    <span className="flex items-center gap-[7px]">
+      <span className="size-[13px] shrink-0 rounded-[3px]" style={{ background: color }} />
+      <span className="flex min-w-0 flex-col gap-[2px]">
+        <span className="flex items-center gap-[3px] text-[9.5px] leading-[1.2] font-medium text-[#222]">
+          {title}
+          <span className="flex size-[9px] items-center justify-center rounded-full bg-[#d6336c] text-[6px] leading-none font-bold text-white">N</span>
+        </span>
+        <span className="truncate text-[7px] leading-[1.2] text-[#9a9aa0]">{desc}</span>
+      </span>
+    </span>
+  );
+  return (
+    <div aria-hidden className="flex flex-col gap-[7px] overflow-hidden rounded-[14px] bg-[#f1effd] px-[10px] pt-[8px]">
+      <span className="flex items-center justify-between gap-[6px]">
+        <span className="flex min-w-0 items-center gap-[4px]">
+          <span className="flex h-[13px] w-[26px] shrink-0 items-center justify-end rounded-[7px] bg-[#e2e0ee] pr-[1px]">
+            <span className="size-[11px] rounded-full bg-[linear-gradient(180deg,#3c5aa8_0%,#3c5aa8_45%,#e0485a_45%,#e0485a_100%)]" />
+          </span>
+          <span className="size-[3px] shrink-0 rounded-full bg-[#b58be8]" />
+          <span className="truncate text-[7.5px] leading-[1.2] font-medium text-[#222]">애프터마켓</span>
+        </span>
+        <span className="shrink-0 rounded-[3px] bg-[#e6dcfa] px-[2px] text-[7.5px] leading-[1.3] font-bold text-[#6a3fd0]">미국주식 거래시간 연장</span>
+      </span>
+      <span className="flex h-[40px] items-center justify-center gap-[6px] rounded-[12px] bg-white">
+        <span className="relative size-[14px] shrink-0 rounded-[5px] bg-[#d9d9de]">
+          <span className="absolute -right-[2px] -bottom-[2px] size-[8px] rounded-full border-[1.5px] border-solid border-[#6a3fd0] bg-white" />
+        </span>
+        <span className="text-[9px] leading-[1.2] font-medium text-[#222]">로그인하고 내 자산 확인하기 &gt;</span>
+      </span>
+      <span className="flex flex-col gap-[9px] rounded-[12px] bg-white px-[10px] py-[11px]">
+        <span className="text-[10.5px] leading-[1.2] font-bold text-[#222]">서비스 둘러보기</span>
+        {row("#4fbf93", "오늘의 주문", "매도·매수주문을 한화면에서 빠르게!")}
+        <span className="h-px w-full bg-[#eeeef2]" />
+        {row("#c9d3e6", "투자정보", "실시간 주요 뉴스와 투자정보를 한번에!")}
+      </span>
+      <span className="flex items-center justify-between rounded-t-[12px] bg-white px-[10px] pt-[11px] pb-[5px]">
+        <span className="text-[10.5px] leading-[1.2] font-bold text-[#222]">지금 이 순간</span>
+        <svg viewBox="0 0 24 24" className="block size-[9px]" fill="none" stroke="#888" strokeWidth="2.4" strokeLinecap="round">
+          <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
+// SMS 보낸 화면(12/10 동동 요청, 동동이 준 캡처의 짜임): 보내기 화살표를 누르면 대화 화면 모양으로 넘어가고,
+// 붙인 화면 칸과 파란 말풍선이 아래(쓰던 자리)에서 제자리로 올라와요(0.5초, globals.css의 host-sms-send).
+// 올라온 뒤 말풍선 아래에 '전송됨'이 떠요. 모두 이 창 안에서 그린 흉내라 실제 문자는 보내지 않고, 받는 사람도 저장하지 않아요.
+// 휴대폰 문자 앱의 이름 · 로고는 옮기지 않았어요. 뒤로를 누르면 영웅문S#으로 돌아와요.
+function SmsSent({ names, time, close }: { names: string[]; time: string; close: () => void }) {
+  const first = names[0] ?? "";
+  const title = names.length > 1 ? `${first} 외 ${names.length - 1}명` : first;
+  // 이어서 보낸 글(12/10 동동 요청): 아래 입력 줄에 쓰고 화살표 · Enter를 누르면 파란 말풍선으로 붙어요.
+  // 이 화면을 보는 동안만 기억하고 어디에도 저장하거나 보내지 않아요.
+  const [more, setMore] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const ready = text.trim().length > 0;
+  const sendMore = () => {
+    const line = text.trim();
+    if (!line) return;
+    setMore((m) => [...m, line]);
+    setText("");
+  };
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [more.length]);
+  return (
+    <div className="absolute inset-0 flex flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)]">
+      <div className="relative flex h-[112px] w-full shrink-0 flex-col items-center justify-end">
+        <button type="button" onClick={close} aria-label="닫고 영웅문S#으로 돌아가기" className="absolute top-[12px] left-[16px] flex h-[44px] w-[56px] items-center justify-center rounded-[22px] border border-solid border-[#e3e3e8] bg-white shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)] active:opacity-70">
+          <svg aria-hidden viewBox="0 0 24 24" className="block size-[22px]" fill="none">
+            <path d="M15 5l-7 7 7 7" stroke="#111" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <span aria-hidden className="flex size-[58px] items-center justify-center rounded-full bg-gradient-to-b from-[#a9b4d8] to-[#7e86bd] text-[26px] leading-none font-bold text-white">
+          {Array.from(first)[0]}
+        </span>
+        <h2 className="-mt-[6px] max-w-[70%] truncate rounded-[16px] border border-solid border-[#e9e9ee] bg-white px-[14px] py-[5px] text-[15px] leading-[1.2] font-bold text-[#111] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.06)]">{title}</h2>
+      </div>
+      <p className="mt-[22px] shrink-0 text-center text-[12px] leading-[1.4] text-[#8e8e93]">
+        문자 메시지
+        <br />
+        (오늘) {time}
+      </p>
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col items-end gap-[6px] overflow-y-auto px-[16px] pt-[14px] pb-[8px]">
+        <div className="host-sms-send flex w-[64%] flex-col items-end gap-[6px]">
+          <div className="w-full">
+            <SharePreview />
+          </div>
+          <span className="rounded-[20px] rounded-br-[6px] bg-[#3b96f7] px-[16px] pt-[10px] pb-[26px] text-[17px] leading-[1.3] text-white">영웅문S#_홈</span>
+          {more.length === 0 && (
+            <span role="status" className="host-sms-sent pr-[4px] text-[11px] leading-[1.2] text-[#8e8e93]">
+              전송됨
+            </span>
+          )}
+        </div>
+        {more.map((line, i) => (
+          <div key={i} className="host-sms-more flex max-w-[78%] flex-col items-end gap-[6px]">
+            <span className="rounded-[20px] rounded-br-[6px] bg-[#3b96f7] px-[16px] py-[9px] text-[17px] leading-[1.3] break-words whitespace-pre-wrap text-white [overflow-wrap:anywhere]">{line}</span>
+            {i === more.length - 1 && (
+              <span role="status" className="host-sms-sent pr-[4px] text-[11px] leading-[1.2] text-[#8e8e93]">
+                전송됨
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      {/* 아래 입력 줄: 왼쪽 '+'는 모양만 있어요 */}
+      <div className="flex shrink-0 items-center gap-[10px] px-[16px] pt-[8px] pb-[calc(env(safe-area-inset-bottom)+14px)]">
+        <span aria-hidden className="flex size-[42px] shrink-0 items-center justify-center rounded-full border border-solid border-[#e3e3e8] bg-white text-[26px] leading-none font-light text-[#111]">
+          +
+        </span>
+        <div className="flex h-[42px] min-w-0 flex-1 items-center gap-[6px] rounded-[21px] border border-solid border-[#e3e3e8] bg-white pr-[6px] pl-[16px]">
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => setText(e.target.value.slice(0, 200))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                sendMore();
+              }
+            }}
+            aria-label="문자 메시지"
+            placeholder="문자 메시지"
+            enterKeyHint="send"
+            autoComplete="off"
+            className="h-full min-w-0 flex-1 border-0 bg-transparent text-[16px] text-[#111] outline-none placeholder:text-[#b9b9c0]"
+          />
+          {ready && (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={sendMore} aria-label="보내기" className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#0a84ff] active:opacity-70">
+              <svg aria-hidden viewBox="0 0 24 24" className="block size-[18px]" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// SMS 창의 '받는 사람' 줄(12/10 동동 요청): 이름이나 번호를 쓰고 Enter · '+'를 누르면 파란 알약으로 붙어요(다섯 명까지).
+// 알약을 누르면 빠져요. 쓴 것은 이 창을 보는 동안만 기억하고 어디에도 저장하거나 보내지 않아요(문자를 보내는 기능은 없어요).
+const SMS_TO_MAX = 5;
+function SmsTo({ onNames }: { onNames: (names: string[]) => void }) {
+  const [people, setPeople] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  // 받는 사람이 있으면(알약이 있거나 쓰는 중이면) 아래 보내기 화살표가 파래져요.
+  // 쓰는 중인 글도 받는 사람으로 쳐요(알약으로 붙이지 않고 바로 보내기를 눌러도 되게).
+  const typed = text.trim();
+  const key = [...people, ...(typed && !people.includes(typed) ? [typed] : [])].join("\n");
+  useEffect(() => onNames(key ? key.split("\n") : []), [key, onNames]);
+  const full = people.length >= SMS_TO_MAX;
+  const add = () => {
+    const name = text.trim();
+    if (!name || full) return;
+    setPeople((p) => (p.includes(name) ? p : [...p, name]));
+    setText("");
+  };
+  return (
+    <div className="flex min-h-[50px] items-center gap-[8px] rounded-[25px] border border-solid border-[#e3e3e8] bg-white py-[7px] pr-[8px] pl-[18px] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.05)]">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[6px] gap-y-[6px]">
+        <span className="shrink-0 text-[16px] leading-[1.2] text-[#999]">받는 사람:</span>
+        {people.map((name) => (
+          <button key={name} type="button" onClick={() => setPeople((p) => p.filter((n) => n !== name))} aria-label={`${name} 빼기`} className="flex h-[30px] max-w-full items-center rounded-[15px] bg-[#e5f0ff] px-[10px] text-[16px] leading-[1.2] text-[#0a6cff] active:opacity-70">
+            <span className="truncate">{name}</span>
+          </button>
+        ))}
+        {!full && (
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => setText(e.target.value.slice(0, 20))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                add();
+              } else if (e.key === "Backspace" && !text) setPeople((p) => p.slice(0, -1));
+            }}
+            onBlur={add}
+            aria-label="받는 사람"
+            enterKeyHint="done"
+            autoComplete="off"
+            className="h-[30px] min-w-[80px] flex-1 border-0 bg-transparent text-[16px] leading-[1.2] text-[#111] outline-none"
+          />
+        )}
+      </div>
+      <button type="button" onClick={add} aria-label="받는 사람 더하기" className="flex size-[34px] shrink-0 items-center justify-center self-start rounded-full bg-[#ebebef] text-[22px] leading-none text-[#111] active:opacity-70">
+        +
+      </button>
+    </div>
+  );
+}
+
 export function ShareSheet({ onClosed }: { onClosed: () => void }) {
   const close = useBackClose(onClosed);
   const [step, setStep] = useState<ShareStep>("pick");
+  const [smsTo, setSmsTo] = useState<string[]>([]);
+  const [sentAt, setSentAt] = useState("");
+  const smsReady = smsTo.length > 0;
+  const send = () => {
+    if (!smsReady) return;
+    const now = new Date();
+    setSentAt(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+    setStep("sent");
+  };
   return (
     <div role="dialog" aria-modal="true" aria-label="공유하기" className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[440px] items-center justify-center">
       <button type="button" aria-label="닫기" onClick={close} className="absolute inset-0 block size-full bg-black/40" />
@@ -551,30 +762,33 @@ export function ShareSheet({ onClosed }: { onClosed: () => void }) {
               </svg>
             </button>
           </div>
-          <div className="flex h-[50px] items-center justify-between rounded-[25px] border border-solid border-[#e3e3e8] bg-white pr-[8px] pl-[18px] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.05)]">
-            <span className="text-[16px] leading-[1.2] text-[#999]">받는 사람:</span>
-            <span aria-hidden className="flex size-[34px] items-center justify-center rounded-full bg-[#ebebef] text-[22px] leading-none text-[#111]">
-              +
-            </span>
-          </div>
-          <div className="ml-[52px] flex flex-col gap-[10px] rounded-[22px] border border-solid border-[#dedee4] bg-white p-[12px] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.05)]">
+          <SmsTo onNames={setSmsTo} />
+          <div className="flex items-end gap-[10px]">
+          {/* 왼쪽 '+'는 모양만 있어요 */}
+          <span aria-hidden className="flex size-[42px] shrink-0 items-center justify-center rounded-full border border-solid border-[#e3e3e8] bg-white text-[26px] leading-none font-light text-[#b9b9c0] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.05)]">
+            +
+          </span>
+          <div className="relative flex min-w-0 flex-1 flex-col gap-[10px] rounded-[22px] border border-solid border-[#dedee4] bg-white p-[12px] shadow-[0px_2px_8px_0px_rgba(0,0,0,0.05)]">
             {/* 붙는 화면 그림 자리: 실제 화면을 찍지 않고 03 화면 모양만 회색 칸으로 그려요. */}
-            <div aria-hidden className="flex flex-col gap-[8px] rounded-[14px] bg-[#f4f1ff] p-[12px]">
-              <span className="h-[14px] w-[46%] rounded-[7px] bg-[#e3ddf2]" />
-              <span className="flex h-[76px] flex-col justify-center gap-[9px] rounded-[12px] bg-white px-[12px]">
-                <span className="h-[8px] w-[52%] rounded-[4px] bg-[#e6e6ec]" />
-                <span className="h-[8px] w-[84%] rounded-[4px] bg-[#eeeef2]" />
-                <span className="h-[8px] w-[70%] rounded-[4px] bg-[#eeeef2]" />
-              </span>
-              <span className="flex h-[64px] flex-col justify-center gap-[9px] rounded-[12px] bg-white px-[12px]">
-                <span className="h-[8px] w-[40%] rounded-[4px] bg-[#e6e6ec]" />
-                <span className="h-[8px] w-[76%] rounded-[4px] bg-[#eeeef2]" />
-              </span>
-            </div>
-            <span className="px-[4px] pb-[18px] text-[17px] leading-[1.3] text-[#111]">영웅문S#_홈</span>
+            <SharePreview />
+            <span className="px-[4px] pb-[30px] text-[17px] leading-[1.3] text-[#111]">영웅문S#_홈</span>
+            {/* 보내기 화살표: 받는 사람이 있으면 파란색이 되고(12/10 동동 요청), 누르면 '보낸 화면'으로 넘어가요. 실제 문자는 보내지 않아요. */}
+            <button
+              type="button"
+              onClick={send}
+              disabled={!smsReady}
+              aria-label="보내기"
+              className={`absolute right-[8px] bottom-[8px] flex h-[30px] w-[42px] items-center justify-center rounded-[15px] transition-colors active:opacity-70 ${smsReady ? "bg-[#0a84ff]" : "bg-[#ebebef]"}`}
+            >
+              <svg aria-hidden viewBox="0 0 24 24" className="block size-[18px]" fill="none" stroke={smsReady ? "#fff" : "#b9b9c0"} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" />
+              </svg>
+            </button>
+          </div>
           </div>
         </div>
       )}
+      {step === "sent" && <SmsSent names={smsTo} time={sentAt} close={close} />}
     </div>
   );
 }
