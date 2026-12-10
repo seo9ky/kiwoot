@@ -12,6 +12,7 @@
        - 종목 0개면 열지 않아요(12/9): 근거 있는 섹터가 없어 종목 줄이 하나도 안 나오면 build가 열지 않고 끝 코드 3을 돌려줘요.
        - 두 판단은 이 프로그램이 켜져 있는 동안 기억해서(memo) 같은 발언을 바퀴마다 다시 묻지 않아요.
     4. 원 안 그림: 그림이 빈 둥지만 `report.thumbnail`. 둥지 열기는 그림을 기다리지 않아요.
+    5. 과거 정책 요약 문장(12/10 밤): 문장이 빈 섹터만 `report.sector_note`. 둥지 열기는 이 문장을 기다리지 않아요.
 
 - 화면에는 건수와 발언 · 둥지 번호만 찍어요. 원문은 찍지 않아요.
 - 키는 맨 위 .env(각 명령이 스스로 읽어요). 실행은 석이 컴퓨터에서 석이가 켜요(키움은 부르지 않아요).
@@ -213,6 +214,9 @@ def one_round(rest: Rest, run: Run, now: dt.datetime, slow_due: bool, dry_run: b
     # 4. 그림: 새로 연 둥지가 있을 때만. 실패해도 둥지는 그대로 열려 있어요(그림 없으면 회색 원).
     if opened and not dry_run and run(["report.thumbnail"]) != 0:
         log("  원 안 그림 실패(다음에 `uv run python -m report.thumbnail`)")
+    # 5. 과거 정책 요약 문장: 그림과 같이 새로 연 둥지가 있을 때만, 빈 섹터만. 실패해도 화면은 틀만 보여요.
+    if opened and not dry_run and run(["report.sector_note"]) != 0:
+        log("  과거 정책 요약 문장 실패(다음에 `uv run python -m report.sector_note`)")
     return {"classify": todo, "open": opened, "failed": failed, "same": same, "thin": thin}
 
 

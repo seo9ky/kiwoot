@@ -53,7 +53,7 @@ function usePoll<T>(key: string | null, ms: number, load: () => Promise<T | null
   return value && value.key === key ? value.v : null;
 }
 
-// 종목방 '지금 참여중'(12/10 저녁 석이 요청, DB 변경 48번): 사람 수를 읽기 전에 서버(/api/rooms/presence)에
+// 종목방 '지금 참여중'(12/10 저녁 석이 요청, DB 변경 49번): 사람 수를 읽기 전에 서버(/api/rooms/presence)에
 // 이 방들을 보내면, 서버가 그 분에 들어와 있는 가상 이용자를 DB에 남기고 stock_room_info()가 최근 2분 안의 사람을 세요.
 // 방마다 30초에 한 번만 보내요(서버도 1분에 한 번만 남겨요). 못 보내도 사람 수는 읽어요.
 const pinged = new Map<string, number>();

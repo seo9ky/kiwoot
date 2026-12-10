@@ -57,6 +57,7 @@ async function NestBody({ params }: { params: Promise<{ id: string }> }) {
     name: r.name,
     sector: sectorOf.get(r.sectorId)?.name ?? "",
     level: sectorOf.get(r.sectorId)?.matchLevel ?? null,
+    note: sectorOf.get(r.sectorId)?.note ?? null,
     domestic: r.domestic,
     code: r.code,
     cases: r.cases,

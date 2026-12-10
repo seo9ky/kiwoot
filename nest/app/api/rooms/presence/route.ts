@@ -4,7 +4,7 @@ import { roomPresenceOf } from "@/lib/crowd/engine";
 import { engineProfileOf } from "@/lib/crowd/personas";
 import { CROWD_PERSONAS } from "@/lib/crowd/personas-data";
 
-// 종목방 '지금 참여중'(12/10 저녁 석이 요청, DB 변경 48번).
+// 종목방 '지금 참여중'(12/10 저녁 석이 요청, DB 변경 49번).
 // 화면이 종목방 사람 수를 읽기 전에 이 주소에 방 목록을 보내요. 서버는 그 방에 그 분(minute)에 들어와 있는
 // 가상 이용자(engine.ts의 roomPresenceOf)를 DB crowd_room_seen()에 남기고, 사람 수는 stock_room_info()가 SQL로 세요.
 // 방마다 1분에 한 번만 남겨요(이 서버 함수가 살아 있는 동안 기억). 가상 이용자 활동 엔진이 꺼져 있으면 남기지 않아요.
