@@ -18,7 +18,8 @@ function UsFlag14() {
   );
 }
 
-export function CountryLabel({ country }: { country: "KR" | "US" | null }) {
+// muted: 08 카드 머리처럼 회색 한 톤으로(12/10 오후, 제목보다 먼저 눈에 띄지 않게)
+export function CountryLabel({ country, muted = false }: { country: "KR" | "US" | null; muted?: boolean }) {
   if (!country) return null;
   return (
     <span className="flex shrink-0 items-center gap-[3px]">
@@ -27,7 +28,7 @@ export function CountryLabel({ country }: { country: "KR" | "US" | null }) {
       ) : (
         <UsFlag14 />
       )}
-      <span className="whitespace-nowrap text-[12px] font-bold leading-[1.2] text-[#1a1a1f]">
+      <span className={`whitespace-nowrap leading-[1.2] ${muted ? "text-[10.5px] font-medium text-[#888]" : "text-[12px] font-bold text-[#1a1a1f]"}`}>
         {country === "KR" ? "한국" : "미국"}
       </span>
     </span>

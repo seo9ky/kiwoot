@@ -19,7 +19,7 @@ const THUMB_VERSION = 1;
 
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
 // 12/10 오후 석이 요청: 05 · 07 둥지 화면을 줄여 넣은 모양으로 바꿨어요. 연보라 바탕 위 흰 칸 둘:
-//   머리(원 · '닫힌 둥지 · 조회수 N' · 나라 · 연 시각) → ① 키무새 게시물 축소판('미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
+//   ① 키무새 게시물 축소판(머리: 원 · '닫힌 둥지 · 조회수 N' · 나라 · 연 시각, 12/10 오후부터 흰 칸 안 · '미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
 //   섹터 칩 한 줄 + 'AI 요약' · 하트 · 책갈피, 남는 높이는 게시물 칸이 가져요) → ② 관련 종목 축소판(2종목 높이 고정)('관련 종목 N' · 위 2종목의 과거 시그널 · 투표 결과).
 //   키무새 이름 줄 · 팔로우 · 원문 보기 · 검색 · 필터 · 머리 줄 · 채팅 입력창은 넣지 않아요.
 // (아래 줄들은 그 전 모양의 기록이에요. 다르면 이 줄이 맞아요.)
@@ -204,80 +204,80 @@ export function NestBoxCard({
     <Link
       href={`/nest/${nest.id}`}
       aria-label={cardLabel(nest, when, likes, stocks, tallyOf, open, views)}
-      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[#ebe6fb] px-[7px] pt-[9px] pb-[7px] tracking-[-0.02em]"
+      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-[#e2dcf6] bg-[#ebe6fb] p-[7px] tracking-[-0.02em] shadow-[0px_2px_10px_0px_rgba(80,60,170,0.07)]"
     >
-      <div className="flex h-[40px] shrink-0 items-center gap-[8px] px-[3px]">
-        {/* 04와 같은 원(68px)을 40px로 줄여 그려요 */}
-        <div className="size-[40px] shrink-0">
-          <div className="origin-top-left scale-[0.5882]">
-            <StoryIconView
-              id={nest.id + 200000}
-              nestId={nest.id}
-              src={`/nest-thumb/${nest.id}?v=${THUMB_VERSION}`}
-              ring={ring}
-            />
+      {/* ① 키무새 게시물 축소판(05 · 07 게시물 카드의 짜임, 12/10 석이 요청). 머리(원 · 닫힌 둥지 · 조회수 · 나라 · 시각)도
+          둥지 화면의 작성자 줄처럼 이 흰 칸 안에 둬요(12/10 오후 석이 요청: 글 · 원이 연보라 바탕에 놓이지 않게).
+          제목 → 요약 → 섹터 칩은 붙어 있고, 남는 높이는 칩과 하트 줄 사이로 가요(둥지 화면과 같은 리듬).
+          하트 · 책갈피 줄은 늘 이 칸 맨 아래(ACTION_BOTTOM)에 와요. 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-white px-[10px] pt-[10px] pb-[6px]">
+        <div className="flex h-[40px] shrink-0 items-center gap-[8px]">
+          {/* 04와 같은 원(68px)을 40px로 줄여 그려요 */}
+          <div className="size-[40px] shrink-0">
+            <div className="origin-top-left scale-[0.5882]">
+              <StoryIconView
+                id={nest.id + 200000}
+                nestId={nest.id}
+                src={`/nest-thumb/${nest.id}?v=${THUMB_VERSION}`}
+                ring={ring}
+              />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-[2px]">
+            {open ? (
+              <span className="flex items-center gap-[4px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#6a42de]">
+                <span
+                  aria-hidden
+                  className="size-[6px] shrink-0 rounded-full bg-[#6a42de]"
+                />
+                열린 둥지
+                {views !== null && <ViewCount n={views} />}
+              </span>
+            ) : (
+              <span className="flex items-center gap-[3px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#999]">
+                <Img
+                  src="/figma/06/icon-clock.svg"
+                  width={12}
+                  height={12}
+                  className="size-[12px] shrink-0"
+                />
+                닫힌 둥지
+                {views !== null && <ViewCount n={views} />}
+              </span>
+            )}
+            <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#999]">
+              <CountryLabel country={nest.country} muted />
+              <span>· {when}</span>
+            </span>
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-[2px]">
-          {open ? (
-            <span className="flex items-center gap-[4px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#6a42de]">
-              <span
-                aria-hidden
-                className="size-[6px] shrink-0 rounded-full bg-[#6a42de]"
-              />
-              열린 둥지
-              {views !== null && <ViewCount n={views} />}
-            </span>
-          ) : (
-            <span className="flex items-center gap-[3px] text-[11.5px] leading-[15px] font-semibold whitespace-nowrap text-[#999]">
-              <Img
-                src="/figma/06/icon-clock.svg"
-                width={12}
-                height={12}
-                className="size-[12px] shrink-0"
-              />
-              닫힌 둥지
-              {views !== null && <ViewCount n={views} />}
-            </span>
-          )}
-          <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#999]">
-            <CountryLabel country={nest.country} />
-            <span>· {when}</span>
-          </span>
-        </div>
-      </div>
-
-      {/* ① 키무새 게시물 축소판(05 · 07 게시물 카드의 짜임, 12/10 석이 요청). 칸마다 높이를 정해 두어
-          하트 · 책갈피 줄은 늘 게시물 칸 맨 아래(ACTION_BOTTOM)에 와요. 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
-      <div className="mt-[8px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-white px-[9px] pt-[9px] pb-[6px]">
-        <p className="line-clamp-2 max-h-[34px] shrink-0 text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
+        <p className="mt-[8px] line-clamp-2 max-h-[34px] shrink-0 text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
           {title}
         </p>
-        {/* 한 줄 요약: 카드 높이가 허락하는 만큼(최대 4줄). 칩 · 하트 줄은 게시물 칸 맨 아래에 붙어요. */}
-        <p className="mt-[4px] flex min-h-0 flex-1 overflow-hidden text-[10px] leading-[14px] text-[#555]">
-          {nest.oneLine && (
-            <>
-              <span aria-hidden className="w-[9px] shrink-0">
-                •
-              </span>
-              <span className="line-clamp-4 min-w-0 break-keep">
-                {nest.oneLine}
-              </span>
-            </>
-          )}
-        </p>
-        <div className="mt-[6px] flex h-[20px] shrink-0 items-center gap-[4px]">
+        {nest.oneLine && (
+          <p className="mt-[4px] flex min-h-0 shrink overflow-hidden text-[10px] leading-[14px] text-[#555]">
+            <span aria-hidden className="w-[9px] shrink-0">
+              •
+            </span>
+            <span className="line-clamp-4 min-w-0 break-keep">
+              {nest.oneLine}
+            </span>
+          </p>
+        )}
+        <div className="mt-[7px] flex h-[20px] shrink-0 items-center gap-[4px]">
           <div className="min-w-0 flex-1">
             <SectorRow names={nest.sectorNames} />
           </div>
           <AiMark />
         </div>
-        {/* 하트(왼쪽) · 책갈피(오른쪽) 줄 자리: 카드 링크 밖의 버튼이라 NestBox가 이 자리(ACTION_BOTTOM)에 얹어요. */}
-        <div aria-hidden className="mt-[6px] h-[22px] shrink-0" />
+        {/* 남는 높이 */}
+        <div aria-hidden className="min-h-[6px] flex-1" />
+        {/* 하트(왼쪽) · 책갈피(오른쪽) 줄 자리: 카드 링크 밖의 버튼이라 NestBox가 이 자리에 얹어요. */}
+        <div aria-hidden className="h-[22px] shrink-0" />
       </div>
 
       {/* ② 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 높이는 2종목에 딱 맞춘 139px(12/10 오후 석이 요청: 아래 빈칸을 줄이고 그만큼 게시물 칸을 키움). */}
-      <div className="mt-[6px] flex h-[139px] shrink-0 flex-col overflow-hidden rounded-[14px] bg-white px-[9px] pt-[7px] pb-[3px]">
+      <div className="mt-[7px] flex h-[139px] shrink-0 flex-col overflow-hidden rounded-[16px] bg-white px-[10px] pt-[7px] pb-[3px]">
         <span className="text-[12px] leading-[16px] font-bold text-[#222]">
           관련 종목
           <span className="ml-[3px] text-[#6a42de]">
@@ -304,8 +304,8 @@ export function NestBoxCard({
   );
 }
 
-/** 하트 · 책갈피 줄의 아래쪽(카드 아래 끝에서 px): 아래 여백 7 + 관련 종목 칸 139 + 사이 6 + 게시물 칸 아래 여백 6. NestBox가 버튼을 여기에 얹어요. */
-export const ACTION_BOTTOM = 7 + 139 + 6 + 6;
+/** 하트 · 책갈피 줄의 아래쪽(카드 아래 끝에서 px): 테두리 1 + 안 여백 7 + 관련 종목 칸 139 + 사이 7 + 게시물 칸 아래 여백 6. NestBox가 버튼을 여기에 얹어요. */
+export const ACTION_BOTTOM = 1 + 7 + 139 + 7 + 6;
 
 function ViewCount({ n }: { n: number }) {
   return (
@@ -336,7 +336,7 @@ function AiMark() {
 }
 
 // 종목 하나: 로고 · 이름, 과거 시그널(하락 수 · 막대 · 상승 수), 투표 결과(내린다 % · 막대 · 오른다 %).
-// 막대 굵기 4px, 숫자 8.5px(12/8 석이 요청으로 줄임). 사례 5건 미만은 막대 대신 '근거 부족'.
+// 막대 굵기 5px(12/10 오후, 전에는 4px), 숫자 8.5px. 막대가 없을 때의 글은 막대 자리 가운데 연회색 칸(EmptyBar). 사례 5건 미만은 막대 대신 '근거 부족'.
 function StockBlock({
   stock,
   tally,
@@ -383,14 +383,12 @@ function StockBlock({
             </Num>
           </>
         ) : (
-          <span className="text-[9px] text-[#999]">
-            근거 부족 · {stock.cases}건
-          </span>
+          <EmptyBar>근거 부족 · {stock.cases}건</EmptyBar>
         )}
       </Line>
       <Line label={open ? "투표 중" : "투표 결과"}>
         {open ? (
-          <span className="text-[9px] text-[#999]">둥지에서 투표해요</span>
+          <EmptyBar>둥지에서 투표해요</EmptyBar>
         ) : pct ? (
           <>
             <Num color={BLUE} align="right">
@@ -407,9 +405,7 @@ function StockBlock({
             </Num>
           </>
         ) : (
-          <span className="text-[9px] text-[#999]">
-            {tally ? "표 없음" : "불러오지 못함"}
-          </span>
+          <EmptyBar>{tally ? "표 없음" : "불러오지 못함"}</EmptyBar>
         )}
       </Line>
     </div>
@@ -450,16 +446,29 @@ function Num({
   );
 }
 
+// 막대 자리에 막대 대신 글(표 없음 · 근거 부족 등): 숫자 칸 폭을 비워 두어 위아래 줄의 막대 자리와 맞춰요.
+function EmptyBar({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <span aria-hidden className="w-[21px] shrink-0" />
+      <span className="flex h-[12px] min-w-0 flex-1 items-center justify-center rounded-[6px] bg-[#f3f2f7] text-[8.5px] text-[#aaa]">
+        {children}
+      </span>
+      <span aria-hidden className="w-[21px] shrink-0" />
+    </>
+  );
+}
+
 // 막대: 건수(또는 %)만큼 나눠요. 0인 칸은 그리지 않아요.
 function Bar({ parts }: { parts: [number, string][] }) {
   return (
-    <span className="flex h-[4px] min-w-0 flex-1 gap-[1.5px]">
+    <span className="flex h-[5px] min-w-0 flex-1 gap-[1.5px]">
       {parts
         .filter(([v]) => v > 0)
         .map(([v, c], i) => (
           <i
             key={i}
-            className="block h-[4px] rounded-[2px]"
+            className="block h-[5px] rounded-[2.5px]"
             style={{ flex: v, background: c }}
           />
         ))}
