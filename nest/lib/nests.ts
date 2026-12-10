@@ -385,18 +385,20 @@ async function readBoardSignals(
   return rows;
 }
 
-export async function listNestBoard(): Promise<Result<NestBoardItem[]>> {
-  const base = await listNests("none");
-  if (!base.ok) return base;
+export type BoardStocks = { topStocks: BoardStock[]; stockCount: number };
+
+// 08 둥지 보관함 카드의 종목 칸: 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목과 종목 수.
+// 못 읽으면 null. 줄이 없는 둥지는 빈 칸(종목 0개)이에요.
+export async function boardStocksFor(
+  ids: number[],
+): Promise<Map<number, BoardStocks> | null> {
+  const out = new Map<number, BoardStocks>();
+  if (ids.length === 0) return out;
   const db = getSupabase();
-  if (!db) return { ok: false, reason: "no-config" };
-  const ids = base.data.map((n) => n.id);
-  if (ids.length === 0) return { ok: true, data: [] };
-
+  if (!db) return null;
   const signals = await readBoardSignals(db, ids);
-  if (!signals) return { ok: false, reason: "error" };
+  if (!signals) return null;
 
-  // 둥지마다 시가총액순(05 카드와 같은 순서) 위 3종목
   const byNest = new Map<number, BoardSignalRow[]>();
   for (const r of signals) {
     const list = byNest.get(r.nest_id) ?? [];
@@ -404,34 +406,30 @@ export async function listNestBoard(): Promise<Result<NestBoardItem[]>> {
     byNest.set(r.nest_id, list);
   }
   const cap = (r: BoardSignalRow) => r.stocks?.market_cap ?? null;
-
-  return {
-    ok: true,
-    data: base.data.map((n) => {
-      const rows = [...(byNest.get(n.id) ?? [])].sort((a, b) => {
-        const ca = cap(a);
-        const cb = cap(b);
-        if (ca !== cb) {
-          if (ca === null) return 1;
-          if (cb === null) return -1;
-          return cb - ca;
-        }
-        return a.stock_id.localeCompare(b.stock_id);
-      });
-      return {
-        ...n,
-        topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
-          stockId: r.stock_id,
-          name: r.stocks?.name ?? r.stock_id,
-          cases: r.cases,
-          up: r.up_count,
-          down: r.down_count,
-          none: r.none_count,
-        })),
-        stockCount: rows.length,
-      };
-    }),
-  };
+  for (const id of ids) {
+    const rows = [...(byNest.get(id) ?? [])].sort((a, b) => {
+      const ca = cap(a);
+      const cb = cap(b);
+      if (ca !== cb) {
+        if (ca === null) return 1;
+        if (cb === null) return -1;
+        return cb - ca;
+      }
+      return a.stock_id.localeCompare(b.stock_id);
+    });
+    out.set(id, {
+      topStocks: rows.slice(0, BOARD_STOCKS).map((r) => ({
+        stockId: r.stock_id,
+        name: r.stocks?.name ?? r.stock_id,
+        cases: r.cases,
+        up: r.up_count,
+        down: r.down_count,
+        none: r.none_count,
+      })),
+      stockCount: rows.length,
+    });
+  }
+  return out;
 }
 
 // 09 · 10 섹터 선택의 칩: DB의 섹터 이름 62개(섹터 DB에서 넣은 것). 못 읽으면 빈 목록.
