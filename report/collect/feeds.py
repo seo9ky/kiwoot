@@ -69,9 +69,19 @@ def safe_url(url: str) -> str:
 
 
 def get_ok(fetch: Fetch, url: str, headers: Optional[Dict[str, str]] = None, tries: int = 3) -> Got:
-    """200이 올 때까지 몇 번 다시 해요(429 · 5xx만). 그 밖의 상태는 바로 멈춰요."""
+    """200이 올 때까지 몇 번 다시 해요(429 · 5xx, 그리고 읽다가 멈춘 경우). 그 밖의 상태는 바로 멈춰요.
+
+    12/10: 백악관 RSS가 한 번 본문을 보내다 60초 넘게 멈춰 수집이 끊겼어요(바로 다시 하니 0.5초에 됨).
+    그래서 시간 초과 · 연결 끊김도 잠깐 쉬고 다시 해요. 마지막 시도까지 안 되면 그 오류를 그대로 올려요.
+    """
     for n in range(tries):
-        got = fetch(url, headers or {})
+        try:
+            got = fetch(url, headers or {})
+        except (TimeoutError, urllib.error.URLError, ConnectionError):
+            if n == tries - 1:
+                raise
+            time.sleep(2 ** n)
+            continue
         if got.status == 200:
             return got
         if got.status == 429 or got.status >= 500:

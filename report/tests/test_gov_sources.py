@@ -51,6 +51,33 @@ def js(obj, headers=None):
 quiet = lambda *_: None
 
 
+class GetOkTest(unittest.TestCase):
+    def test_retry_after_timeout(self):
+        from unittest import mock
+        from report.collect.feeds import get_ok
+        calls = []
+
+        def flaky(url, headers):
+            calls.append(url)
+            if len(calls) == 1:
+                raise TimeoutError("The read operation timed out")
+            return Got(200, {}, b"ok")
+
+        with mock.patch("report.collect.feeds.time.sleep"):
+            self.assertEqual(get_ok(flaky, "https://example.com/feed").body, b"ok")
+        self.assertEqual(len(calls), 2)
+
+    def test_timeout_keeps_failing(self):
+        from unittest import mock
+        from report.collect.feeds import get_ok
+
+        def dead(url, headers):
+            raise TimeoutError("The read operation timed out")
+
+        with mock.patch("report.collect.feeds.time.sleep"), self.assertRaises(TimeoutError):
+            get_ok(dead, "https://example.com/feed")
+
+
 class HtmlTextTest(unittest.TestCase):
     def test_tags_and_breaks(self):
         self.assertEqual(html_text("<p>자리표시 &amp; 글</p><p>둘째<br>줄</p><script>x</script>"), "자리표시 & 글\n둘째\n줄")
