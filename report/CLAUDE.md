@@ -67,11 +67,12 @@ uv run python -m report.thumbnail
 
 ## 발언 · 공시 수집 넓히기 (12/8, 석이 요청)
 
-X 말고도 아래 다섯 곳에서 받아요. 모두 `report/collect/`에 있고, 같은 명령 틀(`feeds.py`의 `run_cli`)을 써요. 실행은 키를 받은 관리자예요.
+X 말고도 아래 여섯 곳에서 받아요. 모두 `report/collect/`에 있고, 같은 명령 틀(`feeds.py`의 `run_cli`)을 써요. 실행은 키를 받은 관리자예요.
 
 | 파일 | 받는 곳 | 넣는 곳 | 키(.env) |
 | - | - | - | - |
-| `policy_kr.py` | 정책브리핑 정책뉴스 API(공공데이터포털, 보도자료 포함) | `statements` (`source='policy_kr'`, 한국 정부) | `POLICY_BRIEFING_SERVICE_KEY` |
+| `policy_kr.py` | 정책브리핑 정책뉴스 API(공공데이터포털). 편집진 기사만 와요(12/10 확인) | `statements` (`source='policy_kr'`, 한국 정부) | `POLICY_BRIEFING_SERVICE_KEY` |
+| `press_kr.py` | 정책브리핑 보도자료 공개 목록 화면(경제 쪽 부처 일곱 곳, 가안, 12/10) | `statements` (`source='policy_kr'`, `source_ref='press-…'`, 한국 정부) | 없음 |
 | `govinfo.py` | GovInfo 백악관 발표 문서(컬렉션 CPD, 문서 번호 DCPD-) | `statements` (`source='policy_us'`, 미국 정부) | `GOVINFO_API_KEY` |
 | `truth_social.py` | groundsocial(트루스소셜 공개 게시물, 외부 서비스) | `statements` (`source='truth'`, 미국 정부) | `GROUNDSOCIAL_API_KEY` |
 | `dart.py` | OpenDART 공시검색 | `disclosures` (`source='dart'`, 우리 국내 종목만) | `DART_API_KEY` |
@@ -82,7 +83,8 @@ X 말고도 아래 다섯 곳에서 받아요. 모두 `report/collect/`에 있�
 - 발언 셋은 X처럼 원문을 고치지 않고 넣어요(HTML은 글자로만 바꿈). 이미 있는 글은 건너뛰어요(`source, source_ref` 유일). `role`은 X와 같은 규칙(9월 30일까지 `base`, 10월부터 `replay`).
 - 명령: `--dry-run`(DB에 안 넣고 건수만, 읽기는 해요) · `--from YYYY-MM-DD`(그날부터 다시) · `--every 초`(계속). 처음 돌리면 정책브리핑 3일 · GovInfo 60일(백악관 문서가 6~7주 늦게 올라와요) · 트루스소셜 1일 · DART 60일 · SEC 60일(관련 공시가 60일을 보여요) 전부터 받아요.
 - 확인한 근거와 확인하지 못한 것은 파일 맨 위 머리말에 적었어요. 확인 안 된 것: 정책브리핑 날짜 범위의 최대 길이(그래서 하루씩)와 시간대(한국시간으로 읽음), SEC 접수 시각(접수일만 씀).
-- 비용 · 한도: 정책브리핑은 부처 글이 하루 수십~수백 건이라 분류(Claude API) 비용이 늘어요(`--grouping brief`로 보도자료만, 가안). 트루스소셜은 부를 때마다 1크레딧이라 `--every`는 30분 이상만 받아요. SEC는 초당 8번 안으로 불러요.
+- **보도자료**(`press_kr.py`, 12/10): 정책뉴스 API는 하루 11건쯤의 편집진 기사만 오후에 줘서, 부처가 아침부터 내는 보도자료가 빠졌어요(12/9 저녁~12/10 낮 새 둥지 0개의 한 원인). 공개 목록 화면(`pressReleaseList.do`)을 부처마다 날짜로 물어 제목 · 앞부분 · 날짜 · 부처만 넣어요. 받는 부처는 산업통상부 · 재정경제부 · 금융위원회 · 과학기술정보통신부 · 국토교통부 · 기후에너지환경부 · 공정거래위원회(가안, `DEPTS`). 목록에 시각이 없어 오늘 글은 가져온 시각, 지난날 글은 그날 09:00을 게시 시각으로 둬요(추정). 처음 돌리면 오늘 것만 받아요. 화면 모양이 바뀌면 0건이 나오니 기록의 '받은 글' 건수를 봐요. watch가 30분마다 같이 불러요.
+- 비용 · 한도: 보도자료는 고른 일곱 부처만 해도 하루 수십 건이라 분류(Claude API) 비용이 늘어요(12/10 낮까지 산업통상부만 8건). 부처를 늘리려면 `press_kr.DEPTS`에 더해요. 트루스소셜은 부를 때마다 1크레딧이라 `--every`는 30분 이상만 받아요. SEC는 초당 8번 안으로 불러요.
 - DB 변경 30번(`20261208140000_gov_sources_disclosures.sql`)이 먼저 필요해요(트루스소셜 `source`, `disclosures` 테이블).
 - 시험: `report/tests/test_gov_sources.py`(가짜 응답, 지어낸 번호 · 회사 · 계정, 자리표시 글).
 
