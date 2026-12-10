@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { serviceNow } from "./clock";
-import { splitStories } from "./stories";
+import { openStories } from "./stories";
 import { getSupabase } from "./supabase";
 
 import { MIN_CASES } from "./cases";
@@ -139,8 +139,7 @@ export async function listNests(
   if (thumbs !== "shown") return { ok: true, data: cards };
 
   // 04: 스토리 줄에 보일 둥지(lib/stories.ts의 규칙 그대로)만 그림을 읽어요. 못 읽으면 회색 원이에요.
-  const { open, closed } = splitStories(cards, serviceNow());
-  const shownIds = [...open, ...closed].map((n) => n.id);
+  const shownIds = openStories(cards, serviceNow()).map((n) => n.id);
   if (shownIds.length === 0) return { ok: true, data: cards };
   const pics = await db
     .from("nests")
