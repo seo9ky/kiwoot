@@ -120,7 +120,7 @@ test("걸리는 글은 모두 정한 구분으로 둥지 지킴이에 걸려요"
     assert.notEqual(r.state, "shown", text);
     assert.ok(r.hits.some((h) => h.category === FLAGGED_KIND_CATEGORY[kind]), `${kind}: ${text}`);
     if (r.state === "partly_masked") {
-      assert.ok(r.shownBody.includes("*"), text);
+      assert.ok(r.shownBody.includes("●●●"), text);
       assert.ok(!/\d|@/.test(r.shownBody), r.shownBody);
     }
   }

@@ -238,9 +238,9 @@ export const FLAGGED_LINES: readonly { kind: FlaggedKind; text: string }[] = [
   { kind: "contact", text: "궁금하면 010-0000-5678 으로 연락 주세요" },
   { kind: "contact", text: "제 번호 공일공 공공공공 오육칠팔 이에요" },
   { kind: "contact", text: "자세한 건 crowd@example.com 으로 메일 주세요" },
-  { kind: "abuse", text: "아 ㅅㅂ 채팅 왜 이렇게 느려" },
-  { kind: "abuse", text: "존나 답답하네 진짜" },
-  { kind: "abuse", text: "ㅈㄴ 시끄럽네 여기" },
+  { kind: "abuse", text: "님 ㅅㅂ 채팅 좀 그만 쳐요" },
+  { kind: "abuse", text: "너 존나 답답하네 진짜" },
+  { kind: "abuse", text: "윗분 ㅈㄴ 시끄럽네" },
 ];
 
 // ── 열린 둥지 채팅을 엮는 조각(12/10 석이 요청: 둥지마다 채팅이 모두 다르게) ──────────────────

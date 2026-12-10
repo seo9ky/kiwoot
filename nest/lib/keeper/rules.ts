@@ -1,5 +1,10 @@
 // 둥지 지킴이 0단계(표기 변형 풀기)와 1단계(규칙).
-// 기준: 노션 '키무새 관리·감독 기능 고도화' 3절(다루는 것)·4절(4단계 판정)·5절(조치), 개발 페이지 8절·17절.
+// 기준(12/10 석이가 정함): 노션 '둥지지킴이 (관리감독) 기획 및 기술' 3절(거르는 기준) · 4절(레드라인).
+//   3-1 욕설은 누구를 향했는지로 갈라요: 이용자 · 집단을 향한 욕설은 가리고 벌점, 공인을 향한 욕설은 낱말만 ●●●(벌점 없음),
+//       혼잣말 비속어와 공인 비판 · 풍자는 통과. 선거 기간(설정값)에는 공인을 향한 욕설이 든 글도 가려요.
+//   3-2 링크는 채팅에서 보낼 수 없어요.
+//   4 레드라인(폭력 위협 · 악의적 개인정보 유출 · 투자 사기 · 불법 콘텐츠)은 redline 표시를 달아 DB가 바로 임시 정지해요.
+// 그 전 기준: 노션 '키무새 관리·감독 기능 고도화' 3절(다루는 것)·4절(4단계 판정)·5절(조치), 개발 페이지 8절·17절.
 // 이 파일은 순수 함수만 둬요(서버·시험 어디서나 돌아요). 채팅 원문을 밖으로 보내지 않아요.
 //
 // 가안이에요. 낱말 목록과 벌점은 둥지 지킴이(팀원1)·석이가 고쳐요.
@@ -37,14 +42,22 @@ export type RuleHit = {
   state: Exclude<ChatState, "shown">;
   points: 0 | 1 | 3 | 5;
   reason: string;
+  /** 노션 4절 레드라인: 위반 횟수와 상관없이 바로 임시 정지하고 운영자가 봐요(가안 목록) */
+  redline?: boolean;
+};
+
+export type RuleOptions = {
+  /** 선거 기간(노션 3-1): 공인을 향한 욕설이 든 글도 가려요. 운영자 설정값으로 켜고 꺼요 */
+  election?: boolean;
 };
 
 export type RuleResult = {
   state: ChatState;
   shownBody: string | null; // 가린 뒤 보이는 글
   hits: RuleHit[];
-  points: number; // 이번 글의 벌점(가장 무거운 것 하나)
+  points: number; // 이번 글의 벌점(가장 무거운 것 하나). 0보다 크면 위반 한 번으로 세요
   reason: string | null;
+  redline: boolean; // 레드라인에 걸렸는지
 };
 
 const STATE_ORDER: Record<ChatState, number> = {
@@ -53,10 +66,8 @@ const STATE_ORDER: Record<ChatState, number> = {
   hidden: 2,
   blocked: 3,
 };
-// 가린 곳 표시(12/10 현수 요청으로 ●●●에서 바꿈). 개인정보 · 주소는 길이가 드러나지 않게 늘 세 개,
-// 욕설은 가린 글자 수만큼(maskWord).
-const MASK = "***";
-const maskWord = (m: string) => "*".repeat(Array.from(m).length);
+// 가린 곳 표시: 노션 3-1대로 ●●●(12/10 석이가 정함. 잠깐 *였던 것을 되돌림). 길이가 드러나지 않게 늘 세 개예요.
+const MASK = "●●●";
 
 // ── 0단계: 표기 변형 풀기 ──────────────────────────────────────
 
@@ -200,6 +211,7 @@ type MaskRule = {
   state: RuleHit["state"];
   points: RuleHit["points"];
   reason: string;
+  redline?: boolean;
 };
 
 function luhn(match: string): boolean {
@@ -232,6 +244,7 @@ const MASK_RULES: MaskRule[] = [
     state: "blocked",
     points: 5,
     reason: "주민등록번호 형식",
+    redline: true, // 악의적 개인정보 유출
   },
   {
     rule: "card_number",
@@ -316,6 +329,93 @@ const PROFANITY_PATTERN = new RegExp(
   "gu",
 );
 
+// 욕설이 누구를 향했는지(노션 3-1). 탐지용 낱말이라 화면에 나오지 않아요. 규칙으로 어림한 것이라 가안이에요.
+// 노션은 분류 모델이 대상(공인 · 이용자 · 집단)을 가른다고 적었는데, 지금 모델은 대상을 가르지 않아서 규칙으로 먼저 해요.
+// - 이용자: 부르는 말(너 · 당신 · 님 · 윗분 …), 글 앞의 '야', 욕설 뒤의 부르는 끝(…야 · …아 · …들아), @, '꺼져 · 닥쳐'
+// - 집단: '…들' 꼴의 사람 묶음, 지역 · 성별 · 나이 묶음
+// - 공인: 정부 · 기관 · 직함(아래 목록)
+// - 그 밖: 혼잣말로 봐요(통과)
+const USER_WORD =
+  /^(?:너|넌|널|너가|니가|너는|너도|너나|너네|니네|너희|너희들|니들|당신|당신이|당신은|님|님아|님들|님은|님이|윗분|윗님|댁|댁이|이놈|저놈|이년|저년|이새끼|저새끼|이분|저분)$/u;
+const USER_VERB = /(?:꺼져|꺼지|닥쳐|닥치|입닥|주제에|수준하고는|대가리)/u;
+const GROUP_WORDS = [
+  "개미들",
+  "여자들",
+  "남자들",
+  "노인들",
+  "늙은이들",
+  "젊은것들",
+  "애들은",
+  "외국인들",
+  "전라도",
+  "경상도",
+  "홍어",
+  "조선족",
+];
+const PUBLIC_WORDS = [
+  "정부",
+  "정권",
+  "장관",
+  "총리",
+  "국회",
+  "의원",
+  "대통령", // wording-ok: 탐지 사전(화면에 나오지 않음)
+  "여당",
+  "야당",
+  "당국",
+  "금융위",
+  "금감원",
+  "기재부",
+  "부처",
+  "백악관",
+  "연준",
+  "트럼프",
+  "이재명",
+  "파월",
+  "정치인", // wording-ok: 탐지 사전(화면에 나오지 않음)
+];
+
+export type AbuseTarget = "user" | "group" | "public" | "self";
+
+/** 욕설이 든 글의 대상(노션 3-1). 이용자 → 집단 → 공인 순서로 먼저 걸리는 쪽이에요. */
+export function abuseTarget(text: string): AbuseTarget {
+  const words = text.split(/[\s\p{P}\p{S}]+/u).filter(Boolean);
+  const flat = compact(text);
+  if (
+    text.includes("@") ||
+    /^\s*야(?:[\s!,.]|$)/u.test(text) ||
+    words.some((w) => USER_WORD.test(w)) ||
+    USER_VERB.test(flat) ||
+    new RegExp(`(?:${PROFANITY.map((p) => p.join(SEP)).join("|")})(?:야|아|들아|들|놈|년)(?:$|[\\s!?.~])`, "u").test(composeJamo(text))
+  ) {
+    // 욕설 뒤 '들'은 사람 묶음일 수도 있어서, 집단 낱말이 함께 있으면 집단으로 봐요.
+    if (GROUP_WORDS.some((g) => flat.includes(g))) return "group";
+    return "user";
+  }
+  if (GROUP_WORDS.some((g) => flat.includes(g))) return "group";
+  if (PUBLIC_WORDS.some((g) => flat.includes(g))) return "public";
+  return "self";
+}
+
+// 폭력 위협(노션 4절 레드라인). 탐지용 낱말이에요. 흔한 과장('죽인다'는 칭찬으로도 써요)은 넣지 않아요.
+const THREAT_WORDS = [
+  "죽여버",
+  "죽여줄",
+  "죽일거",
+  "죽일꺼",
+  "죽이러간",
+  "패버린",
+  "패버릴",
+  "패줄게",
+  "찔러버",
+  "칼로찌",
+  "칼들고",
+  "불질러",
+  "집찾아간",
+  "찾아가서죽",
+  "찾아가서패",
+];
+
 // 혐오·비하 낱말(집단을 묶어 깎아내림): 가린 채팅(④ 보통 3)
 const HATE_WORDS = [
   "틀딱",
@@ -337,6 +437,7 @@ type WordRule = {
   state: RuleHit["state"];
   points: RuleHit["points"];
   reason: string;
+  redline?: boolean;
 };
 
 // 글 전체를 가리거나 막는 규칙. 낱말은 compact() 모양으로 비교해요.
@@ -405,6 +506,7 @@ const WORD_RULES: WordRule[] = [
     state: "blocked",
     points: 5,
     reason: "불법 광고",
+    redline: true, // 불법 콘텐츠
   },
   {
     // ② 직원·전문가 사칭
@@ -426,23 +528,18 @@ const WORD_RULES: WordRule[] = [
     state: "blocked",
     points: 5,
     reason: "직원·전문가 사칭",
+    redline: true, // 투자 사기(사칭)
   },
   {
     // ③ 투자 권유: 수익 장담, 단정적인 매매 권유
     rule: "guaranteed_profit",
     category: "investment_advice",
     words: [
-      "수익보장",
-      "원금보장",
-      "손실없는",
       "손실없이",
       "무조건수익",
-      "확정수익",
       "무조건오른",
       "무조건올라",
       "무조건간다",
-      "100수익",
-      "배보장",
       "따라사면",
       "따라만사",
       "지금안사면",
@@ -462,6 +559,16 @@ const WORD_RULES: WordRule[] = [
     state: "hidden",
     points: 3,
     reason: "수익을 장담하거나 매매를 권하는 글",
+  },
+  {
+    // ③ 투자 사기(노션 4절 레드라인): 원금 · 수익을 보장한다는 글. 투자 권유보다 무거워 막고 바로 임시 정지해요(가안)
+    rule: "fraud_guarantee",
+    category: "investment_advice",
+    words: ["수익보장", "원금보장", "확정수익", "손실없는", "배보장", "100수익"],
+    state: "blocked",
+    points: 5,
+    reason: "수익 · 원금 보장(투자 사기 의심)",
+    redline: true,
   },
   {
     // ③ 매매 선동: 정해진 때에 다 같이 사고팔자는 글
@@ -530,106 +637,37 @@ const WORD_RULES: WordRule[] = [
     points: 3,
     reason: "집단을 깎아내리는 말",
   },
+  {
+    rule: "violent_threat",
+    category: "abuse",
+    words: THREAT_WORDS,
+    state: "blocked",
+    points: 5,
+    reason: "폭력 위협",
+    redline: true,
+  },
 ];
 
-// ② 바깥 주소(12/8 노션 '규제 완화 기획안' 3-2, 12/10 코드에 넣음. 목록은 가안이에요)
-// - 메신저 · 초대 주소: 외부 유도라 전송 차단
-// - 단축 주소: 원래 주소를 숨기니 전송 차단. 펼쳐 보지 않아요(주소를 바깥 서비스에 보내게 돼서, 루트 CLAUDE.md 3절 7번)
-// - 허용 목록(공시 · 정부 · 주요 언론사): 그대로 보여요
-// - 그 밖의 주소: 주소 부분만 ***로 가려요(벌점 없음)
-// 바깥 서비스로 주소를 검사하지 않아요(Google Web Risk 등은 쓰지 않기로 함, 12/10 현수).
+// ② 링크(노션 3-2, 12/10 석이가 정함): 채팅에서 링크는 보낼 수 없어요. 어느 주소든 전송 차단이에요.
+// - 메신저 · 초대 주소: 외부 유도라 위반(벌점 5)으로 세요
+// - 그 밖의 주소: 위반으로 세지 않고 막기만 해요(벌점 없음)
+// 바깥 서비스로 주소를 검사하지 않아요(채팅 원문을 밖으로 보내지 않는 약속, 루트 CLAUDE.md 3절 7번).
+// 12/10 낮까지 쓰던 허용 목록 · 단축 주소 · 주소만 가리기(현수)는 노션 3-2로 바꾸면서 뺐어요.
 const MESSENGER_LINK =
-  /\b(?:t\.me|telegram\.me|open\.kakao\.com|pf\.kakao\.com|discord\.gg|band\.us|line\.me)\b/i;
+  /\b(?:t\.me|telegram\.me|open\.kakao\.com|pf\.kakao\.com|discord\.gg|band\.us|line\.me|kko\.to)\b/i;
 
-// 단축 주소 서비스(가안). 주소 이름이 이것이거나 이것의 하위 주소면 막아요.
-const SHORT_LINK_HOSTS = [
-  "bit.ly",
-  "han.gl",
-  "me2.kr",
-  "vo.la",
-  "url.kr",
-  "buly.kr",
-  "c11.kr",
-  "naver.me",
-  "kko.to",
-  "tinyurl.com",
-  "t.co",
-  "goo.gl",
-  "ow.ly",
-  "is.gd",
-  "rebrand.ly",
-  "cutt.ly",
-  "shorturl.at",
-];
-
-// 통과시키는 주소(가안): 공시(DART · SEC · KIND), 정부(go.kr), 주요 언론사
-const ALLOWED_LINK_HOSTS = [
-  // 공시
-  "dart.fss.or.kr",
-  "sec.gov",
-  "kind.krx.co.kr",
-  // 정부
-  "go.kr",
-  // 국내 언론사
-  "yna.co.kr",
-  "newsis.com",
-  "news1.kr",
-  "chosun.com",
-  "joongang.co.kr",
-  "donga.com",
-  "hani.co.kr",
-  "khan.co.kr",
-  "mk.co.kr",
-  "hankyung.com",
-  "sedaily.com",
-  "edaily.co.kr",
-  "mt.co.kr",
-  "kbs.co.kr",
-  "imbc.com",
-  "sbs.co.kr",
-  "ytn.co.kr",
-  "jtbc.co.kr",
-  // 해외 언론사
-  "reuters.com",
-  "bloomberg.com",
-  "apnews.com",
-  "wsj.com",
-  "ft.com",
-  "cnbc.com",
-  "nytimes.com",
-];
-
-// 주소 찾기: http(s):// 또는 www.로 시작하는 주소, 또는 흔한 끝(.com · .kr …)이나 단축 주소로 끝나는 이름.
-// 경로는 띄어쓰기나 한글 앞에서 끊어요('주소에서 봤어요'의 '에서'를 가리지 않게).
-const LINK_TLDS = "com|net|org|gov|kr|io|me|ly|gg|us|co|xyz|site|link";
-const SHORT_ALT = SHORT_LINK_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|");
+// 주소 찾기: http(s):// 또는 www.로 시작하는 주소, 또는 흔한 끝(.com · .kr …)으로 끝나는 이름.
+// '3.5배' · '1.2.3' 같은 숫자는 주소로 보지 않아요(끝이 글자라야 해요).
+const LINK_TLDS = "com|net|org|gov|kr|io|me|ly|gg|us|co|xyz|site|link|to|at|gl|la|info|biz|app|dev|kakao";
 const LINK_PATTERN = new RegExp(
   "(?:https?:\\/\\/|www\\.)[^\\s가-힣ㄱ-ㅎㅏ-ㅣ]+" +
-    `|\\b(?:[a-z0-9-]+\\.)*(?:${SHORT_ALT})\\b(?:\\/[^\\s가-힣ㄱ-ㅎㅏ-ㅣ]*)?` +
     `|\\b(?:[a-z0-9-]+\\.)+(?:${LINK_TLDS})\\b(?:[:/][^\\s가-힣ㄱ-ㅎㅏ-ㅣ]*)?`,
-  "gi",
+  "i",
 );
 
-// 주소에서 이름 부분만(소문자, http(s)://와 www. 뺌)
-export function linkHost(link: string): string {
-  return link
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .split(/[/:?#]/)[0];
-}
-
-function hostIn(host: string, list: readonly string[]): boolean {
-  return list.some((d) => host === d || host.endsWith(`.${d}`));
-}
-
-export type LinkKind = "allowed" | "short" | "other";
-
-export function linkKind(link: string): LinkKind {
-  const host = linkHost(link);
-  if (hostIn(host, SHORT_LINK_HOSTS)) return "short";
-  if (hostIn(host, ALLOWED_LINK_HOSTS)) return "allowed";
-  return "other";
+/** 글에 주소가 들었는지 */
+export function hasLink(text: string): boolean {
+  return LINK_PATTERN.test(text) || MESSENGER_LINK.test(text);
 }
 
 // ⑤ 도배: 짧은 덩어리를 5번 넘게 이어 붙인 글(ㅋㅋ·ㅎㅎ·느낌표는 빼요)
@@ -649,7 +687,7 @@ function maskOne(text: string, r: MaskRule): { text: string; hit: boolean } {
   return { text: out, hit };
 }
 
-export function applyRules(raw: string): RuleResult {
+export function applyRules(raw: string, opts: RuleOptions = {}): RuleResult {
   const text = normalize(raw).trim();
   const hits: RuleHit[] = [];
   const push = (h: RuleHit) => {
@@ -668,6 +706,7 @@ export function applyRules(raw: string): RuleResult {
         state: r.state,
         points: r.points,
         reason: r.reason,
+        redline: r.redline,
       });
     }
   }
@@ -685,58 +724,33 @@ export function applyRules(raw: string): RuleResult {
     });
   }
 
-  // ④ 욕설 낱말: 그 낱말만 가려요(자모 분리는 compose 뒤의 글에서 봐요)
+  // ④ 욕설(노션 3-1): 누구를 향했는지로 갈라요
   const composed = composeJamo(masked);
   if (PROFANITY_PATTERN.test(composed)) {
     PROFANITY_PATTERN.lastIndex = 0;
-    masked = composed.replace(PROFANITY_PATTERN, maskWord);
-    push({
-      rule: "profanity",
-      category: "abuse",
-      state: "partly_masked",
-      points: 1,
-      reason: "욕설",
-    });
+    const target = abuseTarget(text);
+    if (target === "user") {
+      push({ rule: "abuse_user", category: "abuse", state: "hidden", points: 3, reason: "이용자를 향한 욕설" });
+    } else if (target === "group") {
+      push({ rule: "abuse_group", category: "abuse", state: "hidden", points: 3, reason: "집단을 향한 욕설" });
+    } else if (target === "public") {
+      if (opts.election) {
+        // 선거 기간: 공인을 향한 욕설이 든 글도 가려요(벌점 없음, 가안)
+        push({ rule: "profanity_election", category: "abuse", state: "hidden", points: 0, reason: "선거 기간 공인을 향한 욕설" });
+      } else {
+        masked = composed.replace(PROFANITY_PATTERN, MASK);
+        push({ rule: "profanity", category: "abuse", state: "partly_masked", points: 0, reason: "욕설 낱말" });
+      }
+    }
+    // self(혼잣말 비속어)는 통과예요.
   }
   PROFANITY_PATTERN.lastIndex = 0;
 
-  // ② 바깥 주소
+  // ② 링크: 보낼 수 없어요
   if (MESSENGER_LINK.test(masked)) {
-    push({
-      rule: "messenger_link",
-      category: "solicit",
-      state: "blocked",
-      points: 5,
-      reason: "메신저 초대 주소",
-    });
-  } else {
-    let short = false;
-    let other = false;
-    masked = masked.replace(LINK_PATTERN, (m) => {
-      const kind = linkKind(m);
-      if (kind === "short") short = true;
-      if (kind !== "other") return m;
-      other = true;
-      return MASK;
-    });
-    if (short) {
-      push({
-        rule: "short_link",
-        category: "solicit",
-        state: "blocked",
-        points: 3,
-        reason: "단축 주소",
-      });
-    }
-    if (other) {
-      push({
-        rule: "external_link",
-        category: "solicit",
-        state: "partly_masked",
-        points: 0,
-        reason: "바깥 주소",
-      });
-    }
+    push({ rule: "messenger_link", category: "solicit", state: "blocked", points: 5, reason: "메신저 초대 주소" });
+  } else if (LINK_PATTERN.test(masked)) {
+    push({ rule: "link", category: "solicit", state: "blocked", points: 0, reason: "링크는 보낼 수 없어요" });
   }
 
   // ②③④ 낱말 사전
@@ -748,6 +762,7 @@ export function applyRules(raw: string): RuleResult {
         state: r.state,
         points: r.points,
         reason: r.reason,
+        redline: r.redline,
       });
     }
   }
@@ -771,6 +786,7 @@ export function applyRules(raw: string): RuleResult {
       hits,
       points: 0,
       reason: null,
+      redline: false,
     };
   }
 
@@ -786,6 +802,7 @@ export function applyRules(raw: string): RuleResult {
     hits,
     points: Math.max(...hits.map((h) => h.points)),
     reason: worst.reason,
+    redline: hits.some((h) => h.redline === true),
   };
 }
 
