@@ -58,6 +58,15 @@ def parse_time(value: Optional[str]) -> Optional[dt.datetime]:
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+def is_news(row: dict) -> bool:
+    """정책브리핑 정책뉴스(편집진 기사)인지: source='policy_kr'이고 source_ref가 숫자만(보도자료는 'press-…').
+
+    12/10 석이가 뉴스를 둥지 기준에서 뺐어요. 이미 받아 둔 정책뉴스도 분류 · 둥지 열기를 하지 않아요
+    (지운 둥지가 다음 바퀴에 다시 열리지 않게).
+    """
+    return row.get("source") == "policy_kr" and str(row.get("source_ref") or "").isdigit()
+
+
 def to_classify(rows: Iterable[dict]) -> List[int]:
     """분류할 발언 번호: 아직 주제(topic)가 빈 것.
 
@@ -66,12 +75,12 @@ def to_classify(rows: Iterable[dict]) -> List[int]:
     Returns:
         번호 목록(작은 것부터). 계정이 빈 '시연용' 발언은 빼요(classify와 같은 규칙).
     """
-    return sorted(r["id"] for r in rows if not r.get("topic") and r.get("speaker"))
+    return sorted(r["id"] for r in rows if not r.get("topic") and r.get("speaker") and not is_news(r))
 
 
 def to_open(rows: Iterable[dict], opened: Set[int], now: dt.datetime,
             max_age_hours: float = OPEN_MAX_AGE_HOURS) -> List[int]:
-    """둥지를 열 발언 번호: 분류됨 · 섹터 1개 이상 · 게시한 지 max_age_hours 안 · 둥지 없음.
+    """둥지를 열 발언 번호: 분류됨 · 섹터 1개 이상 · 게시한 지 max_age_hours 안 · 둥지 없음 · 정책뉴스 아님.
 
     Args:
         rows: statements 줄(id, topic, published_at, statement_sectors=[{sector_id}]).
@@ -83,7 +92,7 @@ def to_open(rows: Iterable[dict], opened: Set[int], now: dt.datetime,
     """
     picked = []
     for r in rows:
-        if r["id"] in opened or not r.get("topic") or not r.get("statement_sectors"):
+        if r["id"] in opened or not r.get("topic") or not r.get("statement_sectors") or is_news(r):
             continue
         published = parse_time(r.get("published_at"))
         if published is None or now - published > dt.timedelta(hours=max_age_hours):
@@ -95,7 +104,7 @@ def to_open(rows: Iterable[dict], opened: Set[int], now: dt.datetime,
 def recent_rows(rest: Rest, now: dt.datetime, window_hours: float = WINDOW_HOURS) -> List[dict]:
     since = (now - dt.timedelta(hours=window_hours)).isoformat()
     return rest.select("statements", {
-        "select": "id,topic,speaker,actor,stage,published_at,title,one_line,original_text,statement_sectors(sector_id)",
+        "select": "id,source,source_ref,topic,speaker,actor,stage,published_at,title,one_line,original_text,statement_sectors(sector_id)",
         "collected_at": f"gte.{since}",
         "order": "id",
     })
