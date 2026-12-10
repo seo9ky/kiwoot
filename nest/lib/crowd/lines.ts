@@ -32,7 +32,7 @@ export const NEST_LINES: readonly string[] = [
   "관련 부처 보도자료도 찾아봐야겠어요",
   "비슷한 발언 예전에도 있었던 것 같은데",
   "과거 사례부터 눌러 보게 되네요",
-  "과거 시그널이 건수로 나오니까 보기 편하네요",
+  "과거 신호가 건수로 나오니까 보기 편하네요",
   "무반응도 같이 보여 줘서 좋네요",
   "사례가 적은 종목은 참고만 하려고요",
   "공시 원문까지 바로 가니까 좋네요",
@@ -102,7 +102,7 @@ export const NEST_SECTOR_LINES: readonly string[] = [
 
 // 열린 둥지 채팅({stock}: 그 둥지의 관련 종목 이름)
 export const NEST_STOCK_LINES: readonly string[] = [
-  "{stock} 과거 시그널부터 눌러 봤어요",
+  "{stock} 과거 신호부터 눌러 봤어요",
   "{stock} 종목 시트 공시 칸 보고 있어요",
   "{stock} 공시 올라온 거 있나요?",
   "{stock} 종목방도 한번 들어가 봐야겠어요",
