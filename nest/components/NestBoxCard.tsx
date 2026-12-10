@@ -17,8 +17,11 @@ import type { TallyRow } from "@/lib/tally";
 const THUMB_VERSION = 1;
 
 // 08 둥지 보관함의 카드 한 장(12/8 석이 요청, 설문 시안 '둥지 보관함'). 두 칸 × 두 줄 격자의 한 칸이에요.
-// 짜임: 원 · '닫힌 둥지'(빨간 시계) · 나라 · 연 시각 → 제목(두 줄) → 섹터 칩(모두, 여러 줄로 감김)
-//       → 관련 종목 칸(시가총액 위 2종목, 종목마다 과거 시그널 · 투표 결과) → 하트 수.
+// 12/10 오후 석이 요청: 05 · 07 둥지 화면을 줄여 넣은 모양으로 바꿨어요. 연보라 바탕 위 흰 칸 둘:
+//   머리(원 · '닫힌 둥지' · 나라 · 연 시각, 그대로) → ① 키무새 게시물 축소판('미국, 제목' 두 줄 · 한 줄 요약 두 줄 ·
+//   섹터 칩 한 줄 + 'AI 요약' · 하트 · 책갈피) → ② 관련 종목 축소판('관련 종목 N' · 위 2종목의 과거 시그널 · 투표 결과).
+//   키무새 이름 줄 · 팔로우 · 원문 보기 · 검색 · 필터 · 머리 줄 · 채팅 입력창은 넣지 않아요.
+// (아래 줄들은 그 전 모양의 기록이에요. 다르면 이 줄이 맞아요.)
 // 참여자 · 모이 수는 12/10 석이 요청으로 뺐어요(닫힌 둥지의 채팅은 보이지 않아서 12/8에 채팅 수를 먼저 뺐어요).
 // 자리 고정(12/10 석이 요청, 첫 쪽 왼쪽 위 카드 기준): 제목은 늘 두 줄 자리(38px), 섹터 칩은 한 줄(22px).
 // 칩이 한 줄에 다 들어가지 않으면 들어가는 만큼만 보이고 나머지는 '+N'으로 줄여요(SectorRow, 섹터 이름은 읽기 글에 다 있어요).
@@ -34,7 +37,7 @@ const BLUE = "#1c4fde";
 const PINK = "#e22d72";
 
 const CHIP =
-  "flex h-[22px] shrink-0 items-center gap-[2px] rounded-[11px] bg-[#f0ebfc] pr-[7px] pl-[5px] text-[11px] font-medium whitespace-nowrap text-[#5b3fd6]";
+  "flex h-[20px] shrink-0 items-center gap-[2px] rounded-[10px] bg-[#f0ebfc] pr-[6px] pl-[4px] text-[10px] font-medium whitespace-nowrap text-[#5b3fd6]";
 
 function Chip({ name }: { name: string }) {
   const icon = sectorIcon(name);
@@ -45,9 +48,9 @@ function Chip({ name }: { name: string }) {
         <img
           src={icon}
           alt=""
-          width={14}
-          height={14}
-          className="size-[14px] shrink-0"
+          width={12}
+          height={12}
+          className="size-[12px] shrink-0"
         />
       )}
       <span>{name}</span>
@@ -92,7 +95,7 @@ function SectorRow({ names }: { names: string[] }) {
   return (
     <div
       ref={boxRef}
-      className="relative mt-[7px] flex h-[22px] shrink-0 gap-[4px] overflow-hidden"
+      className="relative flex h-[20px] shrink-0 gap-[4px] overflow-hidden"
     >
       {names.slice(0, shown).map((s, i) => (
         <span
@@ -110,9 +113,9 @@ function SectorRow({ names }: { names: string[] }) {
                 <img
                   src={sectorIcon(s)!}
                   alt=""
-                  width={14}
-                  height={14}
-                  className="size-[14px] shrink-0"
+                  width={12}
+                  height={12}
+                  className="size-[12px] shrink-0"
                 />
               )}
               <span className="min-w-0 truncate">{s}</span>
@@ -166,13 +169,16 @@ export function NestBoxCard({
         })
       : null;
 
+  const title = nest.country
+    ? `${nest.country === "KR" ? "한국" : "미국"}, ${nest.title}`
+    : nest.title;
   return (
     <Link
       href={`/nest/${nest.id}`}
       aria-label={cardLabel(nest, when, likes, stocks, tallyOf, open)}
-      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-white px-[11px] pt-[12px] pb-[10px] tracking-[-0.02em]"
+      className="flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[#ebe6fb] px-[7px] pt-[9px] pb-[7px] tracking-[-0.02em]"
     >
-      <div className="flex items-center gap-[8px]">
+      <div className="flex h-[40px] shrink-0 items-center gap-[8px] px-[3px]">
         {/* 04와 같은 원(68px)을 40px로 줄여 그려요 */}
         <div className="size-[40px] shrink-0">
           <div className="origin-top-left scale-[0.5882]">
@@ -204,23 +210,46 @@ export function NestBoxCard({
               닫힌 둥지
             </span>
           )}
-          <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#aaa]">
+          <span className="flex min-w-0 items-center gap-[3px] text-[10.5px] leading-[14px] whitespace-nowrap text-[#999]">
             <CountryLabel country={nest.country} />
             <span>· {when}</span>
           </span>
         </div>
       </div>
 
-      <p className="mt-[9px] line-clamp-2 h-[38px] text-[14.5px] leading-[19px] font-bold tracking-[-0.03em] break-keep text-[#222]">
-        {nest.title}
-      </p>
+      {/* ① 키무새 게시물 축소판(05 · 07 게시물 카드의 짜임, 12/10 석이 요청). 칸마다 높이를 정해 두어
+          하트 · 책갈피 줄이 어느 카드에서나 같은 자리(ACTION_TOP)에 와요. 키무새 이름 줄 · 팔로우 · 원문 보기는 넣지 않아요. */}
+      <div className="mt-[8px] flex shrink-0 flex-col rounded-[14px] bg-white px-[9px] pt-[9px] pb-[6px]">
+        <p className="line-clamp-2 h-[34px] text-[13px] leading-[17px] font-bold tracking-[-0.03em] break-keep text-[#222]">
+          {title}
+        </p>
+        <p className="mt-[4px] flex h-[28px] text-[10px] leading-[14px] text-[#555]">
+          {nest.oneLine && (
+            <>
+              <span aria-hidden className="w-[9px] shrink-0">
+                •
+              </span>
+              <span className="line-clamp-2 min-w-0 break-keep">
+                {nest.oneLine}
+              </span>
+            </>
+          )}
+        </p>
+        <div className="mt-[7px] flex h-[20px] items-center gap-[4px]">
+          <div className="min-w-0 flex-1">
+            <SectorRow names={nest.sectorNames} />
+          </div>
+          <AiMark />
+        </div>
+        {/* 하트(왼쪽) · 책갈피(오른쪽) 줄 자리: 카드 링크 밖의 버튼이라 NestBox가 이 자리에 얹어요. */}
+        <div aria-hidden className="mt-[6px] h-[22px]" />
+      </div>
 
-      <SectorRow names={nest.sectorNames} />
-
-      <div className="mt-[8px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-[#f8f7fc] px-[8px] pt-[7px] pb-[3px]">
-        <span className="text-[11.5px] leading-[16px] font-bold text-[#222]">
+      {/* ② 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 칸 높이를 넘는 종목은 아래가 잘려요. */}
+      <div className="mt-[6px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-white px-[9px] pt-[7px] pb-[3px]">
+        <span className="text-[12px] leading-[16px] font-bold text-[#222]">
           관련 종목
-          <span className="ml-[2px] text-[#6a42de]">
+          <span className="ml-[3px] text-[#6a42de]">
             {nest.stockCount.toLocaleString("ko-KR")}
           </span>
         </span>
@@ -240,10 +269,32 @@ export function NestBoxCard({
           ))
         )}
       </div>
-
-      {/* 아래 줄 자리: 하트(왼쪽) · 책갈피(오른쪽)는 카드 링크 밖의 버튼이라 NestBox가 이 자리에 얹어요. */}
-      <div aria-hidden className="mt-[8px] h-[22px]" />
     </Link>
+  );
+}
+
+/** 하트 · 책갈피 줄의 위쪽(카드 위 끝에서 px). 위 칸 높이의 합이에요: 위 여백 9 + 머리 40 + 8 + 게시물 칸(9 + 34 + 4 + 28 + 7 + 20 + 6). NestBox가 버튼을 여기에 얹어요. */
+export const ACTION_TOP = 9 + 40 + 8 + 9 + 34 + 4 + 28 + 7 + 20 + 6;
+
+// 'AI 요약' 표시(둥지 게시물의 AiBadge를 줄인 것)
+function AiMark() {
+  return (
+    <span className="flex shrink-0 items-center gap-[2px] text-[9px] leading-[12px] whitespace-nowrap text-[#999]">
+      <svg
+        aria-hidden
+        viewBox="0 0 16 16"
+        className="size-[10px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      >
+        <circle cx="8" cy="8" r="6.6" />
+        <path d="M8 4.6v4.2" />
+        <circle cx="8" cy="11.3" r="0.5" fill="currentColor" />
+      </svg>
+      AI 요약
+    </span>
   );
 }
 
