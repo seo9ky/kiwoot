@@ -52,6 +52,13 @@ def kst_range(start: dt.date, end: dt.date) -> Tuple[dt.datetime, dt.datetime]:
     return lo, hi
 
 
+def clip_end(lo: dt.datetime, hi: dt.datetime, now: dt.datetime) -> Optional[dt.datetime]:
+    """끝을 '지금부터 24시간 전'으로 잘라요. 그보다 늦게 올라온 발언은 지금 둥지(report.watch)가 열어요.
+    잘라서 남는 기간이 없으면 None."""
+    cut = min(hi, now - dt.timedelta(hours=OPEN_HOURS))
+    return cut if cut > lo else None
+
+
 def targets(rows: Iterable[dict], has_nest: Iterable[int]) -> List[Post]:
     """둥지를 만들 후보: 분류됨 · 섹터 1개 이상 · 둥지 없음. 먼저 올라온 것부터."""
     skip = set(has_nest)
@@ -152,8 +159,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = p.parse_args(argv)
 
     lo, hi = kst_range(args.start, args.end)
-    if hi > dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=OPEN_HOURS):
+    # 12/10: 날짜 단위로 막던 것을 시각 단위로 바꿨어요(끝 날의 앞부분은 이미 24시간이 지났을 수 있어요).
+    cut = clip_end(lo, hi, dt.datetime.now(dt.timezone.utc))
+    if cut is None:
         sys.exit("끝 날이 너무 가까워요: 게시한 지 24시간이 안 지난 발언은 지금 둥지(report.watch)로 열어요.")
+    if cut < hi:
+        print(f"끝을 {cut.astimezone(KST):%m-%d %H:%M}(한국시간, 지금부터 24시간 전)으로 잘라요. 그 뒤 발언은 지금 둥지로 열어요.")
+        hi = cut
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
 
     load_root_env()
