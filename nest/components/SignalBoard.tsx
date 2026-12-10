@@ -409,7 +409,7 @@ export function SignalBoard({
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-[8px]">
                       <span className="flex h-[20px] items-center gap-[8px]">
-                        <RowLabel>과거 시그널</RowLabel>
+                        <RowLabel>과거 신호</RowLabel>
                         <SignalCell row={r} />
                       </span>
                       <VoteResultLine
@@ -1293,7 +1293,7 @@ function StockMark({
 }
 
 // 하락 수 · 막대 · 상승 수(피그마 05). 근거가 모자라면 막대 대신 '근거 부족'.
-// 그래프 바로 왼쪽의 작은 제목(과거 시그널 · 투표 진행 중 · 투표 결과)
+// 그래프 바로 왼쪽의 작은 제목(과거 신호 · 투표 진행 중 · 투표 결과)
 function RowLabel({ children }: { children: string }) {
   return (
     <span className="shrink-0 text-[11px] leading-[16px] font-medium whitespace-nowrap text-[#999]">
