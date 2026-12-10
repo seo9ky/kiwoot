@@ -134,6 +134,9 @@ export const STOCK_LOGOS: Record<string, string> = {
   K0701: "/logos/stocks/K0701.png", // 삼성에피스홀딩스
   U0220: "/logos/stocks/U0220.png", // 와츠 워터 테크놀로지스(12/10 동동이 구해 온 그림)
   U0433: "/logos/stocks/U0433.png", // 페라리(12/10 동동이 구해 온 그림)
+  U0364: "/logos/stocks/U0364.png", // 암젠(12/10 동동이 구해 온 그림)
+  U0363: "/logos/stocks/U0363.png", // 애브비(12/10 동동이 구해 온 그림)
+  U0194: "/logos/stocks/U0194.png", // 카메코(12/10 동동이 구해 온 그림)
   // 12/9에 04 채팅방 목록 · 03용으로 받아 둔 그림을 둥지의 종목 목록에도 써요(12/10 동동 요청, 석이 확인 필요).
   K0039: "/logos/stocks/K0039.png", // LG씨엔에스
   K0043: "/logos/stocks/K0043.png", // 빅웨이브로보틱스
