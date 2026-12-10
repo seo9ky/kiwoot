@@ -344,6 +344,14 @@ nohup uv run python -u -m report.kiwoom.realtime < /dev/null >> report/data/cach
 - 화면에는 'AI 요약' 표시를 같이 둬요. 둥지를 연 뒤 따로 만들고, 둥지 열기는 기다리지 않아요.
 - '반등 · 상승 지속 · 하락 전환' 같은 패턴은 모델이 찾지 않아요. 넣을지는 안 정했어요(넣는다면 코드가 1일째 · 2일째 초과수익률로 정함).
 - 공시는 이 글에 넣지 않아요. 공시는 위 '발언 · 공시 수집 넓히기'의 main 규칙(종목 시트 '관련 공시', 30일 안 모두, 숫자 없는 AI 요약)대로만 보여요.
+- **만드는 코드(12/10 밤 한별, 석이 지시 · 노션 기획서 05절 ⑥, 가안)**: `report/sector_note.py`. 문장이 빈 섹터(`nest_sectors.policy_note`가 null) · 근거가 있는 섹터(`match_level` 있음)만, 열린 둥지부터 골라요. 그 섹터의 `nest_similar` 앞쪽 10개의 제목 · 한 줄 요약(`one_line`)과 섹터 이름 · 설명만 Claude API(`claude-opus-5-5`, JSON 모양)로 보내요. 받은 문장은 `check_note`가 걸러요: 아라비아 · 전각 숫자, 한글 숫자(수 낱말이 혼자 쓰였거나 세는 말이 뒤따름), 방향 말(상승 · 하락 · 오르 · 올리 · 내리 · 급등 · 급락 · 반등 · 강세 · 약세 …), 판단 말(예측 · 추천 · 호재 · 악재 · 전망 · 수혜 …), `scripts/check_wording.py`의 쓰지 않는 말(목록을 그대로 불러요), 세 문장 이상 · 300자 넘음. 잘못 버려도 틀만 보여 안전해서 넉넉하게 버려요. 버린 섹터는 비어 있어 다음에 다시 해요. `report/watch.py`가 둥지를 연 뒤 원 안 그림 다음 단계로 불러요(둥지 열기는 기다리지 않음). 넣은 수 · 버린 수(이유별)는 화면과 `report/data/cache/sector_notes/last-run.json`(저장소에 올리지 않음)에 남고, 돌린 사람이 PR에 건수만 적어요. DB 변경 48번이 먼저 필요해요. 시험: `report/tests/test_sector_note.py`(가짜 답).
+
+```bash
+uv run python -m report.sector_note --limit 3 --dry-run
+uv run python -m report.sector_note --limit 3
+uv run python -m report.sector_note
+uv run python -m report.sector_note --redo --nest 4
+```
 
 ## 아직 안 정해진 것 (정하기 전에 코드로 굳히지 않아요)
 
