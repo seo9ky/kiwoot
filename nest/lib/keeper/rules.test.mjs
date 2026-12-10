@@ -337,6 +337,17 @@ test("④ 욕설 우회 표기: 초성 · 비슷한 글자 · 숫자 8 · 영문
   assert.equal(applyRules("장관 ㅁㅊ 뭐하냐").shownBody, "장관 ●●● 뭐하냐");
 });
 
+test("④ 욕설 초성: 'ㅄ' 한 글자와 숫자를 끼운 초성도 대상대로 갈라요(12/10 밤)", () => {
+  // 'ㅄ'은 NFKC에서 옛 첫소리 자리로 가서 전에는 어디서도 안 잡혔어요
+  assert.deepEqual(rules("너 ㅄ"), ["abuse_user"]);
+  assert.equal(applyRules("정부 ㅄ 일 좀 해라").shownBody, "정부 ●●● 일 좀 해라");
+  // '정부ㅅ1ㅂ'을 묶으면 '정붓'이 되어 공인 글을 혼잣말로 봤어요
+  for (const w of ["ㅅㅂ", "ㅂㅅ", "ㅆㅂ", "ㅆㅃ", "ㅄ", "ㅅ1ㅂ", "ㅂ1ㅅ"]) {
+    assert.deepEqual(rules(`너 ${w}`), ["abuse_user"], w);
+    assert.equal(applyRules(`정부 ${w} 일 좀 해라`).shownBody, "정부 ●●● 일 좀 해라", w);
+  }
+});
+
 test("④ 욕설 우회 표기를 넓혀도 정상 글은 그대로(12/10 저녁)", () => {
   for (const t of [
     "너 이 새기능 봤어?", // '새 + 기…' 낱말
