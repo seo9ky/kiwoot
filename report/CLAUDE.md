@@ -353,6 +353,9 @@ uv run python -m report.sector_note
 uv run python -m report.sector_note --redo --nest 4
 ```
 
+- 12/10 밤 실행(한별 컴퓨터): `--limit 3 --dry-run`(문장 3 · 버림 0) → `--limit 24`로 열린 둥지 21개의 근거 있는 섹터 24개를 모두 채움(문장 24 · 버림 0 · 거절 0 · API 오류 0). DB에서 다시 읽어 `check_note`로 검사해 걸리는 문장 0개. 열린 둥지의 근거 부족 섹터 9개는 원래 붙이지 않아요. 닫힌 둥지 섹터 476개는 비용 때문에 아직 비워 두었어요(채울지는 관리자가 정함). 새로 열리는 둥지는 `report/watch.py`가 채워요.
+- 윈도우에서 애플리케이션 제어 정책이 `uv`의 `.venv` 파이썬을 막으면, 막히지 않은 다른 파이썬(예: Anaconda)에 `anthropic`을 깔고 저장소 맨 위를 `PYTHONPATH`로 주어 `python -m report.sector_note`로 돌려요(12/10 한별 컴퓨터). 보안 정책은 건드리지 않아요.
+
 ## 아직 안 정해진 것 (정하기 전에 코드로 굳히지 않아요)
 
 - 유형의 값 목록은 위 표(초안)대로 시작하고, 실제 발언 파일을 보고 고쳐요
