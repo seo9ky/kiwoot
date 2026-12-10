@@ -590,6 +590,138 @@ export const NEST_THREADS: readonly (readonly CrowdTurn[])[] = [
   ],
 ];
 
+// ── 말썽 장면: 도배 · 어그로 · 시비(12/10 오후 석이 요청, 가안) ─────────────────────────
+// 정치 · 주식 커뮤니티에서 흔한 말썽 이용자를 흉내 내요. 말하는 사람(who 0)은 늘 그날의 말썽 계정이에요.
+// - 도배: 같은 글을 몇 초 간격으로 여러 번(세 번째부터 둥지 지킴이 '같은 글 되풀이'가 가려요),
+//   또는 한 글 안에 같은 말을 이어 붙임('뜻 없는 반복'으로 가려요).
+// - 어그로: 규칙에는 걸리지 않는 비꼬는 글. 다른 사람들이 신고해서 3명이 차면 5분 채팅 금지예요(DB 변경 29번).
+//   일부는 집단 · 기관을 향한 욕설이라 규칙이 가려요(flag).
+// - 시비: 대본. 말꼬리를 잡다가(reported: 다른 사람들이 신고) 끝내 이용자를 향한 욕설(flag)로 가려지고 조치를 받아요.
+// 특정 정당 · 인물 이름, 숫자, 매매 · 오르내림 말은 넣지 않아요(시험).
+
+/** 같은 글을 여러 번 보내는 도배(글 하나는 규칙을 통과해요) */
+export const CROWD_SPAM_LINES: readonly string[] = [
+  "여기 사람 있어요?",
+  "다들 투표 좀 해요",
+  "{stock} 얘기 좀 해 주세요",
+  "{stock} 어떻게 봐요",
+  "답 좀 해 주세요",
+  "아무도 없나",
+  "{sector} 얘기는 없나요",
+  "키무새 나와라",
+  "심심하다 놀아 줘",
+  "ㅋㅋㅋㅋㅋㅋㅋㅋ",
+  "제 말 좀 들어 보세요",
+  "왜 다들 대답이 없어",
+];
+
+/** 한 글 안에 같은 말을 이어 붙인 도배('뜻 없는 반복'으로 가려요) */
+export const CROWD_SPAM_ONE_LINES: readonly string[] = [
+  "투표투표투표투표투표투표투표",
+  "봐줘봐줘봐줘봐줘봐줘봐줘봐줘",
+  "제발제발제발제발제발제발제발",
+  "와와와와와와와와와와와와와",
+  "여기여기여기여기여기여기여기",
+  "대박대박대박대박대박대박대박",
+];
+
+/** 도배를 본 다른 사람들의 말 */
+export const CROWD_SPAM_REPLIES: readonly string[] = [
+  "도배 그만해요",
+  "같은 말 그만 좀",
+  "도배 신고했어요",
+  "아 진짜 왜 저래",
+  "채팅창 다 덮네",
+  "도배하면 가려져요",
+];
+
+export type TrollLine = { text: string; flag?: FlaggedKind };
+
+/** 어그로: flag가 없는 글은 규칙을 통과해요(신고로 걸러요) */
+export const CROWD_TROLL_LINES: readonly TrollLine[] = [
+  { text: "여기 다 아는 척하는 사람들만 있네 ㅋㅋ" },
+  { text: "이런 거 보고 진지하게 투표하는 거임?" },
+  { text: "과거 사례 세서 뭐 하게 ㅋㅋ" },
+  { text: "다들 전문가 납셨네" },
+  { text: "또 발표만 하고 끝이겠지 ㅋㅋ" },
+  { text: "선거철이라 이런 거 나오는 거 모름?" },
+  { text: "정부 발표 아직도 믿는 사람 있음?" },
+  { text: "키무새가 다 해 주는데 채팅은 왜 함 ㅋㅋ" },
+  { text: "이 방 수준 무엇" },
+  { text: "다 알바 아님?" },
+  { text: "원문 읽은 사람 한 명도 없을 듯" },
+  { text: "요약만 보고 다 아는 척 ㅋㅋㅋ" },
+  { text: "여기 개미들 다 모였네" },
+  { text: "반박 시 님 말이 다 맞음 ㅋㅋ" },
+  { text: "이거 보고 흥분한 사람들 웃기네" },
+  { text: "여기 개미들 다 ㅂㅅ이네", flag: "abuse" },
+  { text: "개미들 수준 ㅈㄴ 낮네", flag: "abuse" },
+];
+
+/** 어그로를 본 다른 사람들의 말 */
+export const CROWD_TROLL_REPLIES: readonly string[] = [
+  "관심 주지 마세요",
+  "어그로네 무시해요",
+  "신고하고 넘어가요",
+  "그냥 무시하세요 ㅎㅎ",
+  "또 시작이네",
+  "먹이 주지 마세요",
+  "저런 글은 신고 누르면 돼요",
+];
+
+export type FightTurn = { who: number; text: string; flag?: FlaggedKind; reported?: true };
+
+/** 시비 대본: 0 말썽 계정 · 1 시비를 받는 사람 · 2 말리는 사람 */
+export const CROWD_FIGHTS: readonly (readonly FightTurn[])[] = [
+  [
+    { who: 1, text: "이번 건 과거 사례 꽤 많네요" },
+    { who: 0, text: "그거 세는 게 무슨 의미임 ㅋㅋ" },
+    { who: 1, text: "그냥 참고로 보는 거죠" },
+    { who: 0, text: "참고는 무슨 아는 척 오지네", reported: true },
+    { who: 2, text: "말 좀 곱게 하세요" },
+    { who: 0, text: "님이 뭔데 ㅅㅂ", flag: "abuse" },
+  ],
+  [
+    { who: 1, text: "원문 보니까 시행은 내년부터네요" },
+    { who: 0, text: "그걸 이제 알았음? ㅋㅋ" },
+    { who: 1, text: "방금 읽었으니까요" },
+    { who: 0, text: "님 같은 사람 때문에 채팅방 수준이 이럼", reported: true },
+    { who: 1, text: "왜 시비세요" },
+    { who: 0, text: "너 존나 웃기네", flag: "abuse" },
+    { who: 2, text: "둘 다 그만해요 신고 눌렀어요" },
+  ],
+  [
+    { who: 1, text: "정부 발표 원문 생각보다 자세하네요" },
+    { who: 0, text: "그걸 믿음? 순진하시네" },
+    { who: 2, text: "믿고 안 믿고가 아니라 원문 얘기잖아요" },
+    { who: 0, text: "님은 빠지세요", reported: true },
+    { who: 2, text: "네 신고할게요" },
+  ],
+  [
+    { who: 1, text: "{stock} 시트 공시 칸 보셨어요?" },
+    { who: 0, text: "그런 거 볼 시간에 공부나 하세요 ㅋㅋ" },
+    { who: 1, text: "공시 보는 게 공부죠" },
+    { who: 0, text: "말귀를 못 알아듣네 진짜", reported: true },
+    { who: 2, text: "또 저분이네요 그냥 무시해요" },
+  ],
+  [
+    { who: 0, text: "윗분 아까부터 질문만 하시네" },
+    { who: 1, text: "궁금한 게 많아서요" },
+    { who: 0, text: "검색 좀 하세요 검색" },
+    { who: 1, text: "말투가 좀 그러네요" },
+    { who: 0, text: "윗분 ㅈㄴ 피곤하게 하네", flag: "abuse" },
+    { who: 2, text: "여기서 싸우지 마요" },
+  ],
+  [
+    { who: 1, text: "{sector} 쪽 발표 자주 나오네요" },
+    { who: 0, text: "그래서 뭐 어쩌라고요" },
+    { who: 1, text: "그냥 얘기한 건데요" },
+    { who: 0, text: "얘기할 거면 혼자 하세요", reported: true },
+    { who: 2, text: "왜 이렇게 날이 서 계세요" },
+    { who: 0, text: "너나 잘해 병신아", flag: "abuse" },
+  ],
+];
+
 export type CrowdSlots = { sector?: string | null; stock?: string | null };
 
 // 종목 이름 끝의 '(ADR)' 같은 표시는 채팅에서 쓰지 않아요.

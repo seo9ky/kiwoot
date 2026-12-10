@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { applyRules } from "@/lib/keeper/rules";
+import { applyRules, compact, REPEAT_WINDOW_MS } from "@/lib/keeper/rules";
 import { keeperElection } from "@/lib/keeper/settings";
 import type { SanctionKind } from "@/lib/chat-text";
 import {
@@ -28,6 +28,12 @@ import {
   NEST_LINES,
   NEST_SELF_LINES,
   NEST_THREADS,
+  CROWD_SPAM_LINES,
+  CROWD_SPAM_ONE_LINES,
+  CROWD_SPAM_REPLIES,
+  CROWD_TROLL_LINES,
+  CROWD_TROLL_REPLIES,
+  CROWD_FIGHTS,
   NEST_SECTOR_LINES,
   NEST_STOCK_LINES,
   ROOM_LINES,
@@ -86,6 +92,8 @@ export type TickSummary = {
   edits?: number;
   deletes?: number;
   unlikes?: number;
+  /** 말썽 장면에서 가상 이용자가 넣은 신고 수 */
+  reports?: number;
   /** 문 앞에서 막힌 채팅(얼림 · 채팅 금지 등): 까닭 → 줄 수 */
   stopped: Record<string, number>;
   errors: number;
@@ -124,6 +132,13 @@ const BOOK: EngineBook = {
   banmal: NEST_BANMAL_LINES,
   self: NEST_SELF_LINES,
   threads: NEST_THREADS,
+  // 12/10 오후(가안): 말썽 장면(도배 · 어그로 · 시비)
+  spam: CROWD_SPAM_LINES,
+  spamOne: CROWD_SPAM_ONE_LINES,
+  spamReplies: CROWD_SPAM_REPLIES,
+  troll: CROWD_TROLL_LINES,
+  trollReplies: CROWD_TROLL_REPLIES,
+  fights: CROWD_FIGHTS,
 };
 
 const sleepUntil = (at: number) =>
@@ -295,6 +310,9 @@ type PostChatRow =
       sanction: { kind: SanctionKind; minutes: number | null } | null;
     };
 
+/** 이 바퀴에 보낸 글: 둥지 · 사람 · 글(compact) → 보낸 시각들 */
+type SentLog = Map<string, number[]>;
+
 type ChatOutcome =
   | { ok: true; id: number; state: ChatLine["state"]; createdAt: string; sanction: boolean }
   | { ok: false; code: string };
@@ -304,9 +322,10 @@ async function postCrowdChat(
   nestId: number,
   userId: string,
   body: string,
+  repeats = 0,
 ): Promise<ChatOutcome> {
-  // 실제 채팅과 같은 판정(선거 기간 설정 포함, DB 변경 42번)
-  const rules = applyRules(body, { election: await keeperElection(admin) });
+  // 실제 채팅과 같은 판정(선거 기간 설정 포함, DB 변경 42번). 같은 글 되풀이는 이 바퀴에서 센 값을 넘겨요.
+  const rules = applyRules(body, { election: await keeperElection(admin), repeats });
   // 모델은 0.3초까지만 기다려요. 늦으면 규칙 결과만으로 가요(가상 채팅은 늦은 판정을 따로 적지 않아요).
   const answer: JudgeAnswer | null = judgeConfigured()
     ? await callJudge(judgeText(body, rules), JUDGE_WAIT_MS)
@@ -481,12 +500,13 @@ export async function runTick(admin: Admin): Promise<TickResult> {
   // 얼렸거나 닫힌 둥지는 이 바퀴의 남은 채팅을 멈춰요(얼린 동안 가상 이용자는 멈춰요, 기획서 4절).
   const paused = new Set<number>();
   const posted: RecentChat[] = [];
+  const sent: SentLog = new Map();
 
   await Promise.all(
     actions.map(async (a) => {
       await sleepUntil(a.at);
       try {
-        await runAction(admin, a, summary, paused, posted);
+        await runAction(admin, a, summary, paused, posted, sent);
       } catch {
         summary.errors += 1;
       }
@@ -507,11 +527,16 @@ async function runAction(
   summary: TickSummary,
   paused: Set<number>,
   posted: RecentChat[],
+  sent: SentLog,
 ) {
   switch (a.kind) {
     case "chat": {
       if (paused.has(a.nestId)) return;
-      const out = await postCrowdChat(admin, a.nestId, a.userId, a.body);
+      // 같은 사람이 이 둥지에서 1분 안에 같은 글을 보낸 횟수(이 바퀴 안, 실제 채팅의 chat_page() 세기와 같은 뜻)
+      const key = `${a.nestId}:${a.userId}:${compact(a.body)}`;
+      const nowMs = Date.now();
+      const before = (sent.get(key) ?? []).filter((t) => nowMs - t <= REPEAT_WINDOW_MS);
+      const out = await postCrowdChat(admin, a.nestId, a.userId, a.body, before.length);
       if (!out.ok) {
         summary.stopped[out.code] = (summary.stopped[out.code] ?? 0) + 1;
         if (out.code === "frozen" || out.code === "closed" || out.code === "no_nest") paused.add(a.nestId);
@@ -519,6 +544,19 @@ async function runAction(
         return;
       }
       summary.chats += 1;
+      // 가려진 글은 화면에서 닉네임이 오지 않아 실제 채팅의 세기에서 빠져요. 같게 보이는 글만 세요.
+      if (out.state !== "hidden" && out.state !== "blocked") sent.set(key, [...before, nowMs]);
+      // 말썽 장면: 보이는 글이면 본 사람들이 신고해요(3명이면 5분 채팅 금지, DB 변경 29번).
+      if (a.reportBy && a.reportBy.length > 0 && out.state === "shown") {
+        const { data, error } = await admin.rpc("crowd_report", {
+          p_rows: a.reportBy.map((u) => ({ message_id: out.id, user_id: u })),
+        });
+        if (!error) summary.reports = (summary.reports ?? 0) + Number((data as CrowdAnswer | null)?.inserted ?? 0);
+      }
+      if (a.quiet) {
+        if (out.state !== "shown") summary.hidden += 1;
+        return;
+      }
       // 보통 글만 모이 · 고치기 · 지우기 대상으로 기억해요(말썽 계정의 일부 가린 글에는 모이를 주지 않게).
       if (out.state === "shown")
         posted.push({ id: out.id, nestId: a.nestId, userId: a.userId, at: out.createdAt, body: a.body });

@@ -11,6 +11,12 @@ import {
   NEST_BANMAL_LINES,
   NEST_SELF_LINES,
   NEST_THREADS,
+  CROWD_SPAM_LINES,
+  CROWD_SPAM_ONE_LINES,
+  CROWD_SPAM_REPLIES,
+  CROWD_TROLL_LINES,
+  CROWD_TROLL_REPLIES,
+  CROWD_FIGHTS,
   NEST_CASUAL_LINES,
   NEST_CHAT_FELT,
   NEST_CHAT_TAILS,
@@ -242,4 +248,90 @@ test("반말 · 혼잣말 한 줄은 답하는 모양이 아니고, 대화는 �
   }
   // 대화 안에는 답하는 마디가 있어요(대본이라 앞뒤가 맞아요).
   assert.ok(TURNS.some((t) => REPLY_START.test(t.text)));
+});
+
+// ── 12/10 오후: 말썽 장면(도배 · 어그로 · 시비) ────────────────────────────
+
+const SCENE_TEXTS = [
+  ...CROWD_SPAM_LINES,
+  ...CROWD_SPAM_ONE_LINES,
+  ...CROWD_SPAM_REPLIES,
+  ...CROWD_TROLL_LINES.map((l) => l.text),
+  ...CROWD_TROLL_REPLIES,
+  ...CROWD_FIGHTS.flat().map((t) => t.text),
+];
+const NO_IN_SCENE =
+  /\d|매수|매도|사세요|파세요|손절|익절|몰빵|떡상|떡락|가즈아|급등|급락|폭등|폭락|상한가|하한가|수익|리딩|오를|올라|오른다|내릴|내려|내린다|상승|하락|실적|매출|이익|적자|흑자|보유|물렸|존버|@|민주|국민의힘|여당|야당|좌파|우파/;
+const fillAll = (t) => fillCrowdLine(t, { stock: "가나다", sector: "반도체" });
+
+test("말썽 장면 글: 숫자 · 매매 · 오르내림 말 · 정당 · 화면에 쓰지 않는 말 · 종목 이름이 없어요", () => {
+  const py = readFileSync(new URL("../../../scripts/check_wording.py", import.meta.url), "utf8");
+  const patterns = [...py.matchAll(/^\s+\("[^"]+", r"([^"]+)",/gm)].map((m) => new RegExp(m[1]));
+  const names = STOCKS.map((s) => crowdStockName(s.name).toLowerCase()).filter((n) => [...n].length >= 2);
+  for (const t of SCENE_TEXTS) {
+    assert.ok(!NO_IN_SCENE.test(t), `${t} ← ${t.match(NO_IN_SCENE)?.[0]}`);
+    for (const re of patterns) assert.ok(!re.test(t), `${t} ← ${re}`);
+    const low = t.replace(/\{(sector|stock)\}/g, " ").toLowerCase();
+    for (const n of names) assert.ok(!low.includes(n), `${t} ⊃ ${n}`);
+  }
+  for (const list of [CROWD_SPAM_LINES, CROWD_SPAM_ONE_LINES, CROWD_SPAM_REPLIES, CROWD_TROLL_REPLIES])
+    assert.equal(new Set(list).size, list.length);
+});
+
+test("도배: 글 하나는 통과하고 세 번째부터 '같은 글 되풀이'로, 한 글 반복은 '뜻 없는 반복'으로 가려요", () => {
+  for (const t of CROWD_SPAM_LINES) {
+    const sectors = t.includes("{sector}") ? SECTORS : ["반도체"];
+    for (const sector of sectors) {
+      const text = fillCrowdLine(t, { stock: "가나다", sector });
+      assert.equal(applyRules(text).state, "shown", text);
+      assert.equal(applyRules(text, { repeats: 1 }).state, "shown", text);
+      const r = applyRules(text, { repeats: 2 });
+      assert.equal(r.state, "hidden", text);
+      assert.ok(r.hits.some((h) => h.rule === "repeat_post"), text);
+    }
+  }
+  for (const t of CROWD_SPAM_ONE_LINES) {
+    const r = applyRules(t);
+    assert.equal(r.state, "hidden", t);
+    assert.deepEqual(r.hits.map((h) => h.category), ["flood"], t);
+  }
+  for (const t of [...CROWD_SPAM_REPLIES, ...CROWD_TROLL_REPLIES]) assert.equal(applyRules(t).state, "shown", t);
+});
+
+test("어그로: 표시 없는 글은 규칙을 통과하고(신고로 걸러요), 표시한 글은 그 구분으로 걸려요", () => {
+  assert.ok(CROWD_TROLL_LINES.filter((l) => !l.flag).length >= 10);
+  for (const l of CROWD_TROLL_LINES) {
+    const r = applyRules(l.text);
+    if (!l.flag) assert.equal(r.state, "shown", l.text);
+    else {
+      assert.notEqual(r.state, "shown", l.text);
+      assert.ok(r.hits.some((h) => h.category === FLAGGED_KIND_CATEGORY[l.flag]), l.text);
+    }
+  }
+});
+
+test("시비 대본: 말썽 계정(0)만 신고받거나 걸리고, 끝내 규칙에 걸리거나 신고받아요", () => {
+  assert.ok(CROWD_FIGHTS.length >= 5);
+  for (const script of CROWD_FIGHTS) {
+    const who = new Set(script.map((t) => t.who));
+    assert.ok(who.has(0) && who.has(1), script[0].text);
+    for (const w of who) assert.ok(w >= 0 && w <= 2);
+    assert.ok(script.some((t) => t.flag || t.reported), script[0].text);
+    for (const t of script) {
+      if (t.flag || t.reported) assert.equal(t.who, 0, t.text);
+      if (t.flag) {
+        const r = applyRules(fillAll(t.text));
+        assert.notEqual(r.state, "shown", t.text);
+        assert.ok(r.hits.some((h) => h.category === FLAGGED_KIND_CATEGORY[t.flag]), t.text);
+        continue;
+      }
+      // 걸리지 않을 마디는 섹터 · 종목 이름을 넣어도 통과해요(이름 자체가 걸리는 종목은 엔진이 건너뜀).
+      if (!t.text.includes("{")) assert.equal(applyRules(t.text).state, "shown", t.text);
+      else {
+        for (const sector of SECTORS) assert.equal(applyRules(fillCrowdLine(t.text, { stock: "가나다", sector })).state, "shown", t.text);
+        const flagged = STOCKS.filter((s) => applyRules(fillCrowdLine(t.text, { stock: s.name, sector: s.sector }) ?? "").state !== "shown").length;
+        assert.ok(flagged <= 1, `${t.text}: ${flagged}`);
+      }
+    }
+  }
 });

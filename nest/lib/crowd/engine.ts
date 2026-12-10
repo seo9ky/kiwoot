@@ -109,6 +109,20 @@ export const ENGINE = {
   /** 대본 대화: 둥지마다 1분에 시작할 몫 · 마디 사이 */
   threadPerMin: 0.08,
   threadGapMs: [4_000, 14_000] as const,
+  /** 말썽 장면(도배 · 어그로 · 시비): 둥지마다 1분에 시작할 몫 */
+  spamPerMin: 0.006,
+  trollPerMin: 0.012,
+  fightPerMin: 0.006,
+  /** 도배: 같은 글을 보내는 수 · 사이(1초에 1건 문 앞 확인보다 길게) · 한 글 안 반복 도배의 몫 */
+  spamCount: [4, 6] as const,
+  spamGapMs: [1_300, 3_000] as const,
+  spamOneShare: 0.35,
+  /** 어그로 글 가운데 다른 사람 셋이 신고하는 몫(3명이면 5분 채팅 금지, DB 변경 29번) · 답하는 사람 수 */
+  trollReportShare: 0.5,
+  trollReplies: [0, 2] as const,
+  /** 말썽 장면의 마디 사이 · 신고하는 사람 수 */
+  sceneGapMs: [2_500, 6_000] as const,
+  reporters: 3,
 } as const;
 
 export type Register = "polite" | "banmal" | "self";
@@ -200,6 +214,13 @@ export type EngineBook = {
   banmal?: readonly string[];
   self?: readonly string[];
   threads?: readonly (readonly { who: number; text: string }[])[];
+  /** 12/10 오후: 말썽 장면(lines.ts CROWD_SPAM_* · CROWD_TROLL_* · CROWD_FIGHTS). 없으면 하지 않아요 */
+  spam?: readonly string[];
+  spamOne?: readonly string[];
+  spamReplies?: readonly string[];
+  troll?: readonly { text: string; flag?: string }[];
+  trollReplies?: readonly string[];
+  fights?: readonly (readonly { who: number; text: string; flag?: string; reported?: true }[])[];
 };
 
 /** 둥지의 종목 한 줄. 신호 건수는 받지 않아요(위 '지키는 것') */
@@ -217,7 +238,17 @@ export type EngineNest = {
 export type RecentChat = { id: number; nestId: number; userId: string; at: string; body?: string };
 
 export type EngineAction =
-  | { kind: "chat"; at: number; nestId: number; userId: string; body: string }
+  | {
+      kind: "chat";
+      at: number;
+      nestId: number;
+      userId: string;
+      body: string;
+      /** 보낸 글이 보이면 이 사람들이 신고해요(말썽 장면) */
+      reportBy?: string[];
+      /** 말썽 글: 모이 · 고치기 · 지우기 대상으로 기억하지 않아요 */
+      quiet?: true;
+    }
   | { kind: "vote"; at: number; nestId: number; stockId: string; userId: string; direction: "up" | "down" }
   | { kind: "like"; at: number; nestId: number; userId: string }
   | { kind: "scrap"; at: number; nestId: number; userId: string }
@@ -657,6 +688,9 @@ export function planTick(input: TickInput): EngineAction[] {
       }
     }
 
+    // 말썽 장면(12/10 오후, 가안): 도배 · 어그로 · 시비. 다른 활동의 순서가 바뀌지 않게 따로 씨앗을 써요.
+    actions.push(...planScenes({ nest, book, users, now, minute, roster, present, lo, hi, pace }));
+
     // 투표: 시가총액 위쪽 종목일수록 많이. 오른다 비율은 둥지 · 종목마다 무작위(신호를 읽지 않음)
     const ranked = byMarketCap(nest.stocks);
     if (ranked.length > 0) {
@@ -777,6 +811,105 @@ export type BurstInput = {
 };
 
 /** 폭주 장면의 채팅(시각순). 앞쪽에 몰리게 흩어요 */
+type SceneInput = {
+  nest: EngineNest;
+  book: EngineBook;
+  users: readonly string[];
+  now: number;
+  minute: number;
+  roster: readonly string[];
+  present: readonly string[];
+  lo: number;
+  hi: number;
+  pace: number;
+};
+
+/**
+ * 말썽 장면 한 둥지 · 한 분(12/10 오후 석이 요청, 빈도는 가안). 말썽은 늘 그날의 말썽 계정(`troublemakersOf`)이 해요.
+ * - 도배: 같은 글을 4~6번 1.3~3초 간격으로(세 번째부터 '같은 글 되풀이'로 가려짐), 또는 한 글 안 반복 도배 2~3번.
+ * - 어그로: 비꼬는 글 하나와 0~2명의 답. 규칙을 통과한 글은 절반쯤 다른 사람 셋이 신고해요.
+ * - 시비: 대본(0 말썽 계정 · 1 받는 사람 · 2 말리는 사람). reported 마디는 셋이 신고하고, flag 마디는 규칙이 가려요.
+ * 장면 글은 모두 `quiet`라 모이 · 고치기 · 지우기를 하지 않아요.
+ */
+export function planScenes(input: SceneInput): EngineAction[] {
+  const { nest, book, users, now, minute, roster, present, lo, hi, pace } = input;
+  const out: EngineAction[] = [];
+  const rand = seeded(seedOf(`scenes:${nest.id}:${minute}`));
+  const inRoster = new Set(roster);
+  const bad = troublemakersOf(now, users).filter((u) => inRoster.has(u));
+  if (bad.length === 0) return out;
+  const badSet = new Set(bad);
+  const others = shuffled((present.length >= 4 ? present : roster).filter((u) => !badSet.has(u)), rand);
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
+  const talk = byMarketCap(nest.stocks).slice(0, ENGINE.talkStocks);
+  const slots = () => ({
+    stock: talk.length > 0 ? pick(talk).name : null,
+    sector: nest.sectors.length > 0 ? pick(nest.sectors) : null,
+  });
+  const gap = (g: readonly [number, number]) => Math.floor(between(rand, g[0], g[1]));
+  const startFor = (spanMs: number) => Math.floor(lo + rand() * Math.max(0, hi - lo - spanMs));
+  const chat = (at: number, userId: string, body: string, reportBy?: string[]) => {
+    if (at >= hi) return false;
+    out.push({ kind: "chat", at, nestId: nest.id, userId, body, quiet: true, ...(reportBy ? { reportBy } : {}) });
+    return true;
+  };
+
+  // 도배
+  if (book.spam && book.spam.length > 0 && rand() < ENGINE.spamPerMin * pace) {
+    const userId = pick(bad);
+    const one = book.spamOne && book.spamOne.length > 0 && rand() < ENGINE.spamOneShare;
+    const body = one ? pick(book.spamOne!) : book.fill(pick(book.spam), slots());
+    const shownOk = one || (body !== null && book.isShown(body));
+    const n = one ? intBetween(rand, 2, 3) : intBetween(rand, ENGINE.spamCount[0], ENGINE.spamCount[1]);
+    // 종목 이름 자체가 걸리면(드물게) 그 도배는 건너뛰어요.
+    if (body && shownOk) {
+      let t = startFor(n * ENGINE.spamGapMs[1] + ENGINE.sceneGapMs[1]);
+      for (let k = 0; k < n; k++) {
+        if (k > 0) t += gap(ENGINE.spamGapMs);
+        if (!chat(t, userId, body)) break;
+      }
+      if (book.spamReplies && book.spamReplies.length > 0 && others.length > 0)
+        chat(t + gap(ENGINE.sceneGapMs), others[0], pick(book.spamReplies));
+    }
+  }
+
+  // 어그로
+  if (book.troll && book.troll.length > 0 && rand() < ENGINE.trollPerMin * pace) {
+    const userId = pick(bad);
+    const line = pick(book.troll);
+    const reportBy =
+      !line.flag && rand() < ENGINE.trollReportShare && others.length >= ENGINE.reporters
+        ? others.slice(1, 1 + ENGINE.reporters)
+        : undefined;
+    let t = startFor(3 * ENGINE.sceneGapMs[1]);
+    if (chat(t, userId, line.text, reportBy) && book.trollReplies && book.trollReplies.length > 0) {
+      const replies = intBetween(rand, ENGINE.trollReplies[0], ENGINE.trollReplies[1]);
+      for (let k = 0; k < replies && k < others.length; k++) {
+        t += gap(ENGINE.sceneGapMs);
+        if (!chat(t, others[k], book.trollReplies[(k + Math.floor(rand() * 7)) % book.trollReplies.length])) break;
+      }
+    }
+  }
+
+  // 시비
+  if (book.fights && book.fights.length > 0 && rand() < ENGINE.fightPerMin * pace && others.length >= 2) {
+    const script = pick(book.fights);
+    const cast = [pick(bad), others[0], others[1]];
+    const reporters = others.slice(0, ENGINE.reporters);
+    const fill = slots();
+    let t = startFor(script.length * ENGINE.sceneGapMs[1]);
+    for (let k = 0; k < script.length; k++) {
+      if (k > 0) t += gap(ENGINE.sceneGapMs);
+      const body = book.fill(script[k].text, fill);
+      // 걸리지 않을 마디가 이름 때문에 걸리면 거기서 멈춰요(앞뒤가 안 맞는 다툼을 남기지 않게).
+      if (!body || (!script[k].flag && !book.isShown(body))) break;
+      // 신고는 시비를 본 사람들이 해요(말썽 계정 자신은 빼요).
+      if (!chat(t, cast[script[k].who], body, script[k].reported ? reporters : undefined)) break;
+    }
+  }
+  return out;
+}
+
 export function planBurst(input: BurstInput): Extract<EngineAction, { kind: "chat" }>[] {
   const { now, nest, book } = input;
   if (input.users.length < 2) return [];
