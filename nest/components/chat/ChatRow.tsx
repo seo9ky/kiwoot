@@ -176,10 +176,9 @@ function RowView({
     );
   }
 
-  // 남의 채팅은 줄 끝 모이 아이콘을 바로 누르고, 길게 누르면 빨간 '신고'예요(12/10 동동 요청.
-  // 전에는 길게 눌러 '모이 주기 | 신고'). 내 채팅은 고치기 · 지우기 메뉴예요(12/7).
+  // 남의 채팅은 길게 눌러 '모이 주기 | 신고', 내 채팅은 고치기 · 지우기 메뉴예요(12/7).
+  // 12/10 낮에 줄 끝 모이 아이콘을 잠깐 뒀다가 같은 날 석이 요청으로 되돌렸어요.
   const canPress = open;
-  const canFeed = open && !mine;
   const cancel = () => {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -265,13 +264,7 @@ function RowView({
       </span>
       <p
         className="min-w-0 flex-1 py-[6px] text-[16px] leading-[22px] break-words whitespace-pre-line text-[#222]"
-        style={
-          feeds > 0
-            ? { paddingRight: feeds > 99 ? 50 : 42 }
-            : canFeed
-              ? { paddingRight: 30 }
-              : undefined
-        }
+        style={feeds > 0 ? { paddingRight: feeds > 99 ? 50 : 42 } : undefined}
       >
         {line.shownBody}
         {line.state === "partly_masked" && (
@@ -287,43 +280,7 @@ function RowView({
         <Time iso={line.createdAt} edited={Boolean(line.editedAt)} />
         {reason !== undefined && <ReasonText text={reason} />}
       </p>
-      {canFeed ? (
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onContextMenu={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (fed) actions.unfeed(line);
-            else actions.feed(line);
-          }}
-          aria-pressed={fed}
-          aria-label={
-            fed
-              ? `모이 취소, 모이 ${feeds.toLocaleString("ko-KR")}`
-              : `모이 주기, 모이 ${feeds.toLocaleString("ko-KR")}`
-          }
-          className={`absolute top-1/2 right-[10px] flex h-[32px] min-w-[32px] -translate-y-1/2 items-center justify-center`}
-        >
-          <span
-            className={`flex items-center gap-[3px] rounded-[9px] py-px ${feeds > 0 ? "pr-[6px] pl-[5px]" : "px-[5px]"} ${fed ? "bg-[#fff6e5]" : "bg-[#f3f3f5]"}`}
-          >
-            <img
-              src="/figma/06/icon-moi-12.svg"
-              alt=""
-              draggable={false}
-              className={`size-[12px] ${fed ? "" : "opacity-50 grayscale"}`}
-            />
-            {feeds > 0 && (
-              <span
-                className={`text-[12px] leading-[16px] font-medium ${fed ? "text-[#b9801a]" : "text-[#999]"}`}
-              >
-                {feeds.toLocaleString("ko-KR")}
-              </span>
-            )}
-          </span>
-        </button>
-      ) : feeds > 0 ? (
+      {feeds > 0 ? (
         <span
           aria-label={`모이 ${feeds.toLocaleString("ko-KR")}`}
           className="absolute top-1/2 right-[16px] flex -translate-y-1/2 items-center gap-[3px] rounded-[9px] bg-[#fff6e5] py-px pr-[6px] pl-[5px]"
@@ -423,19 +380,47 @@ function RowView({
               )}
             </>
           ) : (
-            <button
-              ref={firstItem}
-              type="button"
-              role="menuitem"
-              onClick={(e) => {
-                e.stopPropagation();
-                actions.report();
-              }}
-              disabled={busy !== null}
-              className="flex h-[34px] items-center rounded-[10px] px-[14px] font-bold text-[#e5352b] active:bg-[#fff1f0] disabled:text-[#bbb]"
-            >
-              {busy === "report" ? "신고 중…" : "신고"}
-            </button>
+            <>
+              <button
+                ref={firstItem}
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (fed) actions.unfeed();
+                  else actions.feed();
+                }}
+                disabled={busy !== null}
+                className="flex h-[34px] items-center gap-[6px] rounded-[10px] px-[10px] font-bold text-[#6a42de] active:bg-[#f4f1ff] disabled:text-[#bbb]"
+              >
+                <img
+                  src="/figma/06/icon-moi.svg"
+                  alt=""
+                  draggable={false}
+                  className="size-[16px] shrink-0"
+                />
+                {busy === "feed"
+                  ? "주는 중…"
+                  : busy === "unfeed"
+                    ? "취소 중…"
+                    : fed
+                      ? "모이 취소"
+                      : "모이 주기"}
+              </button>
+              <i className="mx-[2px] h-[14px] w-px bg-[#ececf2]" aria-hidden />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.report();
+                }}
+                disabled={busy !== null}
+                className="flex h-[34px] items-center rounded-[10px] px-[10px] font-medium text-[#888] active:bg-[#f7f7fa] disabled:text-[#bbb]"
+              >
+                {busy === "report" ? "신고 중…" : "신고"}
+              </button>
+            </>
           )}
         </span>
       )}
