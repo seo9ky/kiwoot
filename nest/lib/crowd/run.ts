@@ -35,8 +35,10 @@ import {
   type EngineAction,
   type EngineBook,
   type EngineNest,
+  type HotRoom,
   type RecentChat,
 } from "@/lib/crowd/engine";
+import { HOST_ROOMS } from "@/lib/demo-community";
 
 // 가상 이용자 활동 엔진(시연 커뮤니티 채우기 기획서 3 · 4절)을 실제로 돌려요. 서버(비밀 키)에서만 불러요.
 // - 한 바퀴: /api/crowd/tick(Vercel 예약 실행, 1분마다)이 runTick을 불러요. 설정 'crowd'가 켜져 있을 때만 돌아요.
@@ -175,6 +177,31 @@ async function readCrowd(admin: Admin) {
   const users = (data as { user_id: string }[]).map((r) => r.user_id);
   crowdCache = { users, at: Date.now() };
   return crowdCache;
+}
+
+// 04 '실시간 인기 채팅방'의 종목방(12/10). 종목 이름 · 섹터는 DB stocks · sectors에서 읽어요(기억으로 적지 않아요).
+// 못 읽으면 빈 목록이라 그 바퀴에는 04 방에 글을 넣지 않아요.
+let hotRoomCache: { rooms: HotRoom[]; at: number } | null = null;
+
+async function readHotRooms(admin: Admin): Promise<HotRoom[]> {
+  if (hotRoomCache && Date.now() - hotRoomCache.at < 30 * 60_000) return hotRoomCache.rooms;
+  const ids = HOST_ROOMS.map((r) => r.stockId);
+  const { data, error } = await admin.from("stocks").select("id, name, sector_id").in("id", ids);
+  if (error || !data) return [];
+  const stocks = data as { id: string; name: string; sector_id: string | null }[];
+  const sectorIds = [...new Set(stocks.map((s) => s.sector_id).filter((x): x is string => !!x))];
+  const names = new Map<string, string>();
+  if (sectorIds.length > 0) {
+    const sec = await admin.from("sectors").select("id, name").in("id", sectorIds);
+    for (const r of (sec.data ?? []) as { id: string; name: string }[]) names.set(r.id, r.name);
+  }
+  const byId = new Map(stocks.map((s) => [s.id, s]));
+  const rooms = ids.flatMap((id) => {
+    const s = byId.get(id);
+    return s ? [{ id, name: s.name, sector: (s.sector_id && names.get(s.sector_id)) || null }] : [];
+  });
+  hotRoomCache = { rooms, at: Date.now() };
+  return rooms;
 }
 
 type NestRow = { id: number; opened_at: string; closes_at: string; closed_at: string | null };
@@ -405,6 +432,7 @@ export async function runTick(admin: Admin): Promise<TickResult> {
   if (!nests) return { ran: false, reason: "no_nests_read" };
 
   const recent = keepRecent(claimed.recent ?? [], now);
+  const hotRooms = await readHotRooms(admin);
   const actions = planTick({
     now,
     nests,
@@ -412,6 +440,7 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     recent,
     scale: claimed.scale,
     book: BOOK,
+    hotRooms,
   });
 
   const summary: TickSummary = {

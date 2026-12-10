@@ -35,6 +35,7 @@
 // 화면에는 가상이라는 표시를 두지 않아요. 가상 이용자는 DB의 crowd_users 표로 가려내요.
 import { createClient } from "@supabase/supabase-js";
 import { BACKFILL, planNest, planPeople, planRoom, planVoteTopUp } from "../lib/crowd/backfill.ts";
+import { HOST_ROOMS } from "../lib/demo-community.ts";
 import {
   NEST_LINES,
   NEST_SECTOR_LINES,
@@ -184,7 +185,10 @@ async function readWorld(supabase) {
     if (!sectorsOf.has(r.nest_id)) sectorsOf.set(r.nest_id, []);
     sectorsOf.get(r.nest_id).push(name);
   }
-  const roomIds = [...new Set(signals.map((r) => r.stock_id))].filter((id) => stockById.has(id)).sort();
+  // 둥지에 나온 종목의 방과, 04 '실시간 인기 채팅방'의 방(12/10)
+  const roomIds = [...new Set([...signals.map((r) => r.stock_id), ...HOST_ROOMS.map((r) => r.stockId)])]
+    .filter((id) => stockById.has(id))
+    .sort();
   return { users, nests, stocksOf, sectorsOf, stockById, sectorName, roomIds };
 }
 
@@ -530,6 +534,8 @@ async function roomPeople(supabase, ids) {
   return people;
 }
 
+const HOST_IDS = new Set(HOST_ROOMS.map((r) => r.stockId));
+
 async function fillRooms(supabase, world, opts, now) {
   const people = await roomPeople(supabase, world.roomIds);
   const rooms = world.roomIds.map((id) => {
@@ -541,6 +547,7 @@ async function fillRooms(supabase, world, opts, now) {
         world.users,
         ROOM_BOOK,
         now,
+        HOST_IDS.has(id) ? BACKFILL.hostRoomLines : BACKFILL.roomLines,
       ),
       filled: (people.get(id) ?? 0) > 0,
     };
@@ -549,7 +556,7 @@ async function fillRooms(supabase, world, opts, now) {
   const todo = todoAll.slice(0, opts.limit);
   const lines = todo.reduce((acc, r) => acc + r.lines.length, 0);
   console.log(
-    `종목방(둥지에 나온 종목) ${rooms.length}개: 채울 방 ${todoAll.length}개 · 이미 글이 있는 방 ${rooms.filter((r) => r.filled).length}개`,
+    `종목방(둥지에 나온 종목 · 04 채팅방 목록) ${rooms.length}개: 채울 방 ${todoAll.length}개 · 이미 글이 있는 방 ${rooms.filter((r) => r.filled).length}개`,
   );
   if (todo.length < todoAll.length) console.log(`이번에는 ${todo.length}개만 채워요(--limit).`);
   console.log(

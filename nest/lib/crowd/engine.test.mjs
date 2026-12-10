@@ -12,8 +12,11 @@ import {
   chatPoolOf,
   clampScale,
   feedsFor,
+  hotRoomPoolOf,
+  hotRoomRosterOf,
   nestPace,
   planBurst,
+  planHotRooms,
   planTick,
   presenceOf,
   rosterOf,
@@ -328,4 +331,43 @@ test("닫힌 둥지는 건드리지 않아요: 활동은 열린 둥지에만, �
       assert.ok(a.at < Date.parse(n.closesAt), "닫힌 뒤 시각");
     }
   }
+});
+
+// ── 04 '실시간 인기 채팅방'의 종목방(12/10) ─────────────────────────
+
+const HOT = ["K0001", "K0002", "U0001"].map((id) => {
+  const row = STOCKS.find((r) => r.id === id);
+  return { id, name: row.name, sector: row.sector };
+});
+
+test("04 종목방: 둥지가 없어도 목록의 방에만 · 바퀴 안 시각 · 보통 글만", () => {
+  const actions = planTick({ now: NOW, nests: [], users: USERS, recent: [], scale: 1, book: FULL, hotRooms: HOT });
+  const rooms = actions.filter((a) => a.kind === "room");
+  assert.ok(rooms.length > 0);
+  assert.equal(actions.length, rooms.length);
+  for (const a of rooms) {
+    assert.ok(HOT.some((r) => r.id === a.stockId));
+    assert.ok(a.at >= NOW && a.at < NOW + ENGINE.windowMs);
+    assert.ok(isShown(a.body), a.body);
+    assert.ok(hotRoomRosterOf(a.stockId, USERS).includes(a.userId));
+  }
+});
+
+test("04 종목방: 한 방에서 묶음을 다 쓰기 전에는 같은 글이 다시 나오지 않아요", () => {
+  const room = HOT[0];
+  const pool = hotRoomPoolOf(room, FULL);
+  assert.ok(pool.length >= 30, `묶음 ${pool.length}개`);
+  const bodies = [];
+  for (let m = 0; bodies.length < pool.length && m < 600; m++) {
+    const acts = planHotRooms({ now: NOW + m * MIN, nests: [], users: USERS, recent: [], scale: 3, book: FULL, hotRooms: [room] });
+    for (const a of acts) bodies.push(a.body);
+  }
+  const head = bodies.slice(0, Math.min(bodies.length, Math.floor(pool.length / 2)));
+  assert.equal(new Set(head).size, head.length);
+});
+
+test("04 종목방: 같은 분은 늘 같은 계획, 방이 없으면 아무것도 안 해요", () => {
+  const input = { now: NOW, nests: [], users: USERS, recent: [], scale: 1, book: FULL, hotRooms: HOT };
+  assert.deepEqual(planHotRooms(input), planHotRooms(input));
+  assert.deepEqual(planHotRooms({ ...input, hotRooms: [] }), []);
 });

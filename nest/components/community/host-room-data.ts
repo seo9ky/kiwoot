@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toRoomInfo, toRoomLines, type RoomInfo, type RoomLine } from "@/lib/host-rooms";
+import { getSupabaseBrowser } from "@/lib/supabase-browser";
+
+// 04 '실시간 인기 채팅방'과 영웅문S# 종목 채팅방이 가상 종목방 DB를 읽어요(12/10 석이 요청, lib/host-rooms.ts).
+// 방 목록은 15초, 열어 둔 채팅방은 5초마다 다시 읽어요(간격은 가안). 탭이 가려져 있으면 쉬고, 다시 보이면 바로 읽어요.
+// 못 읽으면(DB 연결 없음 · 함수 없음) null이라 화면은 lib/demo-community.ts의 값을 그대로 써요.
+
+const INFO_MS = 15_000;
+const LINES_MS = 5_000;
+const PAGE = 50;
+
+function usePoll<T>(key: string | null, ms: number, load: () => Promise<T | null>): T | null {
+  const [value, setValue] = useState<{ key: string; v: T } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    let busy = false;
+    const run = async () => {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        const v = await load();
+        if (alive && v !== null) setValue({ key, v });
+      } catch {
+        // 못 읽으면 다음 번에 다시 해요.
+      } finally {
+        busy = false;
+      }
+    };
+    void run();
+    const timer = setInterval(run, ms);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void run();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // load는 key가 같으면 같은 일을 해요.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ms]);
+  return value && value.key === key ? value.v : null;
+}
+
+/** 종목 id마다 방 요약(글쓴 사람 수 · 가장 새 글). 못 읽으면 null */
+export function useRoomInfo(ids: readonly string[]): Map<string, RoomInfo> | null {
+  const key = ids.length > 0 ? ids.join(",") : null;
+  return usePoll(key, INFO_MS, async () => {
+    const db = getSupabaseBrowser();
+    if (!db) return null;
+    const { data, error } = await db.rpc("stock_room_info", { p_stock_ids: ids });
+    if (error) return null;
+    const info = toRoomInfo(data);
+    return info.size > 0 ? info : null;
+  });
+}
+
+/** 열어 둔 종목방의 최근 글(옛 글부터). 못 읽으면 null */
+export function useRoomLines(stockId: string | null): RoomLine[] | null {
+  return usePoll(stockId, LINES_MS, async () => {
+    const db = getSupabaseBrowser();
+    if (!db || !stockId) return null;
+    const { data, error } = await db.rpc("stock_room_page", { p_stock_id: stockId, p_limit: PAGE });
+    if (error) return null;
+    return toRoomLines(data);
+  });
+}

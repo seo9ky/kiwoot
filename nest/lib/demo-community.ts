@@ -2,7 +2,10 @@
 // 피그마 04에 석이가 넣어 둔 글·숫자를 그대로 옮겼어요. 실제 시세·통계가 아니고, 키웃키웃이 계산한 값도 아니에요.
 // 닉네임과 글은 지어낸 것이에요(피그마 표기: '지어낸 닉네임과 글', '가상 수치').
 
-// code는 섹터 DB 파일(report/data/reference/stocks.csv)의 kiwoom_code에서 옮겼어요.
+// code는 섹터 DB 파일(report/data/reference/stocks.csv)의 kiwoom_code에서 옮겼어요. stockId는 같은 줄의 id예요.
+// 12/10 석이 요청: 방의 'N명 참여중' · 미리보기 · 채팅 줄은 가상 영웅문S# 종목방 DB(stock_room_lines)에서 읽어요
+// (lib/host-rooms.ts · components/community/host-room-data.ts). 여기의 people · nick · message · chat은 DB를 못 읽을 때만 써요.
+// 값(rate · price)은 아직 시연용이에요.
 // chat은 방을 눌렀을 때 뜨는 종목 채팅방(components/community/HostStockChat.tsx)의 채팅 줄이에요(12/9 동동 요청, 석이 확인).
 // 지어낸 닉네임과 글이고, 마지막 줄은 04 미리보기(nick · message)와 같아요.
 export const DEMO_CHAT_ROOMS = [
@@ -15,6 +18,7 @@ export const DEMO_CHAT_ROOMS = [
     nick: "새벽감자",
     message: "거래량이 엄청 붙네요",
     code: "000660",
+    stockId: "K0001",
     chat: [
       { nick: "주말농부", message: "좋은 아침이에요", time: "09:02" },
       { nick: "느린거북", message: "오늘도 출근 도장 찍어요", time: "09:05" },
@@ -51,6 +55,7 @@ export const DEMO_CHAT_ROOMS = [
     nick: "달빛고래",
     message: "오늘은 지켜보려고요",
     code: "005930",
+    stockId: "K0002",
     chat: [
       { nick: "겨울귤", message: "좋은 아침입니다", time: "09:01" },
       { nick: "종이비행기", message: "오늘도 다들 모이셨네요", time: "09:03" },
@@ -88,6 +93,7 @@ export const DEMO_CHAT_ROOMS = [
     nick: "초록우산",
     message: "12시 발표 기다리는 중이에요",
     code: "009150",
+    stockId: "K0067",
     chat: [
       { nick: "단팥호빵", message: "좋은 아침이에요", time: "09:04" },
       { nick: "초록우산", message: "안녕하세요", time: "09:06" },
@@ -131,6 +137,7 @@ export const DEMO_CHAT_ROOMS_MORE = [
     nick: "토요산책",
     message: "오늘도 구경 왔어요",
     code: "471800",
+    stockId: "K0444",
     chat: [
       { nick: "호두과자", message: "안녕하세요", time: "10:05" },
       { nick: "토요산책", message: "반갑습니다", time: "10:06" },
@@ -150,6 +157,7 @@ export const DEMO_CHAT_ROOMS_MORE = [
     nick: "라디오소리",
     message: "점심 먹고 올게요",
     code: "0035S0",
+    stockId: "K0043",
     chat: [
       { nick: "연못가", message: "좋은 아침이에요", time: "09:10" },
       { nick: "라디오소리", message: "안녕하세요", time: "09:12" },
@@ -168,6 +176,7 @@ export const DEMO_CHAT_ROOMS_MORE = [
     nick: "옥수수차",
     message: "공지 읽어 보고 올게요",
     code: "035420",
+    stockId: "K0174",
     chat: [
       { nick: "바람개비", message: "안녕하세요", time: "09:20" },
       { nick: "옥수수차", message: "좋은 아침입니다", time: "09:22" },
@@ -186,6 +195,7 @@ export const DEMO_CHAT_ROOMS_MORE = [
     nick: "은행나무",
     message: "다들 좋은 오후 보내세요",
     code: "035720",
+    stockId: "K0175",
     chat: [
       { nick: "붕어빵", message: "안녕하세요", time: "09:31" },
       { nick: "은행나무", message: "반갑습니다", time: "09:33" },
@@ -216,6 +226,7 @@ export const DEMO_CHAT_ROOMS_US = [
     nick: "밤샘코코아",
     message: "오늘은 여기까지 볼게요",
     code: "NVDA",
+    stockId: "U0001",
     chat: [
       { nick: "밤샘코코아", message: "다들 안 주무세요?", time: "22:31" },
       { nick: "새벽두시", message: "개장 기다리는 중이에요", time: "22:33" },
@@ -242,6 +253,7 @@ export const DEMO_CHAT_ROOMS_US = [
     nick: "늦은저녁",
     message: "저도 곧 자러 가요",
     code: "TSLA",
+    stockId: "U0278",
     chat: [
       { nick: "별똥별", message: "안녕하세요", time: "22:20" },
       { nick: "늦은저녁", message: "반갑습니다", time: "22:22" },
@@ -268,6 +280,7 @@ export const DEMO_CHAT_ROOMS_US = [
     nick: "창가자리",
     message: "다들 좋은 밤 보내세요",
     code: "AAPL",
+    stockId: "U0128",
     chat: [
       { nick: "사과한쪽", message: "좋은 밤이에요", time: "22:10" },
       { nick: "창가자리", message: "안녕하세요", time: "22:12" },
@@ -298,6 +311,7 @@ export const DEMO_CHAT_ROOMS_US_MORE = [
     nick: "등대지기",
     message: "천천히 보다 갈게요",
     code: "MSFT",
+    stockId: "U0135",
     chat: [
       { nick: "구름다리", message: "안녕하세요", time: "22:41" },
       { nick: "모닥불", message: "반갑습니다", time: "22:43" },
@@ -316,6 +330,7 @@ export const DEMO_CHAT_ROOMS_US_MORE = [
     nick: "눈사람",
     message: "저도 같이 기다려요",
     code: "AMD",
+    stockId: "U0005",
     chat: [
       { nick: "연탄난로", message: "좋은 밤입니다", time: "22:55" },
       { nick: "눈사람", message: "안녕하세요", time: "22:57" },
@@ -334,6 +349,7 @@ export const DEMO_CHAT_ROOMS_US_MORE = [
     nick: "군고구마",
     message: "알겠습니다 고마워요",
     code: "AVGO",
+    stockId: "U0003",
     chat: [
       { nick: "자작나무", message: "처음 와 봤어요", time: "23:05" },
       { nick: "털장갑", message: "어서 오세요", time: "23:07" },
@@ -463,3 +479,11 @@ export const DEMO_ALRIMI = [
   { title: "신규공시 등록", body: "실제 공시 알림은 연동한 뒤에 여기에 보여요." },
   { title: "신규공시 등록", body: "실제 공시 알림은 연동한 뒤에 여기에 보여요." },
 ];
+
+// 04 방 목록(국내 · 해외)의 모든 종목방. 활동 엔진 · 채우기 스크립트가 이 방들에 가상 글을 넣어요(12/10, lib/host-rooms.ts).
+export const HOST_ROOMS: readonly { stockId: string; name: string }[] = [
+  ...DEMO_CHAT_ROOMS,
+  ...DEMO_CHAT_ROOMS_MORE,
+  ...DEMO_CHAT_ROOMS_US,
+  ...DEMO_CHAT_ROOMS_US_MORE,
+].map((r) => ({ stockId: r.stockId, name: r.name }));

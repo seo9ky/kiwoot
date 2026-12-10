@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { birdAvatar } from "@/lib/room";
+import { useRoomLines } from "./host-room-data";
 
 // 04 '실시간 인기 채팅방'의 방을 누르면 뜨는 영웅문S# 종목 채팅방(12/9 동동 요청, 석이 확인).
 // 실제 앱 화면의 짜임(머리 줄 · 종목 칸 · 탭 · 안내 줄 · 채팅 줄 · 입력창 · 아래 메뉴)만 코드로 그렸어요.
@@ -15,6 +16,9 @@ import { birdAvatar } from "@/lib/room";
 // 해외 종목(market 'us')은 실제 앱처럼 04 위에 아래에서 올라온 시트 모양이에요(손잡이 · 종목 이름 · 해외/종목 알약).
 // 시트 위쪽 어두운 곳이나 손잡이를 누르면 닫혀요. 가격 칸과 아래 메뉴는 없어요.
 // 열면 방문 기록을 한 칸 쌓아 휴대폰의 뒤로가기로도 04에 돌아와요.
+// 12/10 석이 요청: 채팅 줄은 가상 영웅문S# 종목방 DB(stock_room_page, 최근 50줄)에서 읽고 5초마다 다시 읽어요.
+// 가상 이용자가 문장 묶음에서 고른 글이에요(lib/crowd). 못 읽으면 lib/demo-community.ts의 지어낸 줄이에요.
+// 내가 쓴 글은 전처럼 이 화면에서만 기억해요(둥지 지킴이 판정을 거치지 않아 DB에 넣지 않아요).
 
 export type HostChatLine = { nick: string; message: string; time: string };
 
@@ -27,6 +31,7 @@ const MAX_LEN = 200;
 export function HostStockChat({
   name,
   code,
+  stockId,
   price,
   rate,
   people,
@@ -36,6 +41,7 @@ export function HostStockChat({
 }: {
   name: string;
   code: string;
+  stockId?: string;
   price: string;
   rate: string;
   people: string;
@@ -69,13 +75,24 @@ export function HostStockChat({
   // 내가 보낸 글은 이 화면에서만 기억해요(어디에도 보내지 않아요).
   const [mine, setMine] = useState<HostChatLine[]>([]);
   const [text, setText] = useState("");
-  const lines = mine.length ? [...chat, ...mine] : chat;
+  const dbLines = useRoomLines(stockId ?? null);
+  const base: readonly HostChatLine[] = dbLines ?? chat;
+  const lines = mine.length ? [...base, ...mine] : base;
   const last = lines[lines.length - 1];
 
   useEffect(() => {
     const el = listRef.current;
     if (el && mine.length) el.scrollTop = el.scrollHeight;
   }, [mine.length]);
+
+  // DB에서 새 글이 오면, 맨 아래를 보던 중일 때만 따라 내려가요(위 글을 읽는 중이면 아래 알약만 바뀌어요).
+  const newestId = dbLines?.[dbLines.length - 1]?.id ?? null;
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && newestId !== null && !away) el.scrollTop = el.scrollHeight;
+    // away는 읽기만 해요(바뀔 때마다 내리지 않게).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestId]);
 
   const sendMine = () => {
     const message = text.trim();
@@ -269,7 +286,7 @@ export function HostStockChat({
             className="h-full overflow-y-auto overscroll-contain px-[22px] pb-[14px] pt-[6px]"
           >
           {lines.map((c, i) => (
-            <li key={i} className="flex items-start gap-[6px] py-[9px]">
+            <li key={"id" in c ? `db${c.id}` : `l${i}`} className="flex items-start gap-[6px] py-[9px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={birdAvatar(c.nick)} alt="" draggable={false} className="size-[27px] shrink-0 rounded-full object-cover" />
               <span className="w-[84px] shrink-0 truncate pt-[4px] text-[15px] text-[#999]">{c.nick}</span>
