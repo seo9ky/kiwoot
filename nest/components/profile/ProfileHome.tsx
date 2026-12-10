@@ -193,7 +193,7 @@ export function ProfileHome() {
           </section>
 
           <dl className="flex h-[52px] items-end px-[24px] pb-[6px]">
-            <Stat label="의견" value={home.chatCount} />
+            <Stat label="채팅" value={home.chatCount} />
             {myMoi !== null ? <Stat label="내 모이" value={myMoi} /> : <Stat label="받은 모이" value={home.feedsReceived} />}
             <Stat label="팔로잉" value={following} />
           </dl>
