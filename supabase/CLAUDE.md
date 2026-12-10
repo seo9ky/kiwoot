@@ -81,6 +81,7 @@ Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙
     - 주간 인기 프로필 `weekly_popular_profiles()`(로그인 없이 읽음, 닉네임 · 그림 · 모이 수 · 배지만)
     - 적용 전에는 04 주간 인기 프로필이 시연용 값이고 출석은 아무 일도 없어요
     - 12/10 13:06 적용: 투표 모이 34,783줄(이미 있는 표로 채움) · 출석 0줄, 배지 표 309줄(모두 최근 30일 모이 있음) 가운데 배지 21명(15분의 1, 가장 적은 사람이 30일 모이 40), Cron 'kiwoot-moi-badges' 생김, 주간 인기 1~5위 이번 주 모이 35~31. 점검 경고는 하트 · 스크랩과 같은 종류(정책 없는 RLS 표 · 로그인 없이 부르는 읽기 함수)뿐
+44. `migrations/20261210190000_moi_report_steps.sql` — 모이 받기: 순서대로 봤는지 서버에서 확인(12/10 도연, 기획서 6절 '일회용 토큰으로 카드를 순서대로 봤는지 확인', 규칙은 가안, **아직 적용 전**). 토큰이 두 단계가 돼요: 둥지에 들어옴 `moi_report_start()` → 목록 끝이 화면에 보임 `moi_report_seen()`(새 함수, 토큰을 새것으로 바꿈, 로그인한 본인만) → 모이 받기 `moi_report_claim()`(seen을 거친 토큰만, 안 거쳤으면 `not_seen`). `moi_tokens.seen_at` 칸을 더하고, start · claim은 `create or replace`(모양 · 권한 같음). 서버가 아는 것은 '화면이 단계를 순서대로 알렸다'까지예요. 모이 표 네 개(`moi_rewards` · `moi_tokens` · `moi_events` · `moi_badges`)에서 쓰지 않는 기본 권한(TRUNCATE · TRIGGER · REFERENCES)을 `anon` · `authenticated`에게서 거둬요(20번과 같음). **권한을 거두는 revoke가 있어요.** 지우는 SQL 없음(drop · truncate · delete 없음). 임시 Postgres(PGlite)에 41 · 44번을 넣고 시험 15개로 확인했어요(12/10, 다른 번호는 흉내 낸 표로 대신함). 웹은 44번 전후 어느 쪽에서도 돌아가요(`moi_report_seen`이 없으면 전처럼 start 토큰으로 받아요). 적용할 때 아직 쓰지 않은 토큰은 한 번 막히고, 다시 누르면 새 토큰으로 받아요
 
 '시연용' 둥지의 채팅 · 벌점 · 조치 · 얼리기 기록을 비우던 `seed/clear_demo_chat.sql`도 12/9 그 둥지를 지우면서 같이 지웠어요.
 
