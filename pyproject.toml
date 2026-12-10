@@ -21,3 +21,10 @@ dependencies = [
 [tool.uv]
 # 설치할 패키지(라이브러리)가 아니라 돌리는 도구 모음이라 프로젝트 자신은 깔지 않아요.
 package = false
+
+[dependency-groups]
+# 비슷한 과거 발언 찾기 비교(BGE-M3, report/similar_compare.py). torch가 딸려 와 무거워서 따로 묶었어요.
+# 설치: uv sync --group similar
+similar = [
+    "sentence-transformers>=3.0",
+]
