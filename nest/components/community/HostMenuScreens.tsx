@@ -1,5 +1,6 @@
 "use client";
 
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEMO_COMMENTS, DEMO_ROOM_INDEXES } from "@/lib/demo-community";
 import { storageGet, storageSet } from "@/lib/safe-storage";
@@ -1013,8 +1014,7 @@ function SimpleHome({ onPill }: { onPill: () => void }) {
             <span key={x.name} className={`flex flex-col gap-[6px] whitespace-nowrap ${i > 0 ? "border-l border-solid border-[#d5d5dc] pl-[18px]" : ""}`}>
               <span className="text-[14px] leading-[1.2] tracking-[-0.28px] text-[#333]">{x.name} ›</span>
               <span className="flex items-baseline gap-[6px]">
-                <span className="text-[17px] font-bold leading-[1.2] tracking-[-0.34px] text-[#222]">{x.value}</span>
-                <span className="text-[14px] leading-[1.2] text-[#666]">{x.rate}</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[17px] font-bold leading-[1.2] tracking-[-0.34px] text-[#222]" rateClass="text-[14px] leading-[1.2]" />
               </span>
             </span>
           ))}

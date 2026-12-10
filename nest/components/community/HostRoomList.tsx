@@ -1,5 +1,6 @@
 "use client";
 
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   DEMO_CHAT_ROOMS,
@@ -214,8 +215,7 @@ function RoomList({
                 {x.name}
               </span>
               <span className="flex items-baseline gap-[10px] whitespace-nowrap">
-                <span className="text-[18px] font-bold text-[#666]">{x.value}</span>
-                <span className="text-[14px] text-[#666]">{x.rate}</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[18px] font-bold text-[#666]" rateClass="text-[14px]" />
               </span>
             </div>
           ))}

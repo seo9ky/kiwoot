@@ -6,6 +6,7 @@ import { HomeEditButton, RankMore } from "@/components/community/HostLists";
 import { ModePill } from "@/components/community/HostMenuScreens";
 import { BellButton, MarketSwitch, MoreMenu, RefreshButton } from "@/components/community/HostControls";
 import { Img } from "@/components/community/Img";
+import { IndexNumbers } from "@/components/community/IndexTick";
 import { FavStocks } from "@/components/community/HostStars";
 import { StockRows, type Logo, type Stock } from "./StockRows";
 
@@ -238,8 +239,7 @@ function Body() {
             >
               <span className="text-[15px] font-bold tracking-[-0.3px] text-[#111]">{x.name}</span>
               <span className="flex items-end gap-[6px]">
-                <span className="text-[18px] font-bold tracking-[-0.36px] text-[#666]">{x.value}</span>
-                <span className="text-[14px] tracking-[-0.28px] text-[#333]">0.00%</span>
+                <IndexNumbers name={x.name} value={x.value} valueClass="text-[18px] font-bold tracking-[-0.36px] text-[#666]" rateClass="text-[14px] tracking-[-0.28px]" />
               </span>
             </div>
           ))}
