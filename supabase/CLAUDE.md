@@ -1,4 +1,4 @@
-# supabase/ — DB 구조 (관리자 셋, 12/9부터)
+# supabase/ — DB 구조 (관리자, 12/9부터 셋 · 12/10부터 다섯)
 
 ## 지금 상태 (12/6 확인)
 
@@ -8,7 +8,7 @@
 
 ## 적용하는 법 (관리자, 또는 관리자가 시키면 Claude)
 
-Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙여 넣고 Run해요. 이미 적용한 파일은 다시 돌리지 않아요. Claude가 할 때는 Supabase MCP의 `list_migrations`로 이미 적용됐는지 본 뒤 `apply_migration`으로 돌려요(이름은 파일 이름에서 시각을 뺀 것, 예: `past_nests`). 관리자가 셋이라 적용하기 전과 뒤에 팀 메신저에 번호를 알려요.
+Supabase 대시보드 → SQL Editor에서 아래 순서로 파일 내용을 붙여 넣고 Run해요. 이미 적용한 파일은 다시 돌리지 않아요. Claude가 할 때는 Supabase MCP의 `list_migrations`로 이미 적용됐는지 본 뒤 `apply_migration`으로 돌려요(이름은 파일 이름에서 시각을 뺀 것, 예: `past_nests`). 관리자가 여럿이라 적용하기 전과 뒤에 팀 메신저에 번호를 알려요.
 
 1. `migrations/20261206090000_reference_tables.sql` — 기준 데이터 테이블 5개
 2. `migrations/20261206090100_statements_nests_votes.sql` — 발언·둥지·참여 테이블 10개
