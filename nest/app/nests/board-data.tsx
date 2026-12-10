@@ -60,13 +60,18 @@ export async function loadBox(): Promise<
   const tallyOf = new Map(closedIds.map((id, i) => [id, facts.tallies[i]]));
 
   const seen = new Set(parseSeen(jar.get(SEEN_COOKIE)?.value));
+  // 관련 종목이 0개인 둥지는 보관함에서 빼요(12/10 석이). 섹터에 비슷한 과거 발언이 없어 종목 줄이 하나도
+  // 없는 둥지예요(12/9 '종목 0개면 열지 않음' 규칙 전에 열린 11 · 13 · 17번). 데이터는 지우지 않아요.
+  const hasStocks = (n: NestBoardItem) => n.stockCount > 0;
   const closed = res.data
     .filter((n) => !isOpen(n.closesAt, n.closedAt, now))
+    .filter(hasStocks)
     .sort(byClosed);
   // 열린 둥지는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 것만 보여요(12/9 동동 요청, BoardParts.tsx).
   // 열린 둥지의 투표 결과는 읽지 않아요(투표하기 전에 남의 표를 보여 주지 않는 원칙).
   const open = res.data
     .filter((n) => isOpen(n.closesAt, n.closedAt, now))
+    .filter(hasStocks)
     .sort(byOpened);
   const ids = closed.map((n) => n.id);
   const allIds = [...open.map((n) => n.id), ...ids];
