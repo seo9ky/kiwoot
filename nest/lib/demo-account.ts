@@ -20,17 +20,18 @@ export type Holding = {
 // 지어낸 환율(원/달러)
 export const USD_KRW = 1320;
 
+// 12/10 동동 요청: 수량 · 평균 단가를 딱 떨어지지 않는 값으로 바꿨어요(여러 번 나눠 산 계좌처럼 보이게. 여전히 지어낸 값).
 export const DEMO_HOLDINGS: readonly Holding[] = [
-  { stockId: "K0002", name: "삼성전자", code: "005930", market: "kr", qty: 50, avg: 178400, price: 186900 },
-  { stockId: "K0001", name: "SK하이닉스", code: "000660", market: "kr", qty: 8, avg: 1152000, price: 1268000 },
+  { stockId: "K0002", name: "삼성전자", code: "005930", market: "kr", qty: 47, avg: 178437, price: 186900 },
+  { stockId: "K0001", name: "SK하이닉스", code: "000660", market: "kr", qty: 7, avg: 1152286, price: 1268000 },
   // 12/10 동동 요청: LG씨엔에스를 더했어요(수량 · 평균 단가는 지어낸 값, 현재가를 못 읽을 때 값은 03 화면의 시연용 값과 같아요).
   // 둥지의 보유 정렬(lib/demo-holdings.ts)에는 넣지 않았어요.
-  { stockId: "K0039", name: "LG씨엔에스", code: "064400", market: "kr", qty: 30, avg: 84200, price: 90800 },
-  { stockId: "U0001", name: "엔비디아", code: "NVDA", market: "us", qty: 30, avg: 118.5, price: 131.24 },
+  { stockId: "K0039", name: "LG씨엔에스", code: "064400", market: "kr", qty: 23, avg: 84217, price: 90800 },
+  { stockId: "U0001", name: "엔비디아", code: "NVDA", market: "us", qty: 31, avg: 118.47, price: 131.24 },
   // 12/10 동동 요청: 테슬라를 더했어요(수량 · 평균 단가 · 현재가는 지어낸 값).
-  { stockId: "U0278", name: "테슬라", code: "TSLA", market: "us", qty: 10, avg: 398.2, price: 421.06 },
+  { stockId: "U0278", name: "테슬라", code: "TSLA", market: "us", qty: 12, avg: 398.23, price: 421.06 },
   // 12/10 동동 요청: 팔란티어 테크를 더했어요(수량 · 평균 단가 · 현재가는 지어낸 값).
-  { stockId: "U0550", name: "팔란티어 테크", code: "PLTR", market: "us", qty: 40, avg: 142.3, price: 156.8 },
+  { stockId: "U0550", name: "팔란티어 테크", code: "PLTR", market: "us", qty: 37, avg: 142.38, price: 156.83 },
 ];
 
 export type HoldingRow = Holding & {
