@@ -121,7 +121,7 @@ export function SignalBoard({
   const [selected, setSelected] = useState<StockRow | null>(null);
   const [room, setRoom] = useState<StockRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // 투표 모이 안내(12/10 석이 요청, 노션 6절): 둥지마다 처음 한 표에 DB 트리거(votes_moi, DB 변경 43번)가 모이 1개를 줘요.
+  // 투표 모이 안내(12/10 석이 요청, 노션 6절): 종목마다 한 표에 DB 트리거(votes_moi, DB 변경 43 · 47번)가 모이 1개를 줘요(47번 전에는 둥지마다 처음 한 표만).
   // 화면은 투표 앞뒤로 my_moi()의 'vote' 수를 읽어, 늘었을 때만 '투표 모이 1개를 받았어요 · 내 모이 N'을 2.4초 띄워요.
   // 수는 DB가 센 값 그대로예요. 43번 전이거나 못 읽으면 안내 없이 투표만 돼요.
   const [voteMoi, setVoteMoi] = useState<number | null>(null);
