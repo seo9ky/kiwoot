@@ -3,11 +3,12 @@
 // 05-1 종목 시트 '관련 공시'(12/8 석이 요청, 과거 신호와 투표 사이). DB 함수 stock_disclosures()(DB 변경 30번)로 읽어요.
 // 둥지가 닫힌 때(열려 있으면 지금)까지 30일 안에 그 종목이 낸 공시를 모두, 새것부터(12/9 석이 요청. DB 변경 34번 전에는 60일 안 10개까지).
 // AI 요약은 report/disclosure_summary.py가 종목마다 새것 몇 개만 만들어요. 요약이 없는 공시는 보고서명 · 항목 이름과 '원문 보기'만 보여요.
+// 목록의 '원문 보기'도 공시 줄처럼 공시 화면을 띄워요(12/10 석이 요청). DART · SEC 원문은 공시 화면 맨 아래 '실제 공시 열기'에서 새 창으로 열어요.
 // 종목 시트가 화면에 고정돼 보이게, 목록 칸은 공시 2개 높이로 묶고 그 안에서 위아래로 스크롤해요(12/9 석이 요청, 관련 종목 목록과 같은 방식).
 // 공시마다: 출처(SEC · DART) · 무슨 공시인지(AI 제목, 없으면 항목 이름) · 양식 · 접수일 · AI 요약(사실만, 숫자 없이).
 // AI 요약에는 'AI 요약' 표시와 '원문 보기'를 늘 같이 둬요. 숫자는 원문에서 봐요.
 // 30번 전이거나 못 읽으면 칸을 빼요. 공시는 신호 · 투표와 서로 읽지 않아요.
-// 공시 줄을 누르면 공시 화면이 겹쳐 떠요(12/9 동동 요청, DisclosureScreen): 제목 · 접수일 · 양식 · 항목 이름 → 'AI 요약' 칸(요약 전체) → 맨 아래 '원문 보기'.
+// 공시 줄을 누르면 공시 화면이 겹쳐 떠요(12/9 동동 요청, DisclosureScreen): 제목 · 접수일 · 양식 · 항목 이름 → 'AI 요약' 칸(요약 전체) → 맨 아래 '실제 공시 열기'.
 // 요약 글은 새로 만들지 않고 DB에 받아 둔 글 그대로예요. 공시 원문은 DB에 없어서 화면에 싣지 않고 원문 사이트로 가는 버튼만 둬요.
 
 import { BackButton, HEADER_ROW } from "@/components/KiwootHeader";
@@ -248,14 +249,15 @@ function DisclosureItem({
           ) : (
             <span />
           )}
-          <a
-            href={d.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative text-[13px] leading-[18px] font-medium text-[#6a42de] after:absolute after:-inset-[8px] after:content-['']"
+          {/* 바깥 사이트로 바로 나가지 않고 공시 화면을 띄워요(12/10 석이 요청, 키무새 게시물의 '원문 보기'와 같은 흐름). */}
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-haspopup="dialog"
+            className="relative text-[13px] leading-[18px] font-medium text-[#6a42de] after:absolute after:-inset-[8px] after:content-[''] active:opacity-70"
           >
             원문 보기 &gt;
-          </a>
+          </button>
         </span>
       </div>
     </li>
@@ -263,7 +265,7 @@ function DisclosureItem({
 }
 
 // 공시 화면: 종목 시트 위에 겹쳐 떠요(주소는 그대로, 뒤로를 누르면 종목 시트로).
-// 위에서부터 출처 · 접수일 → 제목 → 양식과 항목 이름(DB에 있는 사실) → 'AI 요약' 칸(받아 둔 요약 전체) → 맨 아래 '원문 보기'.
+// 위에서부터 출처 · 접수일 → 제목 → 양식과 항목 이름(DB에 있는 사실) → 'AI 요약' 칸(받아 둔 요약 전체) → 맨 아래 '실제 공시 열기'(새 창, 12/10 석이 요청. 전에는 '원문 보기').
 // 숫자는 요약에 없어요. 숫자와 자세한 내용은 원문에서 봐요.
 function DisclosureScreen({
   d,
@@ -342,7 +344,7 @@ function DisclosureScreen({
           </section>
         ) : (
           <p className="mt-[20px] rounded-[16px] bg-[#f7f7f9] px-[18px] py-[16px] text-[15px] leading-[23px] text-[#777]">
-            이 공시는 AI 요약이 없어요. 내용은 원문에서 볼 수 있어요.
+            이 공시는 AI 요약이 없어요. 내용은 실제 공시에서 볼 수 있어요.
           </p>
         )}
 
@@ -378,7 +380,7 @@ function DisclosureScreen({
           rel="noopener noreferrer"
           className="mt-[12px] flex h-[52px] shrink-0 items-center justify-center rounded-[14px] border border-solid border-[#d9d2f3] text-[15px] font-medium text-[#6a42de] active:opacity-70"
         >
-          원문 보기 &gt;
+          실제 공시 열기 &gt;
         </a>
       </article>
     </div>,
