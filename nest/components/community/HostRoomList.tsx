@@ -14,7 +14,7 @@ import {
 import { byPeople, type RoomInfo } from "@/lib/host-rooms";
 import { withQuote, type Quote } from "@/lib/live-quotes";
 import { KrBadge } from "./Flags";
-import { useLiveQuotes, useRoomInfo } from "./host-room-data";
+import { useLiveQuotes, useRoomInfo, useRollingLine } from "./host-room-data";
 import { HostStockChat } from "./HostStockChat";
 import { Img } from "./Img";
 
@@ -111,7 +111,11 @@ function Logo({ room }: { room: Room }) {
   );
 }
 
-function Preview({ nick, message }: { nick: string; message: string }) {
+function Preview({ nick: lastNick, message: lastMessage, stockId = null }: { nick: string; message: string; stockId?: string | null }) {
+  // 방의 최근 글을 3초마다 한 줄씩 흘려보내요(12/10 동동 요청). 못 읽으면 넘겨받은 글 그대로예요.
+  const rolling = useRollingLine(stockId);
+  const nick = rolling?.nick ?? lastNick;
+  const message = rolling?.message ?? lastMessage;
   return (
     <span className="flex h-[46px] w-full shrink-0 items-center overflow-hidden whitespace-nowrap rounded-[14px] bg-[#fafafc] pl-[20px] pr-[18px] text-[15px] tracking-[-0.3px]">
       {/* 글이 바뀌면(key) 새 글이 아래에서 올라와요(12/10 동동 요청, globals.css의 preview-roll) */}
@@ -269,7 +273,7 @@ function RoomList({
                       <span className="whitespace-nowrap text-[14px] text-[#666]">{r.price}</span>
                     </span>
                   </span>
-                  <Preview nick={r.nick} message={r.message} />
+                  <Preview nick={r.nick} message={r.message} stockId={r.stockId} />
                 </button>
               </li>
             );
