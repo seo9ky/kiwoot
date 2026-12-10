@@ -15,7 +15,7 @@ const TAG: Record<
     mood: "mung",
     inset: "inset-0",
   },
-  // 슬로우 모드(과열 첫 단계, DB 변경 41번): 얼리기와 같은 그림 · 표정(새 그림은 만들지 않음)
+  // 슬로우 모드(과열 첫 단계, DB 변경 42번): 얼리기와 같은 그림 · 표정(새 그림은 만들지 않음)
   slow: {
     text: "슬로우 모드",
     icon: "/figma/06/tag-freeze.svg",

@@ -13,7 +13,7 @@ export type Blocked =
   | { kind: "freeze"; endsAt: string }
   | { kind: "mute"; endsAt: string }
   | { kind: "stop" }
-  | { kind: "week"; endsAt: string } // 모든 둥지 7일 채팅 금지(DB 변경 41번)
+  | { kind: "week"; endsAt: string } // 모든 둥지 7일 채팅 금지(DB 변경 42번)
   | { kind: "suspend" } // 임시 이용 정지(운영자 확인 전까지)
   | { kind: "ban" } // 영구 이용 정지
   | { kind: "closed" } // 07 닫힌 둥지(12/8 석이 요청: 열린 둥지와 같은 입력 줄을 잠가 둠)
