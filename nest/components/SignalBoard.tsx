@@ -710,12 +710,7 @@ function StockSheet({
           />
 
           {/* 05-3: 영웅문S#에 원래 있는 종목방 자리 표시로 가요. */}
-          <StockRoomCard
-            nestId={nestId}
-            row={row}
-            open={open}
-            onOpen={onOpenRoom}
-          />
+          <StockRoomCard nestId={nestId} row={row} onOpen={onOpenRoom} />
 
           {/* 한계 안내: 준법 검토 전 문구예요. 화면에는 표시하지 않고 문서(docs/decisions.md)에 적어 둬요(12/7 석이가 정함). */}
           <p className="text-[14px] leading-[1.45] text-[#666]">
@@ -731,6 +726,8 @@ function StockSheet({
 // 종목 시트의 종목방 칸(12/7 석이 요청, DB 변경 24번 stock_room_brief()):
 // 이름 · 마지막 거래일 종가와 전 거래일 대비 %(키움 일봉, SQL이 계산), 이 둥지 채팅에서 종목 이름을 말한 사람 수,
 // 그 가운데 가장 최근 채팅 한 줄(가린 뒤 글). 둥지 채팅이 오가면(ChatSheet의 'kiwoot:chat' 신호) 다시 읽어요.
+// 종목방은 둥지와 다른 채팅방(가상 영웅문S# 종목방, DB 변경 36번 stock_room_lines)이라 닫힌 둥지에서도
+// 참여 인원과 최근 채팅을 보여 줘요(12/10 석이 요청. 12/8~12/10 낮에는 '닫힌 둥지의 대화는 볼 수 없어요').
 type RoomBrief = {
   tradeDate: string | null;
   close: number | null;
@@ -747,12 +744,10 @@ type RoomBrief = {
 function StockRoomCard({
   nestId,
   row,
-  open,
   onOpen,
 }: {
   nestId: number;
   row: StockRow;
-  open: boolean; // 닫힌 둥지는 채팅을 보여 주지 않아요(12/8, DB 변경 31번도 글을 주지 않음)
   onOpen: () => void;
 }) {
   const [brief, setBrief] = useState<RoomBrief | null>(null);
@@ -848,7 +843,7 @@ function StockRoomCard({
           <span className="truncate text-[18px] leading-[24px] font-semibold tracking-[-0.3px] text-[#222]">
             {row.name}
           </span>
-          {brief && open && (
+          {brief && (
             <span className="text-[15px] leading-[20px] text-[#999]">
               {brief.people.toLocaleString("ko-KR")}명 참여중
             </span>
@@ -873,11 +868,7 @@ function StockRoomCard({
       </span>
       {brief && (
         <span className="flex w-full items-center gap-[12px] rounded-[16px] bg-[#f8f9fb] px-[16px] py-[14px]">
-          {!open ? (
-            <span className="text-[14px] leading-[20px] text-[#999]">
-              닫힌 둥지의 대화는 볼 수 없어요
-            </span>
-          ) : brief.last ? (
+          {brief.last ? (
             <>
               <span className="w-[72px] shrink-0 truncate text-[14px] leading-[20px] text-[#999]">
                 {brief.last.nickname}
