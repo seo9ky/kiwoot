@@ -395,7 +395,7 @@ export function ChatSheet({
   const [editorOpen, setEditorOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // 채팅 규칙 줄: 둥지에 들어올 때마다 펼친 채로 시작하고, 줄을 누르면 접혀요(12/7 석이 요청).
-  const [rulesFolded, setRulesFolded] = useState(false);
+  const [rulesClosed, setRulesClosed] = useState(false);
   const [freezes, setFreezes] = useState<FreezeInfo[]>([]);
   const [slows, setSlows] = useState<SlowInfo[]>([]);
   const [sanction, setSanction] = useState<MySanction | null>(null);
@@ -1808,51 +1808,35 @@ export function ChatSheet({
         </p>
       )}
 
-      {/* 채팅 규칙 줄(12/7 석이 요청): 열린 둥지에서 시트를 중간 · 전체로 올렸을 때 늘 위에 한 줄로 보여요.
-          줄을 누르면 접혀서 목록 오른쪽 위의 작은 경고 단추만 남고, 그 단추를 누르면 다시 펼쳐져요. */}
-      {open && mode !== "mini" && !rulesFolded && (
-        <button
-          type="button"
-          onClick={() => setRulesFolded(true)}
-          aria-label="채팅 규칙: 투자 권유, 리딩 제공, 개인정보 공유, 욕설 모두 금지. 눌러서 접기"
-          className="flex h-[34px] w-full shrink-0 items-center gap-[5px] bg-[#f3f4f8] px-[14px] text-left text-[13px] leading-[16px] font-medium tracking-[-0.3px] whitespace-nowrap max-[370px]:text-[12px]"
+      {/* 채팅 규칙 줄(12/7 석이 요청): 열린 둥지에서 시트를 중간 · 전체로 올렸을 때 맨 위에 한 줄로 보여요.
+          12/10 석이 요청: 오른쪽 X를 누르면 줄이 아예 사라져요(05-3 종목 채팅방의 안내 줄 닫기와 같은 방식).
+          기억은 이 화면을 보는 동안만이라, 둥지에서 나갔다가 다시 들어오면 다시 보여요. 전에는 줄을 누르면 접히고
+          목록 오른쪽 위에 작은 경고 단추가 남았어요. */}
+      {open && mode !== "mini" && !rulesClosed && (
+        <div
+          className="flex h-[34px] w-full shrink-0 items-center gap-[5px] bg-[#f3f4f8] pr-[8px] pl-[14px] text-[13px] leading-[16px] font-medium tracking-[-0.3px] whitespace-nowrap max-[370px]:text-[12px]"
           style={{ color: NAVY }}
         >
           <RuleIcon />
-          <span className="min-w-0 flex-1 truncate">
+          <p className="min-w-0 flex-1 truncate">
             투자 권유, 리딩 제공, 개인정보 공유, 욕설 모두 금지
-          </span>
-          <svg
-            viewBox="0 0 12 12"
-            className="size-[12px] shrink-0 text-[#8a93a8]"
-            aria-hidden
+          </p>
+          <button
+            type="button"
+            onClick={() => setRulesClosed(true)}
+            aria-label="채팅 규칙 안내 닫기"
+            className="relative flex size-[24px] shrink-0 items-center justify-center after:absolute after:-inset-[5px] after:content-[''] active:opacity-60"
           >
-            <path
-              d="M2.5 7.5 6 4l3.5 3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
+              <path d="m1 1 10 10M11 1 1 11" stroke="#8a93a8" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       )}
 
       {mode !== "mini" && (
         <>
           <div className="relative min-h-0 flex-1">
-            {open && rulesFolded && (
-              <button
-                type="button"
-                onClick={() => setRulesFolded(false)}
-                aria-label="채팅 규칙 펼치기"
-                className="absolute top-[8px] right-[12px] z-10 flex size-[28px] items-center justify-center rounded-full border border-[#e3e6ee] bg-white/95 shadow-[0px_2px_8px_0px_rgba(0,30,90,0.12)]"
-                style={{ color: NAVY }}
-              >
-                <RuleIcon />
-              </button>
-            )}
             <div
               ref={listRef}
               onScroll={onScroll}
