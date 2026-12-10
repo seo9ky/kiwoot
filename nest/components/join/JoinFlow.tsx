@@ -92,19 +92,6 @@ function Shell({
   );
 }
 
-function IconButton({ label, src, onClick }: { label: string; src: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="flex size-[44px] items-center justify-center rounded-[12px]"
-    >
-      <img src={src} alt="" className="size-[24px]" />
-    </button>
-  );
-}
-
 function Primary({
   children,
   onClick,
@@ -147,8 +134,8 @@ function Title({ children, sub }: { children: ReactNode; sub: string }) {
   );
 }
 
-const CLOSE = "/figma/06/icon-close-24.svg";
-const BACK = "/figma/03/icon-back.svg";
+// 시연용 대표 계좌번호(12/10 석이 요청): 지어낸 숫자 일부를 *로 가린 모양이에요. 실제 계좌가 아니에요.
+const DEMO_ACCOUNT = "52**-**71[위탁종합]";
 
 // ②-1 동의 화면(약관 · 동의서). 이용동의 화면에서 항목을 눌러 다시 볼 때도 같은 화면이에요.
 // 끝까지 내려야 '동의'가 눌려요(12/10 석이 요청). 글이 짧아 내릴 것이 없으면 처음부터 눌려요. 이미 동의한 글도 그래요.
@@ -156,16 +143,12 @@ function DocScreen({
   doc,
   agreedBefore,
   onAgree,
-  onDisagree,
   onBack,
-  onClose,
 }: {
   doc: Doc;
   agreedBefore: boolean;
   onAgree: () => void;
-  onDisagree: () => void;
   onBack: () => void;
-  onClose: () => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
   const [read, setRead] = useState(agreedBefore);
@@ -180,16 +163,14 @@ function DocScreen({
   return (
     <Shell
       title={doc === "terms" ? "커뮤니티 이용 동의" : "개인(신용)정보 수집 · 이용 동의"}
-      left={<IconButton label="이전" src={BACK} onClick={onBack} />}
-      right={<IconButton label="닫기" src={CLOSE} onClick={onClose} />}
       bodyRef={body}
       onScroll={read ? undefined : check}
       fade
       bottom={
         <div className="flex gap-[8px]">
-          <Secondary onClick={onDisagree}>미동의</Secondary>
+          <Secondary onClick={onBack}>이전</Secondary>
           <Primary onClick={onAgree} disabled={!read}>
-            동의
+            확인
           </Primary>
           {!read && <span className="sr-only">글을 끝까지 내리면 동의할 수 있어요.</span>}
         </div>
@@ -222,6 +203,8 @@ export function JoinFlow() {
     privacyProvide: true,
   });
   const [read, setRead] = useState<Record<Doc, boolean>>({ terms: false, privacy: false });
+  // 대표 계좌는 처음에 골라진 채예요. 다시 누르면 풀려요(12/10 석이 요청).
+  const [account, setAccount] = useState(true);
   const setDocChecked = (doc: Doc, on: boolean) =>
     setChecked((c) => {
       const next = { ...c };
@@ -372,12 +355,6 @@ export function JoinFlow() {
               ? () => setViewing(null)
               : () => setStep(doc === "terms" ? "agree" : "terms")
           }
-          onClose={viewing ? () => setViewing(null) : leave}
-          onDisagree={() => {
-            setDocChecked(doc, false);
-            if (viewing) setViewing(null);
-            else setStep("agree");
-          }}
           onAgree={() => {
             setDocChecked(doc, true);
             setRead((r) => ({ ...r, [doc]: true }));
@@ -396,12 +373,11 @@ export function JoinFlow() {
     const ready = nick.kind === "ok";
     return (
       <Shell
-        left={<IconButton label="이전" src={BACK} onClick={leave} />}
-        right={<IconButton label="닫기" src={CLOSE} onClick={leave} />}
         bottom={
-          <div className="flex">
+          <div className="flex gap-[8px]">
+            <Secondary onClick={leave}>이전</Secondary>
             <Primary disabled={!ready} onClick={() => setStep("account")}>
-              다음
+              확인
             </Primary>
           </div>
         }
@@ -501,55 +477,50 @@ export function JoinFlow() {
   }
 
   if (step === "account") {
+    // 대표 계좌(12/10 석이 요청: 실제 앱 화면처럼 체크 아이콘, 눌러서 고르고 풀 수 있음). 고른 계좌가 있어야 '확인'이 눌려요.
     return (
       <Shell
-        left={<IconButton label="이전" src={BACK} onClick={() => setStep("profile")} />}
         bottom={
           <div className="flex gap-[8px]">
             <Secondary onClick={() => setStep("profile")}>이전</Secondary>
-            <Primary onClick={() => setStep("agree")}>확인</Primary>
+            <Primary disabled={!account} onClick={() => setStep("agree")}>
+              확인
+            </Primary>
           </div>
         }
       >
-        <Title sub="커뮤니티에서 보여 줄 투자 정보와 활동 내역의 기준이 되는 계좌예요. 바꾸면 반영되는 데 1분쯤 걸려요.">
-          대표 계좌를 선택해 주세요
+        <Title sub="커뮤니티 내 투자정보와 활동내역의 기준 계좌로 사용돼요. 대표계좌 변경 시 반영되는데 1분 정도 소요돼요.">
+          대표 계좌를 선택해주세요
         </Title>
-        <div className="mt-[28px] px-[24px]">
-          <p className="text-[14px] text-[#555]">계좌 선택</p>
-          {/* 시연용: 실제 계좌를 읽지 않아요. 계좌 번호 자리만 둬요(피그마 가입 3). */}
-          <div
+        <div className="mt-[40px] px-[24px]">
+          <p className="text-[15px] font-medium text-[#333]">계좌선택</p>
+          {/* 시연용: 실제 계좌를 읽지 않아요. 계좌번호는 지어낸 숫자를 *로 가린 모양이에요(DEMO_ACCOUNT). */}
+          <button
+            type="button"
             role="radio"
-            aria-checked
-            className="mt-[10px] flex items-center rounded-[12px] border-[1.5px] border-[#2d82fb] px-[20px] py-[16px]"
+            aria-checked={account}
+            onClick={() => setAccount((a) => !a)}
+            className={`mt-[12px] flex w-full items-center rounded-[16px] border-[1.5px] px-[20px] py-[16px] text-left ${account ? "border-[#3f7be8]" : "border-[#e2e2e6]"}`}
           >
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] text-[#777]">키움증권</p>
-              <p className="mt-[2px] text-[17px] font-bold text-[#222]">
-                위탁종합 계좌
-              </p>
-            </div>
-            <span aria-hidden className="text-[22px] font-bold text-[#2d82fb]">
-              ✓
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] text-[#666]">키움증권</span>
+              <span className="mt-[2px] block text-[19px] font-bold text-[#333]">{DEMO_ACCOUNT}</span>
             </span>
-          </div>
+            <CheckMark on={account} size={26} />
+          </button>
         </div>
       </Shell>
     );
   }
 
   if (step === "agree") {
-    // 필수 항목 셋을 하나씩 누르거나 풀 수 있어요(12/10 석이 요청). 처음에는 셋 다 동의한 채예요.
-    // 줄 글자를 누르면 그 동의서를 보고, 맨 위 '전체 동의'는 셋을 한 번에 켜고 꺼요.
-    // '다음'은 셋 다 동의했을 때만 눌리고, 동의서 두 화면(4-1 → 4-2)을 차례로 본 뒤 등록 확인이에요(12/10 석이 요청 순서 그대로).
+    // 필수 항목 셋을 하나씩 누르거나 풀 수 있어요(12/10 석이 요청, 실제 앱 화면처럼 줄 앞 체크 아이콘). 처음에는 셋 다 동의한 채예요.
+    // 줄 글자를 누르면 그 동의서를 봐요. '확인'은 셋 다 동의했을 때만 눌리고, 동의서 두 화면(4-1 → 4-2)을 차례로 본 뒤 등록 확인이에요.
     const all = ITEMS.every((it) => checked[it.key]);
     const toggle = (k: Item) => setChecked((c) => ({ ...c, [k]: !c[k] }));
-    const setAll = (on: boolean) =>
-      setChecked({ terms: on, privacyCollect: on, privacyProvide: on });
     return (
       <>
         <Shell
-          left={<IconButton label="이전" src={BACK} onClick={() => setStep("account")} />}
-          right={<IconButton label="닫기" src={CLOSE} onClick={leave} />}
           bottom={
             <div className="flex flex-col gap-[8px]">
               {!all && (
@@ -557,55 +528,44 @@ export function JoinFlow() {
                   필수 항목에 모두 동의해야 다음으로 넘어갈 수 있어요.
                 </p>
               )}
-              <div className="flex">
+              <div className="flex gap-[8px]">
+                <Secondary onClick={() => setStep("account")}>이전</Secondary>
                 <Primary disabled={!all} onClick={() => setStep("terms")}>
-                  다음
+                  확인
                 </Primary>
               </div>
             </div>
           }
         >
-          <Title sub="커뮤니티에 참여하려면 필수 항목에 동의해야 해요.">커뮤니티 이용동의</Title>
-          <div className="mx-[24px] mt-[28px] rounded-[16px] border border-[#e6e6ea] px-[16px] py-[6px]">
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={all}
-              onClick={() => setAll(!all)}
-              className="flex h-[48px] w-full items-center gap-[10px] border-b border-[#f0f0f2] text-left text-[15px] font-bold text-[#222]"
-            >
-              <CheckMark on={all} />
-              전체 동의
-            </button>
-            <ul>
-              {ITEMS.map((it) => (
-                <li key={it.key} className="flex h-[44px] items-center gap-[10px] text-[14px]">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={checked[it.key]}
-                    aria-label={`[필수] ${it.label}`}
-                    onClick={() => toggle(it.key)}
-                    className="flex size-[32px] shrink-0 items-center justify-center -ml-[6px]"
-                  >
-                    <CheckMark on={checked[it.key]} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewing(it.doc)}
-                    aria-label={`${it.label} 보기`}
-                    className="flex h-full min-w-0 flex-1 items-center gap-[6px] text-left"
-                  >
-                    <span className="text-[#e5336d]">[필수]</span>
-                    <span className="min-w-0 flex-1 truncate text-[#222]">{it.label}</span>
-                    <span aria-hidden className="text-[18px] text-[#aaa]">
-                      ›
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <Title sub="커뮤니티 참여를 위해 필수 항목에 대한 동의가 필요해요.">커뮤니티 이용동의</Title>
+          <ul className="mx-[24px] mt-[40px] rounded-[16px] border border-[#e2e2e6] px-[16px] py-[8px]">
+            {ITEMS.map((it) => (
+              <li key={it.key} className="flex h-[44px] items-center gap-[4px] text-[16px]">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked[it.key]}
+                  aria-label={`[필수] ${it.label}`}
+                  onClick={() => toggle(it.key)}
+                  className="-ml-[6px] flex size-[36px] shrink-0 items-center justify-center"
+                >
+                  <CheckMark on={checked[it.key]} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewing(it.doc)}
+                  aria-label={`${it.label} 보기`}
+                  className="flex h-full min-w-0 flex-1 items-center gap-[8px] text-left"
+                >
+                  <span className="text-[#a8456b]">[필수]</span>
+                  <span className="min-w-0 flex-1 truncate text-[#333]">{it.label}</span>
+                  <svg width="9" height="16" viewBox="0 0 9 16" fill="none" aria-hidden className="shrink-0">
+                    <path d="m1 1 7 7-7 7" stroke="#666" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
         </Shell>
         {confirmBox}
       </>
@@ -654,15 +614,18 @@ export function JoinFlow() {
   );
 }
 
-// 동의 체크 표시(12/10): 켜면 파란 원 안 흰 ✓, 끄면 회색 테두리 원.
-function CheckMark({ on }: { on: boolean }) {
+// 체크 아이콘(12/10 석이 요청, 실제 앱 화면처럼 동그라미 없는 체크 선): 켜면 파랑, 끄면 연회색.
+function CheckMark({ on, size = 20 }: { on: boolean; size?: number }) {
   return (
-    <span
-      aria-hidden
-      className={`flex size-[22px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${on ? "bg-[#2d82fb] text-white" : "border-[1.5px] border-[#d0d0d6] text-transparent"}`}
-    >
-      ✓
-    </span>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
+      <path
+        d="M4 12.5 9.5 18 20 6.5"
+        stroke={on ? "#3f7be8" : "#d4d4d8"}
+        strokeWidth={on ? 2.6 : 2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
