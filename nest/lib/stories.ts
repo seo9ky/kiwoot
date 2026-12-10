@@ -1,8 +1,9 @@
 // 04 커뮤니티 탭 '키웃키웃' 카드의 스토리 줄 규칙(피그마 04 메모, 12/6).
 // 화면 코드와 떼어 둔 순수 함수예요. 시험: lib/stories.test.mjs (npm test)
 
-// 스토리 줄은 열린 둥지와 닫힌 둥지를 합쳐 최근에 열린 10개예요(그 밖은 08 둥지 보관함에서).
-// 12/8 석이(노션 '규제 완화 기획안'). 전에는 '열린 둥지 전부 + 닫힌 둥지 최근 5개'(12/7)였어요.
+// 스토리 줄은 지금 들어갈 수 있는 열린 둥지만, 최근에 열린 10개까지예요(12/10 동동 요청, 석이 확인 필요).
+// 닫힌 둥지는 08 둥지 보관함에서만 봐요. 전에는 열린 둥지와 닫힌 둥지를 합쳐 최근 10개(12/8 석이),
+// 그 전에는 '열린 둥지 전부 + 닫힌 둥지 최근 5개'(12/7)였어요.
 export const STORY_COUNT = 10;
 
 export type StoryTimes = {
@@ -21,20 +22,16 @@ export function isOpenAt(
   return !closedAt && new Date(closesAt).getTime() > now.getTime();
 }
 
-// 연 시각이 새로운 10개를 고른 뒤, 그 안에서 열린 둥지(새것부터) | 닫힌 둥지(새것부터)로 나눠요.
-// 열린 둥지는 24시간 안에 연 것이라 하루에 10개 넘게 열리지 않으면 모두 들어가요.
-export function splitStories<T extends StoryTimes>(
-  nests: T[],
-  now: Date,
-): { open: T[]; closed: T[] } {
-  const newest = (a: T, b: T) =>
-    new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime();
-  const isOpen = (n: T) => isOpenAt(n.closesAt, n.closedAt, now);
-  const shown = [...nests].sort(newest).slice(0, STORY_COUNT);
-  return {
-    open: shown.filter(isOpen),
-    closed: shown.filter((n) => !isOpen(n)),
-  };
+// 열린 둥지만 골라 연 시각이 새로운 순서로 10개까지 돌려줘요. 닫힌 둥지(운영자가 닫았거나 24시간이 지난 것)는 빠져요.
+// 하루에 10개 넘게 열리면 새것 10개만 나와요.
+export function openStories<T extends StoryTimes>(nests: T[], now: Date): T[] {
+  return nests
+    .filter((n) => isOpenAt(n.closesAt, n.closedAt, now))
+    .sort(
+      (a, b) =>
+        new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime(),
+    )
+    .slice(0, STORY_COUNT);
 }
 
 // 열린 뒤 지난 시간: "방금", "29분 전", "2시간 전", "1일 전"

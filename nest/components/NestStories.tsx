@@ -12,15 +12,15 @@ import {
   agoLabel,
   bubbleBoxWidth,
   bubbleLines,
-  splitStories,
+  openStories,
   storyRing,
   thumbnailSrc,
   type StoryRing,
 } from "@/lib/stories";
 
 // 04 커뮤니티 탭의 '키웃키웃' 카드(피그마 04 '키무새 둥지 줄'). 영웅문S# 커뮤니티 탭에서 우리가 바꾸는 곳은 이 카드뿐이에요.
-// 규칙: 열린 둥지와 닫힌 둥지를 합쳐 최근에 열린 10개(12/8), 열린 둥지 | 닫힌 둥지 순. 안 들어가 본 둥지는 색 테두리 한 바퀴,
-// 들어가 본 둥지는 연회색 테두리. 열린 둥지에는 OPEN 뱃지가 붙어요.
+// 규칙: 지금 들어갈 수 있는 열린 둥지만, 최근에 열린 10개까지(12/10 동동 요청, 석이 확인 필요. 닫힌 둥지는 08 둥지 보관함에서만).
+// 안 들어가 본 둥지는 색 테두리 한 바퀴, 들어가 본 둥지는 연회색 테두리. 원 아래 OPEN 뱃지는 12/10에 뺐어요(모두 열린 둥지라).
 
 // 피그마의 '자동' 줄 높이는 Noto Sans KR에서 글자 크기의 1.2배예요. 브라우저의 normal(약 1.45배)을
 // 그대로 쓰면 줄마다 2~3px씩 커져서, 04 화면은 normal 대신 1.2를 적어요.
@@ -87,10 +87,10 @@ export function KiwootCardView({
   now: Date;
   seen: Set<number>;
 }) {
-  const { open, closed } = splitStories(nests, now);
+  const open = openStories(nests, now);
 
-  // 열린 둥지도, 닫힌 둥지도 없을 때
-  if (open.length + closed.length === 0) {
+  // 열린 둥지가 없을 때
+  if (open.length === 0) {
     return (
       <CardShell>
         <RowMessage>
@@ -120,33 +120,8 @@ export function KiwootCardView({
         {open.map((n) => (
           <Story key={n.id} nest={n} open now={now} seen={seen.has(n.id)} />
         ))}
-        {open.length > 0 && closed.length > 0 && <Divider />}
-        {closed.map((n) => (
-          <Story
-            key={n.id}
-            nest={n}
-            open={false}
-            now={now}
-            seen={seen.has(n.id)}
-          />
-        ))}
       </StoryRowMotion>
     </CardShell>
-  );
-}
-
-// 열린 둥지 | 닫힌 둥지 사이 세로선(원 가운데 높이)
-function Divider() {
-  return (
-    <div
-      data-story="divider"
-      className="flex flex-row items-end self-stretch"
-      aria-hidden
-    >
-      <div className="relative h-full w-[2px] shrink-0">
-        <div className="absolute bottom-[56px] left-0 h-[30px] w-[2px] rounded-[1px] bg-[#e0e0e8]" />
-      </div>
-    </div>
   );
 }
 
@@ -240,14 +215,6 @@ function Story({
             {agoLabel(nest.openedAt, now)}
           </span>
         </div>
-        {/* 피그마의 흰 테두리는 상자 바깥에 그려져요. CSS 테두리는 상자 안이라 2px 올려(54 → 52) 같은 자리에 둬요. */}
-        {open && (
-          <span className="absolute left-1/2 top-[52px] flex -translate-x-1/2 items-center overflow-clip rounded-[9px] border-2 border-solid border-white bg-linear-to-r from-[#6e5cff] to-[#ae35ea] px-[6px] py-px">
-            <span className="whitespace-nowrap text-[11px] font-bold leading-[15px] tracking-[0.22px] text-white">
-              OPEN
-            </span>
-          </span>
-        )}
       </div>
     </Link>
   );
