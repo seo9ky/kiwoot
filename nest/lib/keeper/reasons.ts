@@ -29,6 +29,7 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   profanity_election: "abuse",
   abuse_user: "abuse",
   abuse_group: "abuse",
+  sexual_insult: "abuse",
   violent_threat: "abuse",
   meaningless_repeat: "flood",
   repeat_post: "flood",
