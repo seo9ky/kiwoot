@@ -26,10 +26,12 @@ test("정상 글은 그대로", () => {
   }
 });
 
-test("① 개인정보: 그 부분만 가림", () => {
+test("① 개인정보: 전송 차단 + 레드라인(12/10 밤, 노션 관리 감독 표)", () => {
   const r = applyRules("연락은 010-0000-1234 로 주세요");
-  assert.equal(r.state, "partly_masked");
-  assert.ok(!r.shownBody.includes("1234"));
+  assert.equal(r.state, "blocked");
+  assert.equal(r.shownBody, null); // 보이는 글이 없어요
+  assert.equal(r.redline, true);
+  assert.equal(r.points, 5);
   assert.deepEqual(cat("메일은 test@example.com"), ["personal_info"]);
   assert.ok(rules("계좌 110-123-456789 입니다").includes("account_number"));
   assert.ok(rules("카드 4111 1111 1111 1111").includes("card_number"));
@@ -138,12 +140,28 @@ test("④ 욕설: 비슷한 표기도 잡음", () => {
 });
 
 test("4절 레드라인: 바로 임시 정지할 글에 표시", () => {
-  for (const t of ["죽여버린다 진짜", "900101-1234567", "원금 보장 수익 보장합니다", "키움 직원입니다", "바카라 하실 분"]) {
+  for (const t of [
+    "죽여버린다 진짜",
+    "900101-1234567",
+    "원금 보장 수익 보장합니다",
+    "키움 직원입니다",
+    "바카라 하실 분",
+    // 12/10 밤(노션 관리 감독 표): 투자 권유 · 리딩 · 외부 유도 · 개인정보도 출시부터 차단 + 레드라인
+    "무조건 사세요", // 투자 권유
+    "오픈채팅 오세요", // 리딩 · 외부 유도
+    "무료리딩 해드려요",
+    "t.me/abcd 로 오세요", // 메신저 초대 주소
+    "연락은 010-0000-1234", // 개인정보
+    "메일은 test@example.com",
+    "계좌 110-123-456789 입니다",
+    "공일공 일이삼사 오육칠팔로 연락",
+  ]) {
     const r = applyRules(t);
     assert.equal(r.redline, true, `${t} → ${rules(t)}`);
     assert.equal(r.state, "blocked", t);
   }
-  for (const t of ["무조건 사세요", "오픈채팅 오세요", "야 이 개새끼야"]) {
+  // 표의 그 밖의 줄은 레드라인이 아니에요
+  for (const t of ["야 이 개새끼야", "9시에 다같이 사자", "지인이 다니는데 다음 주 계약 확정이래", "https://news.example.com 보세요"]) {
     assert.equal(applyRules(t).redline, false, t);
   }
 });
