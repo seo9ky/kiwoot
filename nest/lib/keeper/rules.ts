@@ -526,11 +526,105 @@ const WORD_RULES: WordRule[] = [
   },
 ];
 
-// 바깥 주소. 메신저·초대 주소는 외부 유도(차단), 그 밖의 주소는 가린 채팅.
+// ② 바깥 주소(12/8 노션 '규제 완화 기획안' 3-2, 12/10 코드에 넣음. 목록은 가안이에요)
+// - 메신저 · 초대 주소: 외부 유도라 전송 차단
+// - 단축 주소: 원래 주소를 숨기니 전송 차단. 펼쳐 보지 않아요(주소를 바깥 서비스에 보내게 돼서, 루트 CLAUDE.md 3절 7번)
+// - 허용 목록(공시 · 정부 · 주요 언론사): 그대로 보여요
+// - 그 밖의 주소: 주소 부분만 ●●●로 가려요(벌점 없음)
+// 바깥 서비스로 주소를 검사하지 않아요(Google Web Risk 등은 쓰지 않기로 함, 12/10 현수).
 const MESSENGER_LINK =
   /\b(?:t\.me|telegram\.me|open\.kakao\.com|pf\.kakao\.com|discord\.gg|band\.us|line\.me)\b/i;
-const LINK_PATTERN =
-  /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|kr|io|me|ly|gg|us|co|xyz|site|link)\b(\/\S*)?/i;
+
+// 단축 주소 서비스(가안). 주소 이름이 이것이거나 이것의 하위 주소면 막아요.
+const SHORT_LINK_HOSTS = [
+  "bit.ly",
+  "han.gl",
+  "me2.kr",
+  "vo.la",
+  "url.kr",
+  "buly.kr",
+  "c11.kr",
+  "naver.me",
+  "kko.to",
+  "tinyurl.com",
+  "t.co",
+  "goo.gl",
+  "ow.ly",
+  "is.gd",
+  "rebrand.ly",
+  "cutt.ly",
+  "shorturl.at",
+];
+
+// 통과시키는 주소(가안): 공시(DART · SEC · KIND), 정부(go.kr), 주요 언론사
+const ALLOWED_LINK_HOSTS = [
+  // 공시
+  "dart.fss.or.kr",
+  "sec.gov",
+  "kind.krx.co.kr",
+  // 정부
+  "go.kr",
+  // 국내 언론사
+  "yna.co.kr",
+  "newsis.com",
+  "news1.kr",
+  "chosun.com",
+  "joongang.co.kr",
+  "donga.com",
+  "hani.co.kr",
+  "khan.co.kr",
+  "mk.co.kr",
+  "hankyung.com",
+  "sedaily.com",
+  "edaily.co.kr",
+  "mt.co.kr",
+  "kbs.co.kr",
+  "imbc.com",
+  "sbs.co.kr",
+  "ytn.co.kr",
+  "jtbc.co.kr",
+  // 해외 언론사
+  "reuters.com",
+  "bloomberg.com",
+  "apnews.com",
+  "wsj.com",
+  "ft.com",
+  "cnbc.com",
+  "nytimes.com",
+];
+
+// 주소 찾기: http(s):// 또는 www.로 시작하는 주소, 또는 흔한 끝(.com · .kr …)이나 단축 주소로 끝나는 이름.
+// 경로는 띄어쓰기나 한글 앞에서 끊어요('주소에서 봤어요'의 '에서'를 가리지 않게).
+const LINK_TLDS = "com|net|org|gov|kr|io|me|ly|gg|us|co|xyz|site|link";
+const SHORT_ALT = SHORT_LINK_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|");
+const LINK_PATTERN = new RegExp(
+  "(?:https?:\\/\\/|www\\.)[^\\s가-힣ㄱ-ㅎㅏ-ㅣ]+" +
+    `|\\b(?:[a-z0-9-]+\\.)*(?:${SHORT_ALT})\\b(?:\\/[^\\s가-힣ㄱ-ㅎㅏ-ㅣ]*)?` +
+    `|\\b(?:[a-z0-9-]+\\.)+(?:${LINK_TLDS})\\b(?:[:/][^\\s가-힣ㄱ-ㅎㅏ-ㅣ]*)?`,
+  "gi",
+);
+
+// 주소에서 이름 부분만(소문자, http(s)://와 www. 뺌)
+export function linkHost(link: string): string {
+  return link
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/:?#]/)[0];
+}
+
+function hostIn(host: string, list: readonly string[]): boolean {
+  return list.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+export type LinkKind = "allowed" | "short" | "other";
+
+export function linkKind(link: string): LinkKind {
+  const host = linkHost(link);
+  if (hostIn(host, SHORT_LINK_HOSTS)) return "short";
+  if (hostIn(host, ALLOWED_LINK_HOSTS)) return "allowed";
+  return "other";
+}
 
 // ⑤ 도배: 짧은 덩어리를 5번 넘게 이어 붙인 글(ㅋㅋ·ㅎㅎ·느낌표는 빼요)
 function meaninglessRepeat(flat: string): boolean {
@@ -609,14 +703,34 @@ export function applyRules(raw: string): RuleResult {
       points: 5,
       reason: "메신저 초대 주소",
     });
-  } else if (LINK_PATTERN.test(masked)) {
-    push({
-      rule: "external_link",
-      category: "solicit",
-      state: "hidden",
-      points: 3,
-      reason: "바깥 주소",
+  } else {
+    let short = false;
+    let other = false;
+    masked = masked.replace(LINK_PATTERN, (m) => {
+      const kind = linkKind(m);
+      if (kind === "short") short = true;
+      if (kind !== "other") return m;
+      other = true;
+      return MASK;
     });
+    if (short) {
+      push({
+        rule: "short_link",
+        category: "solicit",
+        state: "blocked",
+        points: 3,
+        reason: "단축 주소",
+      });
+    }
+    if (other) {
+      push({
+        rule: "external_link",
+        category: "solicit",
+        state: "partly_masked",
+        points: 0,
+        reason: "바깥 주소",
+      });
+    }
   }
 
   // ②③④ 낱말 사전
