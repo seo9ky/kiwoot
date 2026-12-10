@@ -74,9 +74,6 @@ export const ENGINE = {
   deleteDelayMs: [15_000, 3 * MINUTE] as const,
   /** 열린 둥지 하트 거두기(1분 평균) */
   unheartPerMin: 0.12,
-  /** 닫힌 둥지: 한 바퀴에 하트를 움직일 둥지 수 · 그 가운데 더하는 몫(나머지는 거둬요) */
-  closedHeartNests: 6,
-  closedHeartUp: 0.55,
 } as const;
 
 /** 폭주 장면(기획서 4절): 40초 동안 12~15명이 25~30줄, 같은 글 4~6줄과 걸리는 글 3~4줄 */
@@ -194,8 +191,6 @@ export type TickInput = {
   /** 세기(1이 기본). ENGINE.scale 안으로 잘라요 */
   scale: number;
   book: EngineBook;
-  /** 닫힌 둥지 번호(하트를 오르내리게). 비우면 닫힌 둥지는 건드리지 않아요 */
-  closedNestIds?: readonly number[];
 };
 
 // ── 공통 ────────────────────────────────────────────────────
@@ -471,18 +466,8 @@ export function planTick(input: TickInput): EngineAction[] {
     actions.push({ kind: "seen", at: lo, nestId: nest.id, userIds: [...new Set([...present, ...spoke, ...acting])] });
   }
 
-  // 닫힌 둥지: 바퀴마다 몇 개를 골라 하트를 더하거나 거둬요(아무 가상 이용자나, DB가 한 사람 1번을 지켜요).
-  const closed = input.closedNestIds ?? [];
-  if (closed.length > 0) {
-    const rand = seeded(seedOf(`closed-hearts:${minute}`));
-    const picks = shuffled(closed, rand).slice(0, Math.max(0, Math.round(ENGINE.closedHeartNests * scale)));
-    for (const nestId of picks) {
-      const t = Math.floor(between(rand, start, windowEnd));
-      if (rand() < ENGINE.closedHeartUp)
-        actions.push({ kind: "like", at: t, nestId, userId: users[Math.floor(rand() * users.length)] });
-      else actions.push({ kind: "unlike", at: t, nestId, count: 1 });
-    }
-  }
+  // 닫힌 둥지는 건드리지 않아요(12/10 석이 요청: 닫힌 둥지의 신호 · 투표 결과 · 하트 · 스크랩 수는 그대로).
+  // 12/10 새벽에는 바퀴마다 닫힌 둥지 몇 개의 하트를 더하거나 거뒀어요.
 
   // 모이 · 고치기 · 지우기: 지난 바퀴들에 보낸 가상 채팅마다 글 번호로 정해 두고, 이 바퀴 안에 오는 것만 해요.
   const open = new Map(input.nests.map((n) => [n.id, Date.parse(n.closesAt)]));

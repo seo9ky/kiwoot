@@ -87,7 +87,7 @@ function nestOf(id, { openedAgo = 3 * HOUR, closesIn = 21 * HOUR, stockCount = 2
 const tick = (nests, extra = {}) => planTick({ now: NOW, nests, users: USERS, recent: [], scale: 1, book: BOOK, ...extra });
 
 test("같은 둥지 · 같은 분은 늘 같은 계획이에요", () => {
-  const nests = [nestOf(11), nestOf(12)];
+  const nests = [nestOf(11), nestOf(12, { closesIn: 30 * MIN })];
   assert.deepEqual(tick(nests), tick(nests));
   assert.notDeepEqual(tick(nests), tick(nests, { now: NOW + MIN }));
 });
@@ -307,19 +307,25 @@ test("엔진 글의 일부는 나중에 고치거나 지워요(지울 글에는 
   for (const a of acts) if (a.kind === "feed") assert.ok(!deleted.has(a.messageId) && changeFor(chats.find((c) => c.id === a.messageId), FULL)?.kind !== "delete");
 });
 
-test("하트는 오르내려요: 열린 둥지는 거두기를 섞고, 닫힌 둥지도 바퀴마다 몇 개를 움직여요", () => {
+test("하트는 오르내려요: 열린 둥지는 거두기를 섞어요", () => {
   let up = 0;
   let down = 0;
-  const closedNestIds = Array.from({ length: 300 }, (_, i) => 100 + i);
   for (let m = 0; m < 60; m++) {
-    const acts = planTick({ now: NOW + m * MIN, nests: [nestOf(11)], users: USERS, recent: [], scale: 1, book: FULL, closedNestIds });
-    for (const a of acts) {
-      if (a.nestId < 100) continue;
+    for (const a of planTick({ now: NOW + m * MIN, nests: [nestOf(11)], users: USERS, recent: [], scale: 1, book: FULL })) {
       if (a.kind === "like") up += 1;
       else if (a.kind === "unlike") down += 1;
-      else assert.fail(`닫힌 둥지에는 하트만 ${a.kind}`);
-      assert.ok(a.at >= NOW + m * MIN && a.at < NOW + m * MIN + ENGINE.windowMs);
     }
   }
-  assert.ok(up > down * 0.9 && down > 0, `더함 ${up} · 거둠 ${down}`);
+  assert.ok(up > down && down > 0, `더함 ${up} · 거둠 ${down}`);
+});
+
+test("닫힌 둥지는 건드리지 않아요: 활동은 열린 둥지에만, 닫히기 전 시각에만", () => {
+  const nests = [nestOf(11), nestOf(12, { closesIn: 30 * MIN })];
+  for (let m = 0; m < 60; m++) {
+    for (const a of planTick({ now: NOW + m * MIN, nests, users: USERS, recent: [], scale: 2, book: FULL })) {
+      assert.ok(a.nestId === 11 || a.nestId === 12, `둥지 ${a.nestId}`);
+      const n = nests.find((x) => x.id === a.nestId);
+      assert.ok(a.at < Date.parse(n.closesAt), "닫힌 뒤 시각");
+    }
+  }
 });

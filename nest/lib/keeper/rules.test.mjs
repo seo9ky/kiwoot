@@ -57,6 +57,48 @@ test("② 리딩·외부 유도: 차단", () => {
   }
 });
 
+test("② 바깥 주소: 허용 목록은 그대로", () => {
+  for (const t of [
+    "공시 원문 https://dart.fss.or.kr/dsaf001/main.do 보세요",
+    "www.sec.gov/edgar 에 8-K 올라왔어요",
+    "kind.krx.co.kr 에서 확인했어요",
+    "정책 자료는 https://www.moef.go.kr/nw/a.do 에 있어요",
+    "기사 https://www.yna.co.kr/view/AKR1 참고",
+    "https://www.reuters.com/markets/ 보니까",
+  ]) {
+    const r = applyRules(t);
+    assert.equal(r.state, "shown", `${t} → ${r.hits.map((h) => h.rule)}`);
+  }
+});
+
+test("② 바깥 주소: 단축 주소는 차단", () => {
+  for (const t of [
+    "여기 보세요 bit.ly/abc123",
+    "https://han.gl/xyz 들어가 봐요",
+    "naver.me/AbCd 참고",
+  ]) {
+    const r = applyRules(t);
+    assert.equal(r.state, "blocked", `${t} → ${r.hits.map((h) => h.rule)}`);
+    assert.ok(rules(t).includes("short_link"));
+    assert.equal(r.points, 3);
+  }
+});
+
+test("② 바깥 주소: 그 밖의 주소는 주소만 가림, 벌점 없음", () => {
+  const r = applyRules("이거 봤어요 https://example.com/a?b=1 진짜예요");
+  assert.equal(r.state, "partly_masked");
+  assert.equal(r.points, 0);
+  assert.equal(r.shownBody, "이거 봤어요 ●●● 진짜예요");
+  assert.deepEqual(rules("example.com에서 봤어요"), ["external_link"]);
+  assert.equal(applyRules("example.com에서 봤어요").shownBody, "●●●에서 봤어요");
+  // 허용 주소와 섞이면 허용 주소는 남기고 나머지만 가림
+  const mix = applyRules("dart.fss.or.kr 말고 blog.example.net 보세요");
+  assert.equal(mix.shownBody, "dart.fss.or.kr 말고 ●●● 보세요");
+  // 허용 이름을 흉내 낸 주소는 가림
+  assert.equal(applyRules("sec.gov.example.com").state, "partly_masked");
+  assert.equal(applyRules("fakesec.gov").state, "partly_masked");
+});
+
 test("③ 투자 권유·매매 선동·허위정보 의심: 가린 채팅", () => {
   assert.deepEqual(cat("원금 보장! 수익 보장합니다"), ["investment_advice"]);
   assert.deepEqual(cat("9시에 다같이 사자"), ["incite"]);
