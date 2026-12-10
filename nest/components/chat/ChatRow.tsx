@@ -266,13 +266,8 @@ function RowView({
       </span>
       <p
         className="min-w-0 flex-1 py-[6px] text-[16px] leading-[22px] break-words whitespace-pre-line text-[#222]"
-        style={
-          feeds > 0
-            ? { paddingRight: feeds > 99 ? 50 : 42 }
-            : canFeed
-              ? { paddingRight: 30 }
-              : undefined
-        }
+        // 줄 끝 모이(아이콘 아래 수)가 글을 가리지 않게 자리를 비워요.
+        style={feeds > 0 || canFeed ? { paddingRight: 30 } : undefined}
       >
         {line.shownBody}
         {line.state === "partly_masked" && (
@@ -304,30 +299,27 @@ function RowView({
               ? `모이 취소, 모이 ${feeds.toLocaleString("ko-KR")}`
               : `모이 주기, 모이 ${feeds.toLocaleString("ko-KR")}`
           }
-          className={`absolute top-1/2 right-[10px] flex h-[32px] min-w-[32px] -translate-y-1/2 items-center justify-center`}
+          className="absolute top-1/2 right-[10px] flex min-h-[32px] min-w-[32px] -translate-y-1/2 flex-col items-center justify-center gap-[2px]"
         >
-          <span
-            className={`flex items-center gap-[3px] rounded-[9px] py-px ${feeds > 0 ? "pr-[6px] pl-[5px]" : "px-[5px]"} ${fed ? "bg-[#fff6e5]" : "bg-[#f3f3f5]"}`}
-          >
-            <img
-              src="/figma/06/icon-moi-12.svg"
-              alt=""
-              draggable={false}
-              className={`size-[12px] ${fed ? "" : "opacity-50 grayscale"}`}
-            />
-            {feeds > 0 && (
-              <span
-                className={`text-[12px] leading-[16px] font-medium ${fed ? "text-[#b9801a]" : "text-[#999]"}`}
-              >
-                {feeds.toLocaleString("ko-KR")}
-              </span>
-            )}
-          </span>
+          {/* 모이 수는 아이콘 바로 아래에 둬요(12/10 동동 요청. 전에는 아이콘 옆 알약 안). 아이콘은 그대로예요. */}
+          <img
+            src="/figma/06/icon-moi-12.svg"
+            alt=""
+            draggable={false}
+            className={`size-[12px] ${fed ? "" : "opacity-50 grayscale"}`}
+          />
+          {feeds > 0 && (
+            <span
+              className={`text-[11px] leading-[12px] font-medium ${fed ? "text-[#b9801a]" : "text-[#999]"}`}
+            >
+              {feeds.toLocaleString("ko-KR")}
+            </span>
+          )}
         </button>
       ) : feeds > 0 ? (
         <span
           aria-label={`모이 ${feeds.toLocaleString("ko-KR")}`}
-          className="absolute top-1/2 right-[16px] flex -translate-y-1/2 items-center gap-[3px] rounded-[9px] bg-[#fff6e5] py-px pr-[6px] pl-[5px]"
+          className="absolute top-1/2 right-[10px] flex min-w-[32px] -translate-y-1/2 flex-col items-center justify-center gap-[2px]"
         >
           <img
             src="/figma/06/icon-moi-12.svg"
@@ -335,7 +327,7 @@ function RowView({
             draggable={false}
             className="size-[12px]"
           />
-          <span className="text-[12px] leading-[16px] font-medium text-[#b9801a]">
+          <span className="text-[11px] leading-[12px] font-medium text-[#b9801a]">
             {feeds.toLocaleString("ko-KR")}
           </span>
         </span>
