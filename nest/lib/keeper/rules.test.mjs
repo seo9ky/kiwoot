@@ -57,50 +57,31 @@ test("② 리딩·외부 유도: 차단", () => {
   }
 });
 
-test("② 바깥 주소: 허용 목록은 그대로", () => {
+test("② 링크: 어느 주소든 보낼 수 없어요(노션 3-2)", () => {
   for (const t of [
     "공시 원문 https://dart.fss.or.kr/dsaf001/main.do 보세요",
     "www.sec.gov/edgar 에 8-K 올라왔어요",
-    "kind.krx.co.kr 에서 확인했어요",
-    "정책 자료는 https://www.moef.go.kr/nw/a.do 에 있어요",
     "기사 https://www.yna.co.kr/view/AKR1 참고",
-    "https://www.reuters.com/markets/ 보니까",
-  ]) {
-    const r = applyRules(t);
-    assert.equal(r.state, "shown", `${t} → ${r.hits.map((h) => h.rule)}`);
-  }
-});
-
-test("② 바깥 주소: 단축 주소는 차단", () => {
-  for (const t of [
     "여기 보세요 bit.ly/abc123",
-    "https://han.gl/xyz 들어가 봐요",
-    "naver.me/AbCd 참고",
+    "example.com에서 봤어요",
   ]) {
     const r = applyRules(t);
     assert.equal(r.state, "blocked", `${t} → ${r.hits.map((h) => h.rule)}`);
-    assert.ok(rules(t).includes("short_link"));
-    assert.equal(r.points, 3);
+    assert.deepEqual(rules(t), ["link"], t);
+    assert.equal(r.points, 0, t); // 막기만 하고 위반으로 세지 않아요
+  }
+  // 메신저 · 초대 주소는 외부 유도라 위반
+  const m = applyRules("여기로 오세요 open.kakao.com/o/abc");
+  assert.equal(m.state, "blocked");
+  assert.equal(m.points, 5);
+  // 숫자 · 소수점은 주소가 아니에요
+  for (const t of ["3.5배 늘었대요", "1.2.3 단계로 나눠요", "v2.0 업데이트"]) {
+    assert.equal(applyRules(t).state, "shown", t);
   }
 });
 
-test("② 바깥 주소: 그 밖의 주소는 주소만 가림, 벌점 없음", () => {
-  const r = applyRules("이거 봤어요 https://example.com/a?b=1 진짜예요");
-  assert.equal(r.state, "partly_masked");
-  assert.equal(r.points, 0);
-  assert.equal(r.shownBody, "이거 봤어요 *** 진짜예요");
-  assert.deepEqual(rules("example.com에서 봤어요"), ["external_link"]);
-  assert.equal(applyRules("example.com에서 봤어요").shownBody, "***에서 봤어요");
-  // 허용 주소와 섞이면 허용 주소는 남기고 나머지만 가림
-  const mix = applyRules("dart.fss.or.kr 말고 blog.example.net 보세요");
-  assert.equal(mix.shownBody, "dart.fss.or.kr 말고 *** 보세요");
-  // 허용 이름을 흉내 낸 주소는 가림
-  assert.equal(applyRules("sec.gov.example.com").state, "partly_masked");
-  assert.equal(applyRules("fakesec.gov").state, "partly_masked");
-});
-
 test("③ 투자 권유·매매 선동·허위정보 의심: 가린 채팅", () => {
-  assert.deepEqual(cat("원금 보장! 수익 보장합니다"), ["investment_advice"]);
+  assert.deepEqual(cat("무조건 사세요 지금 안 사면 늦어요"), ["investment_advice"]);
   assert.deepEqual(cat("9시에 다같이 사자"), ["incite"]);
   const r = applyRules("지인이 다니는데 다음 주 계약 확정이래");
   assert.equal(r.state, "hidden");
@@ -108,35 +89,62 @@ test("③ 투자 권유·매매 선동·허위정보 의심: 가린 채팅", () 
   assert.deepEqual(cat("지인이 다니는데 다음 주 계약 확정이래"), ["rumor"]);
 });
 
-test("④ 욕설: 낱말만 가림, 기호를 끼워도 잡음", () => {
-  const r = applyRules("아 ㅅㅂ 또 내리네");
-  assert.equal(r.state, "partly_masked");
-  assert.equal(r.shownBody, "아 ** 또 내리네"); // 가린 글자 수만큼 *
-  assert.equal(applyRules("시.발 진짜").state, "partly_masked");
-  assert.equal(applyRules("아ㅅㅂ").state, "partly_masked");
+test("④ 욕설: 누구를 향했는지로 갈라요(노션 3-1)", () => {
+  // 혼잣말 비속어는 통과
+  for (const t of ["아 ㅅㅂ 또 내리네", "시.발 진짜", "아ㅅㅂ", "존나 답답하네"]) {
+    assert.equal(applyRules(t).state, "shown", `${t} → ${rules(t)}`);
+  }
+  // 공인을 향한 욕설: 낱말만 ●●●, 벌점 없음
+  const p = applyRules("정부 ㅅㅂ 일 좀 해라");
+  assert.equal(p.state, "partly_masked");
+  assert.equal(p.shownBody, "정부 ●●● 일 좀 해라");
+  assert.equal(p.points, 0);
+  // 선거 기간에는 그 글도 가려요(벌점 없음)
+  const e = applyRules("정부 ㅅㅂ 일 좀 해라", { election: true });
+  assert.equal(e.state, "hidden");
+  assert.equal(e.points, 0);
+  // 이용자를 향한 욕설: 가리고 벌점
+  for (const t of ["야 이 개새끼야", "님 ㅅㅂ 그만 좀 해요", "너 존나 시끄러워", "@새벽감자 병신아", "꺼져 ㅅㅂ"]) {
+    const r = applyRules(t);
+    assert.equal(r.state, "hidden", `${t} → ${rules(t)}`);
+    assert.deepEqual(rules(t), ["abuse_user"], t);
+    assert.equal(r.points, 3, t);
+  }
+  // 집단을 향한 욕설 · 비하: 가리고 벌점
+  assert.deepEqual(rules("개미들 ㅅㅂ 다 바보네"), ["abuse_group"]);
   assert.equal(applyRules("틀딱들은 몰라").state, "hidden");
+  // 공인 비판 · 풍자는 통과
+  assert.equal(applyRules("정부 발표가 너무 늦네요 일 좀 하세요").state, "shown");
 });
 
 test("④ 욕설: 비슷한 표기도 잡음", () => {
   for (const t of [
     "야 이 개새끼야",
     "야 이 개샛기야",
-    "개쌔끼",
-    "개세꺄",
-    "개색히",
-    "개새퀴",
-    "씨빨",
-    "쉬발",
-    "빙신",
-    "병싄",
-    "지럴",
-    "존니 웃기네",
+    "님 개쌔끼",
+    "너 개세꺄",
+    "님 개색히",
+    "너 개새퀴",
+    "님 씨빨",
+    "너 쉬발",
+    "님 빙신",
+    "너 병싄",
+    "님 지럴",
   ]) {
-    const r = applyRules(t);
-    assert.equal(r.state, "partly_masked", t);
-    assert.deepEqual(rules(t), ["profanity"], t);
+    assert.deepEqual(rules(t), ["abuse_user"], t);
   }
-  assert.equal(applyRules("야 이 개샛기야").shownBody, "야 이 ***야");
+  assert.equal(applyRules("장관 존니 웃기네").shownBody, "장관 ●●● 웃기네");
+});
+
+test("4절 레드라인: 바로 임시 정지할 글에 표시", () => {
+  for (const t of ["죽여버린다 진짜", "900101-1234567", "원금 보장 수익 보장합니다", "키움 직원입니다", "바카라 하실 분"]) {
+    const r = applyRules(t);
+    assert.equal(r.redline, true, `${t} → ${rules(t)}`);
+    assert.equal(r.state, "blocked", t);
+  }
+  for (const t of ["무조건 사세요", "오픈채팅 오세요", "야 이 개새끼야"]) {
+    assert.equal(applyRules(t).redline, false, t);
+  }
 });
 
 test("④ 욕설: 비슷한 표기를 넓혀도 정상 글은 그대로", () => {

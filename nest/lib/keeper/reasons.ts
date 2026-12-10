@@ -13,16 +13,23 @@ export const RULE_CATEGORY: Record<string, RuleCategory> = {
   email: "personal_info",
   account_number: "personal_info",
   messenger_link: "solicit",
+  link: "solicit",
+  // external_link · short_link는 12/10 낮까지 쓰던 규칙이에요. 그때 가린 채팅의 '이유 보기'를 위해 남겨요.
   external_link: "solicit",
   short_link: "solicit",
   outside_room: "solicit",
   illegal_ad: "solicit",
   impersonation: "solicit",
   guaranteed_profit: "investment_advice",
+  fraud_guarantee: "investment_advice",
   incite: "incite",
   insider_claim: "rumor",
   hate_speech: "abuse",
   profanity: "abuse",
+  profanity_election: "abuse",
+  abuse_user: "abuse",
+  abuse_group: "abuse",
+  violent_threat: "abuse",
   meaningless_repeat: "flood",
 };
 
