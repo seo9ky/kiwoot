@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DEMO_COMMENTS, DEMO_ROOM_INDEXES, DEMO_VIEW_RANK } from "@/lib/demo-community";
+import { DEMO_COMMENTS, DEMO_ROOM_INDEXES } from "@/lib/demo-community";
 import { storageGet, storageSet } from "@/lib/safe-storage";
 import { HeroesLoading } from "@/components/intro/HeroesLoading";
 import { PhoneHome } from "@/components/intro/PhoneHome";
+import { useViewRank } from "./host-room-data";
 import { Img } from "./Img";
 
 // 머리 줄 점 세 개 메뉴(HostControls.tsx의 MoreMenu)의 'MY알림' · '화면 공유'를 누르면 뜨는 화면(12/9 동동 요청, 석이 확인 필요).
@@ -951,6 +952,7 @@ function ModeSheet({ close, onSwitch }: { close: () => void; onSwitch: () => voi
 
 // 간편모드 화면(실제 앱 '탐색' 화면의 짜임). 값은 03 · 04에 이미 있는 시연용 값이에요(DEMO_ROOM_INDEXES · DEMO_VIEW_RANK의 위 다섯 줄, '시연용' 표시).
 // 실제 앱의 지수 · 순위 · 가격은 옮기지 않았고, 키움 로고는 넣지 않았어요. 누를 수 있는 곳은 '일반 | 간편' 알약뿐이에요.
+// 12/10: 랭킹 다섯 줄의 가격 · 등락률은 키움 현재가(DB live_quotes)를 읽어요. 못 읽으면 시연용 값이고 순서는 그대로예요.
 const SIMPLE_LOGOS: Record<string, string> = {
   삼성전자: "/logos/stocks/K0002.png",
   SK하이닉스: "/logos/stocks/K0001.png",
@@ -960,6 +962,7 @@ const SIMPLE_LOGOS: Record<string, string> = {
 };
 
 function SimpleHome({ onPill }: { onPill: () => void }) {
+  const rank = useViewRank();
   const nav = [
     ["탐색", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c-3 3-3 15 0 18m0-18c3 3 3 15 0 18M3.5 9h17M3.5 15h17"],
     ["관심", "m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.800L12 16.800l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.800L12 3.500Z"],
@@ -1025,7 +1028,7 @@ function SimpleHome({ onPill }: { onPill: () => void }) {
             ))}
           </div>
           <ol className="flex flex-col pt-[10px]">
-            {DEMO_VIEW_RANK.slice(0, 5).map((r, i) => (
+            {rank.slice(0, 5).map((r, i) => (
               <li key={r.name} className="flex flex-col">
                 <div className="flex h-[68px] items-center gap-[12px]">
                   <span className="w-[14px] shrink-0 text-center text-[16px] leading-[1.2] text-[#333]">{i + 1}</span>
@@ -1036,7 +1039,7 @@ function SimpleHome({ onPill }: { onPill: () => void }) {
                     className="block size-[46px] shrink-0 rounded-full border border-solid border-[#e6e6ec] bg-white object-cover"
                   />
                   <span className="min-w-0 flex-1 truncate text-[19px] font-medium leading-[1.2] tracking-[-0.38px] text-[#222]">{r.name}</span>
-                  <span className={`flex shrink-0 flex-col items-end gap-[3px] ${r.up ? "text-[#e22d72]" : "text-[#333]"}`}>
+                  <span className={`flex shrink-0 flex-col items-end gap-[3px] ${r.up ? "text-[#e22d72]" : r.rate.startsWith("-") ? "text-[#1c4fde]" : "text-[#333]"}`}>
                     <span className="text-[18px] font-bold leading-[1.2] tracking-[-0.36px]">{r.price}원</span>
                     <span className="text-[14px] leading-[1.2]">{r.rate}</span>
                   </span>

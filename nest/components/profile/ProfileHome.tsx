@@ -16,7 +16,7 @@ import {
 } from "@/lib/profile-home";
 import { activityTime, localActivities, parseHostPosts, parseScrapTimes, scrappedPosts, type LocalActivity } from "@/lib/host-posts";
 import { SCRAP_AT_KEY, SCRAP_KEY } from "@/lib/marks";
-import { avatarFor, faceSrc, PICKABLE_FACES, postTime } from "@/lib/room";
+import { avatarFor, DEFAULT_AVATAR_KEY, faceSrc, PICKABLE_FACES, postTime } from "@/lib/room";
 import { storageGet } from "@/lib/safe-storage";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { KimusaeLoading } from "@/components/KimusaeLoading";
@@ -180,7 +180,7 @@ export function ProfileHome() {
         <>
           <section className="flex items-center gap-[14px] px-[24px] pt-[8px]">
             <img
-              src={avatarFor(nickname, home.avatar)}
+              src={avatarFor(nickname, home.avatar ?? DEFAULT_AVATAR_KEY)}
               alt=""
               className="size-[60px] shrink-0 rounded-full object-cover"
             />
@@ -399,6 +399,7 @@ function EditSheet({
       setError("바꾸지 못했어요. 잠시 뒤 다시 해 주세요.");
       return;
     }
+    if (!res.avatar) return;
     rememberMyAvatar(res.nickname, res.avatar);
     forgetJoinState();
     onSaved(res.avatar);

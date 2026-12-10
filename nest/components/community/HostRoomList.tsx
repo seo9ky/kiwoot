@@ -12,8 +12,9 @@ import {
   DEMO_ROOM_INDEXES_US,
 } from "@/lib/demo-community";
 import { byPeople, type RoomInfo } from "@/lib/host-rooms";
+import { withQuote, type Quote } from "@/lib/live-quotes";
 import { KrBadge } from "./Flags";
-import { useRoomInfo } from "./host-room-data";
+import { useLiveQuotes, useRoomInfo } from "./host-room-data";
 import { HostStockChat } from "./HostStockChat";
 import { Img } from "./Img";
 
@@ -46,13 +47,17 @@ const MARKETS = {
 type Room = (typeof MARKETS)["kr"]["all"][number] | (typeof MARKETS)["us"]["all"][number];
 
 // DB에서 읽은 사람 수 · 가장 새 글로 바꿔요(그 방이 DB에 없으면 그대로).
-function withInfo(r: Room, info: Map<string, RoomInfo> | null): Room {
+// 사람 수 · 미리보기는 가상 종목방 DB, 값 · 등락률은 키움 현재가(DB live_quotes, 국내 종목만)에서 와요. 못 읽으면 시연용 값.
+function withInfo(r: Room, info: Map<string, RoomInfo> | null, quotes: Map<string, Quote> | null): Room {
+  const q = withQuote(r, quotes?.get(r.stockId));
   const x = info?.get(r.stockId);
-  if (!x) return r;
-  return { ...r, people: `${x.people.toLocaleString("ko-KR")}명 참여중`, nick: x.nick ?? "", message: x.message ?? "" };
+  if (!x) return q;
+  return { ...q, people: `${x.people.toLocaleString("ko-KR")}명 참여중`, nick: x.nick ?? "", message: x.message ?? "" };
 }
 
 const ALL_ROOM_IDS = [...MARKETS.kr.all, ...MARKETS.us.all].map((r) => r.stockId);
+// 키움 현재가는 국내 종목만 받아요(미국 종목은 요청 형식 확인 전).
+const KR_ROOM_IDS = MARKETS.kr.all.map((r) => r.stockId);
 
 // 미국 국기 배지(15×11). 한국 배지(Flags.tsx의 KrBadge)와 같은 크기로 줄무늬만 그려요.
 function UsBadge({ className = "" }: { className?: string }) {
@@ -118,14 +123,16 @@ function Preview({ nick, message }: { nick: string; message: string }) {
 function RoomList({
   market,
   info,
+  quotes,
   onClosed,
 }: {
   market: Market;
   info: Map<string, RoomInfo> | null;
+  quotes: Map<string, Quote> | null;
   onClosed: () => void;
 }) {
   const m = MARKETS[market];
-  const rooms = byPeople(m.all, info).map((r) => withInfo(r, info));
+  const rooms = byPeople(m.all, info).map((r) => withInfo(r, info, quotes));
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const [pushed, setPushed] = useState(false);
@@ -272,9 +279,9 @@ function RoomList({
           name={room.name}
           code={room.code}
           stockId={room.stockId}
-          price={room.price}
-          rate={room.rate}
-          people={withInfo(room, info).people}
+          price={withInfo(room, info, quotes).price}
+          rate={withInfo(room, info, quotes).rate}
+          people={withInfo(room, info, quotes).people}
           chat={room.chat}
           logo={room.logo}
           market={market}
@@ -295,9 +302,10 @@ export function ChatRoomsBody() {
   const closeMore = useCallback(() => setMore(false), []);
   const m = MARKETS[market];
   const info = useRoomInfo(ALL_ROOM_IDS);
+  const quotes = useLiveQuotes(KR_ROOM_IDS);
   const top = byPeople(m.all, info)
     .slice(0, m.top.length)
-    .map((r) => withInfo(r, info));
+    .map((r) => withInfo(r, info, quotes));
 
   return (
     <>
@@ -398,16 +406,16 @@ export function ChatRoomsBody() {
           name={room.name}
           code={room.code}
           stockId={room.stockId}
-          price={room.price}
-          rate={room.rate}
-          people={withInfo(room, info).people}
+          price={withInfo(room, info, quotes).price}
+          rate={withInfo(room, info, quotes).rate}
+          people={withInfo(room, info, quotes).people}
           chat={room.chat}
           logo={room.logo}
           market={market}
           onClosed={closeRoom}
         />
       )}
-      {more && <RoomList market={market} info={info} onClosed={closeMore} />}
+      {more && <RoomList market={market} info={info} quotes={quotes} onClosed={closeMore} />}
     </>
   );
 }
