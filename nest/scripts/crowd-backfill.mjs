@@ -9,6 +9,10 @@
 //                                             활동 엔진이 돌던 때 열려 있던 둥지는 엔진을 켠 시각 전까지만 채워요(아래)
 //   npm run crowd:backfill -- --top-up-votes --dry-run
 //                                             표 채우기: 닫힌 둥지에서 표가 거의 없는 종목에만 가상 표를 더해요(아래, 12/10)
+//   npm run crowd:backfill -- --top-up-rooms --dry-run
+//                                             종목방 더 채우기: 글쓴이가 10명이 안 되는 종목방(빈 방 포함)에 지난 글을 더해요(12/10 동동 요청).
+//                                             활동 엔진이 글을 몇 줄 넣은 방은 '이미 글이 있는 방'으로 빠져 지난 글이 없어서예요.
+//                                             채운 방은 글쓴이가 10명을 넘어 다시 돌려도 두 번 들어가지 않아요.
 //
 // 하는 일
 //   1. 저장소 맨 위 .env의 NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SECRET_KEY를 node가 읽어요(npm 명령의 --env-file-if-exists).
@@ -47,6 +51,7 @@ import {
 import { applyRules } from "../lib/keeper/rules.ts";
 
 const PAGE = 1000; // PostgREST 한 번 응답 한도
+const ROOM_TOPUP_PEOPLE = 10; // --top-up-rooms: 글쓴이가 이보다 적은 방을 더 채워요(가안)
 const ROOM_INFO_MAX = 200; // stock_room_info() 한 번에 받는 종목 수
 const TALLY_NESTS = 100; // vote_tally_many() 한 번에 넘기는 둥지 수
 const ZERO = { votes: 0, chats: 0, feeds: 0, likes: 0, scraps: 0 };
@@ -74,11 +79,12 @@ function stop(message) {
 }
 
 function parseArgs(argv) {
-  const opts = { dryRun: false, only: null, limit: Infinity, engineFrom: null, topUpVotes: false };
+  const opts = { dryRun: false, only: null, limit: Infinity, engineFrom: null, topUpVotes: false, topUpRooms: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--dry-run") opts.dryRun = true;
     else if (arg === "--top-up-votes") opts.topUpVotes = true;
+    else if (arg === "--top-up-rooms") opts.topUpRooms = true;
     else if (arg === "--only") {
       const value = argv[++i];
       if (value !== "nests" && value !== "rooms") stop("--only 뒤에는 nests나 rooms를 써요");
@@ -549,7 +555,7 @@ async function fillRooms(supabase, world, opts, now) {
         now,
         HOST_IDS.has(id) ? BACKFILL.hostRoomLines : BACKFILL.roomLines,
       ),
-      filled: (people.get(id) ?? 0) > 0,
+      filled: (people.get(id) ?? 0) >= (opts.topUpRooms ? ROOM_TOPUP_PEOPLE : 1),
     };
   });
   const todoAll = rooms.filter((r) => !r.filled && r.lines.length > 0);
@@ -594,6 +600,7 @@ async function main() {
   const world = await readWorld(supabase);
   console.log(`가상 이용자 ${world.users.length}명 · 둥지 ${world.nests.length}개를 읽었어요.`);
   if (opts.topUpVotes) await topUpVotes(supabase, world, opts, now);
+  else if (opts.topUpRooms) await fillRooms(supabase, world, opts, now);
   else {
     if (opts.only !== "rooms") await fillNests(supabase, world, opts, now);
     if (opts.only !== "nests") await fillRooms(supabase, world, opts, now);
