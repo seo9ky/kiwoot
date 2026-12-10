@@ -3,11 +3,134 @@
 // 없는 종목은 지금처럼 첫 글자 원이에요.
 export const STOCK_LOGOS: Record<string, string> = {
   K0001: "/logos/stocks/K0001.png", // SK하이닉스(피그마 04의 logo-skhynix.png로 만듦)
-  K0003: "/logos/stocks/K0001.png", // SK스퀘어(12/9 동동 요청: SK하이닉스와 같은 그림을 써요. 석이 확인 필요)
   K0002: "/logos/stocks/K0002.png", // 삼성전자(피그마 04의 logo-samsung.png)
   K0188: "/logos/stocks/K0188.png", // 하이브
   K0191: "/logos/stocks/K0191.png", // 에스엠
   K0228: "/logos/stocks/K0228.png", // 제일기획
+  // 12/10 동동 요청: 동동이 구해 온 그림(섹터 DB 파일의 AI 섹터 N07 20종목). 흰 바탕 로고는 여백을 잘라 원 안에 들어오게 맞췄어요.
+  // 글자가 없는 그림 둘(이노데이터 · 인텔리빅스)은 동동이 맞다고 확인했어요. 석이 확인 필요 · 쓰임은 준법 검토 필요.
+  U0553: "/logos/stocks/U0553.png", // C3.AI
+  K0052: "/logos/stocks/K0052.png", // 노타
+  K1014: "/logos/stocks/K1014.png", // 뉴엔AI
+  K0063: "/logos/stocks/K0063.png", // 래블업
+  K1008: "/logos/stocks/K1008.png", // 마음AI
+  K0062: "/logos/stocks/K0062.png", // 마키나락스
+  K1011: "/logos/stocks/K1011.png", // 바이브컴퍼니
+  U0552: "/logos/stocks/U0552.png", // 빅베어 AI 홀딩스
+  U0551: "/logos/stocks/U0551.png", // 사운드하운드 AI
+  K1005: "/logos/stocks/K1005.png", // 솔트룩스
+  K1012: "/logos/stocks/K1012.png", // 씨이랩
+  K1015: "/logos/stocks/K1015.png", // 아크릴
+  K1013: "/logos/stocks/K1013.png", // 알체라
+  K1007: "/logos/stocks/K1007.png", // 와이즈넛
+  U0554: "/logos/stocks/U0554.png", // 이노데이터
+  K0065: "/logos/stocks/K0065.png", // 인텔리빅스
+  K1006: "/logos/stocks/K1006.png", // 코난테크놀로지
+  K1010: "/logos/stocks/K1010.png", // 크라우드웍스
+  U0550: "/logos/stocks/U0550.png", // 팔란티어 테크
+  K0181: "/logos/stocks/K0181.png", // 플리토
+  // 12/10 동동 요청: 동동이 구해 온 그림(섹터 DB 파일의 반도체 섹터 N01 56종목). 글자가 없는 그림 넷(래티스 세미컨덕터 · 레이크머티리얼즈 · 어플라이드 머티어리얼즈 · 파두)은 동동이 맞다고 확인했어요. 석이 확인 필요 · 쓰임은 준법 검토 필요.
+  U0006: "/logos/stocks/U0006.png", // ASML 홀딩(ADR)
+  K0020: "/logos/stocks/K0020.png", // DB하이텍
+  K0007: "/logos/stocks/K0007.png", // HPSP
+  U0007: "/logos/stocks/U0007.png", // 인텔
+  K0031: "/logos/stocks/K0031.png", // ISC
+  U0004: "/logos/stocks/U0004.png", // 마이크론 테크놀로지
+  K0017: "/logos/stocks/K0017.png", // SFA반도체
+  U0002: "/logos/stocks/U0002.png", // TSMC(ADR)
+  K0033: "/logos/stocks/K0033.png", // 가온칩스
+  K0037: "/logos/stocks/K0037.png", // 뉴파워프라즈마
+  K0149: "/logos/stocks/K0149.png", // 디바이스
+  K0035: "/logos/stocks/K0035.png", // 디아이
+  K0022: "/logos/stocks/K0022.png", // 라온로보틱스
+  U0290: "/logos/stocks/U0290.png", // 래티스 세미컨덕터
+  K0366: "/logos/stocks/K0366.png", // 레이크머티리얼즈
+  K0016: "/logos/stocks/K0016.png", // 리노공업
+  U0013: "/logos/stocks/U0013.png", // 마벨 테크놀로지 그룹
+  U0288: "/logos/stocks/U0288.png", // 마이크로칩 테크놀로지
+  U0295: "/logos/stocks/U0295.png", // 맥스리니어
+  K0032: "/logos/stocks/K0032.png", // 미코
+  K0036: "/logos/stocks/K0036.png", // 샘씨엔에스
+  K0010: "/logos/stocks/K0010.png", // 세미파이브
+  U0306: "/logos/stocks/U0306.png", // 세바
+  U0090: "/logos/stocks/U0090.png", // 스카이웍스 솔루션스
+  U0016: "/logos/stocks/U0016.png", // 시냅틱스
+  U0015: "/logos/stocks/U0015.png", // 시러스 로직
+  U0091: "/logos/stocks/U0091.png", // 실리콘 래브러토리스
+  U0012: "/logos/stocks/U0012.png", // 아날로그 디바이시스
+  U0102: "/logos/stocks/U0102.png", // 암바렐라
+  U0095: "/logos/stocks/U0095.png", // 임핀지
+  U0017: "/logos/stocks/U0017.png", // 액셀리스 테크놀로지스
+  U0008: "/logos/stocks/U0008.png", // 어플라이드 머티어리얼즈
+  K0029: "/logos/stocks/K0029.png", // 엑시콘
+  U0014: "/logos/stocks/U0014.png", // 온 세미컨덕터
+  U0292: "/logos/stocks/U0292.png", // 온투 이노베이션
+  K0034: "/logos/stocks/K0034.png", // 와이씨
+  K0038: "/logos/stocks/K0038.png", // 유진테크
+  K0027: "/logos/stocks/K0027.png", // 이오테크닉스
+  K0024: "/logos/stocks/K0024.png", // 인텍플러스
+  K0011: "/logos/stocks/K0011.png", // 제주반도체
+  K0005: "/logos/stocks/K0005.png", // 주성엔지니어링
+  K0015: "/logos/stocks/K0015.png", // 케이씨텍
+  U0010: "/logos/stocks/U0010.png", // 케이엘에이
+  K0014: "/logos/stocks/K0014.png", // 코세스
+  U0011: "/logos/stocks/U0011.png", // 퀄컴
+  U0287: "/logos/stocks/U0287.png", // 테라다인
+  K0025: "/logos/stocks/K0025.png", // 테스
+  U0009: "/logos/stocks/U0009.png", // 텍사스 인스트루먼츠
+  K0018: "/logos/stocks/K0018.png", // 티에스이
+  K0030: "/logos/stocks/K0030.png", // 파두
+  U0018: "/logos/stocks/U0018.png", // 파워 인티그레이션
+  K0026: "/logos/stocks/K0026.png", // 피에스케이홀딩스
+  K0019: "/logos/stocks/K0019.png", // 하나마이크론
+  K0008: "/logos/stocks/K0008.png", // 한미반도체
+  K0021: "/logos/stocks/K0021.png", // 두산테스나
+  K0012: "/logos/stocks/K0012.png", // 원익IPS
+  // 두산 · 원익 계열 종목은 동동이 준 그룹 로고를 같이 써요(12/10 동동 요청, 석이 확인 필요).
+  K0344: "/logos/stocks/K0344.png", // 두산퓨얼셀
+  K0441: "/logos/stocks/K0441.png", // 두산에너빌리티
+  K0445: "/logos/stocks/K0445.png", // 두산로보틱스
+  K0547: "/logos/stocks/K0547.png", // 두산
+  K0006: "/logos/stocks/K0006.png", // 원익홀딩스
+  K0799: "/logos/stocks/K0799.png", // 원익
+  // LG · SK 계열 종목도 동동이 준 그룹 로고를 같이 써요(12/10 동동 요청, 석이 확인 필요). LG씨엔에스도 LG 그룹 로고로 바꿨고(K0039.png), 자기 로고가 있는 SK하이닉스는 그대로예요.
+  K0549: "/logos/stocks/K0549.png", // LG
+  K0070: "/logos/stocks/K0070.png", // LG이노텍
+  K0133: "/logos/stocks/K0133.png", // LG디스플레이
+  K0154: "/logos/stocks/K0154.png", // LG유플러스
+  K0212: "/logos/stocks/K0212.png", // LG헬로비전
+  K0331: "/logos/stocks/K0331.png", // LG에너지솔루션
+  K0359: "/logos/stocks/K0359.png", // LG화학
+  K0784: "/logos/stocks/K0784.png", // LG생활건강
+  K0856: "/logos/stocks/K0856.png", // LG전자
+  K0262: "/logos/stocks/K0262.png", // SK
+  K0003: "/logos/stocks/K0003.png", // SK스퀘어
+  K0153: "/logos/stocks/K0153.png", // SK텔레콤
+  K0263: "/logos/stocks/K0263.png", // SK이노베이션
+  K0266: "/logos/stocks/K0266.png", // SK디스커버리
+  K0282: "/logos/stocks/K0282.png", // SK가스
+  K0325: "/logos/stocks/K0325.png", // SK시그넷
+  K0343: "/logos/stocks/K0343.png", // SK이터닉스
+  K0353: "/logos/stocks/K0353.png", // SK오션플랜트
+  K0367: "/logos/stocks/K0367.png", // SKC
+  K0556: "/logos/stocks/K0556.png", // SK네트웍스
+  K0680: "/logos/stocks/K0680.png", // SK리츠
+  K0688: "/logos/stocks/K0688.png", // SK디앤디
+  K0702: "/logos/stocks/K0702.png", // SK바이오팜
+  K0644: "/logos/stocks/K0644.png", // SK증권
+  // 12/9에 04 채팅방 목록 · 03용으로 받아 둔 그림을 둥지의 종목 목록에도 써요(12/10 동동 요청, 석이 확인 필요).
+  K0039: "/logos/stocks/K0039.png", // LG씨엔에스
+  K0043: "/logos/stocks/K0043.png", // 빅웨이브로보틱스
+  K0162: "/logos/stocks/K0162.png", // 아이씨티케이
+  K0174: "/logos/stocks/K0174.png", // NAVER
+  K0175: "/logos/stocks/K0175.png", // 카카오
+  K0444: "/logos/stocks/K0444.png", // 에이엘로봇
+  U0001: "/logos/stocks/U0001.png", // 엔비디아
+  U0003: "/logos/stocks/U0003.png", // 브로드컴
+  U0005: "/logos/stocks/U0005.png", // AMD
+  U0128: "/logos/stocks/U0128.png", // 애플
+  U0135: "/logos/stocks/U0135.png", // 마이크로소프트
+  U0278: "/logos/stocks/U0278.png", // 테슬라
 };
 
 export function stockLogo(stockId: string): string | null {
