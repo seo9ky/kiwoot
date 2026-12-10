@@ -211,6 +211,36 @@ class PressKrBodyTest(unittest.TestCase):
         press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
         self.assertEqual(sink.rows["statements"][0]["original_text"], "자리표시 제목\n\n" + self.LEAD)
 
+    def test_end_marks_and_header(self):
+        # 담당자 표 · 붙임 문서의 머리는 끝 표시예요. 본문 안의 '붙임 : …' 안내 줄은 끝 표시가 아니에요.
+        for mark in ("담당 부서", "담당부서", "담당", "책임자", "참고", "붙임 1", "[별첨 2]", "담당 부서 자리표시과"):
+            self.assertTrue(press_kr.is_end(mark), mark)
+        for line in ("붙임 : 자리표시 개요. 끝.", "담당 공무원이 설명했다.", "참고로 자리표시 문장이에요."):
+            self.assertFalse(press_kr.is_end(line), line)
+        # 앞부분 · 제목과 맞는 문단이 없으면 머리 표의 칸만 걷어 내요.
+        paras = ["보도자료", "보도시점", "2026. 12. 10.(목) 09:00", "< 12.10.(목) 석간 >", "배포", "2026.12.09.(수)",
+                 "자리표시 본문 첫 문단", "둘째 문단", "담당부서", "자리표시 담당자"]
+        self.assertEqual(press_kr.trim_body(paras, "", ""), ["자리표시 본문 첫 문단", "둘째 문단"])
+        # 제목으로도 시작 자리를 찾아요.
+        self.assertEqual(press_kr.trim_body(["보도자료", "자리표시 제목", "본문"], "다른 앞부분...", "자리표시 제목"),
+                         ["자리표시 제목", "본문"])
+
+    def test_phone_left_means_no_body(self):
+        # 담당자 표를 못 알아봐 전화번호만 있는 문단이 남으면 본문을 쓰지 않아요(목록의 앞부분으로).
+        page = doc_page([para("자리표시 제목"), para("자리표시 본문이에요."), para("자리표시 이름"), para("(000-000-0000)")])
+        route = Router([
+            (press_kr.VIEW_URL, doc_view()),
+            (press_kr.BASE + DOC + "/abc123.xml", Got(200, {}, b"<index><filespage_cnt>1</filespage_cnt></index>")),
+            (press_kr.BASE + DOC + "/abc123.files/1.html", page),
+        ])
+        self.assertIsNone(press_kr.fetch_body(route, "9101", "자리표시 제목 자리표시...", "자리표시 제목"))
+
+    def test_refill_reads_root_env(self):
+        # --refill도 다른 수집 명령처럼 맨 위 .env를 먼저 읽어야 해요(12/10: 빠져서 키를 못 찾았어요).
+        import inspect
+        src = inspect.getsource(press_kr.main)
+        self.assertLess(src.index("load_root_env()"), src.index("Sink.from_env()"))
+
     def test_refill_only_cut_rows(self):
         class Store:
             def __init__(self):

@@ -69,7 +69,16 @@ DEPTS: List[Tuple[str, str, str]] = [
 ]
 
 MAX_BODY_PAGES = 40  # 본문 문서 한 건에서 받을 쪽 수 상한
-BODY_END = "담당 부서"  # 이 글자로 시작하는 문단부터는 담당자 표 · 붙임이라 넣지 않아요
+# 본문의 끝: 아래 모양의 문단부터는 담당자 표 · 붙임 문서라 넣지 않아요(12/10 실제 보도자료 25건으로 본 모양, 가안).
+#   담당자 표의 머리 칸: '담당 부서' · '담당부서' · '담당' · '담당자' · '책임자'
+#   붙임 문서의 머리: '참고' · '붙임 1' · '별첨 2'처럼 그 말(과 번호)만 있는 짧은 문단
+_END_TABLE = re.compile(r"^(담당부서|담당|담당자|책임자)$|^담당부서")
+_END_ANNEX = re.compile(r"^[\[<(【]?(참고|붙임|별첨)\d*[\]>)】]?$")
+HEAD_SCAN = 14  # 본문의 시작은 앞쪽 이만큼의 문단 안에서만 찾아요
+# 머리 표의 칸: '보도자료' · '보도참고자료' · '보도시점' · '배포'와 날짜 · 시각 · '< 12.10.(목) 석간 >' 같은 줄
+_HEAD_CELL = re.compile(r"^(보도(참고)?자료|보도시점|배포(일시)?|[<(]?\d{2,4}[.\d()월화수목금토일:,~<>석조간이후부터]*[>)]?)$")
+# 전화번호만 있는 문단. 끝을 자른 뒤에도 남아 있으면 담당자 표를 못 알아본 것이라 그 본문은 쓰지 않아요.
+_PHONE_ONLY = re.compile(r"^[(（\s]*\d{2,4}[-‒–]\d{3,4}[-‒–]\d{4}[)）\s]*$")
 _VIEWER = re.compile(r"/docViewer/iframe_skin/doc\.html\?fn=([0-9A-Za-z]+)&(?:amp;)?rs=(/docViewer/result/[0-9A-Za-z./_-]+)")
 _PAGE_CNT = re.compile(r"<filespage_cnt>\s*(\d+)\s*</filespage_cnt>")
 _PARA = re.compile(r"<(?:p|td)\b[^>]*>(.*?)(?=</p>|<p\b|<table|</td>)", re.S | re.I)
@@ -235,23 +244,36 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-def trim_body(paras: List[str], lead: str) -> List[str]:
-    """앞: 목록의 앞부분이 시작하는 문단부터(못 찾으면 처음부터). 뒤: '담당 부서' 문단 앞까지."""
+def is_end(para: str) -> bool:
+    """담당자 표나 붙임 문서가 시작하는 문단인지."""
+    q = _squash(para)
+    return bool(_END_TABLE.search(q) or _END_ANNEX.search(q))
+
+
+def trim_body(paras: List[str], lead: str, title: str = "") -> List[str]:
+    """앞: 목록의 앞부분이 시작하는 문단부터(못 찾으면 처음부터). 뒤: 담당자 표 · 붙임 문서 앞까지."""
     for i, p in enumerate(paras):
-        if p.startswith(BODY_END):
+        if is_end(p):
             paras = paras[:i]
             break
-    key = _squash(_CUT_END.sub("", lead or ""))
-    if key:
-        for i, p in enumerate(paras):
+    # 목록의 앞부분, 그다음 제목의 첫머리와 같은 글로 시작하는 문단을 찾아요(문단이 짧으면 그 문단으로 시작하는지).
+    for start in (lead, title):
+        key = _squash(_CUT_END.sub("", start or ""))
+        if not key:
+            continue
+        for i, p in enumerate(paras[:HEAD_SCAN]):
             q = _squash(p)
-            # 앞부분의 첫머리와 같은 글로 시작하는 문단(문단이 짧으면 앞부분이 그 문단으로 시작)
             if q.startswith(key[:12]) or (len(q) >= 4 and key.startswith(q)):
                 return paras[i:]
-    return paras
+    # 못 찾으면 머리 표의 칸('보도자료' · '보도시점' · '배포'와 그 날짜)만 앞에서 걷어 내요.
+    last = -1
+    for i, p in enumerate(paras[:HEAD_SCAN]):
+        if _HEAD_CELL.match(_squash(p)):
+            last = i
+    return paras[last + 1:]
 
 
-def fetch_body(fetch: Fetch, news_id: str, lead: str = "") -> Optional[str]:
+def fetch_body(fetch: Fetch, news_id: str, lead: str = "", title: str = "") -> Optional[str]:
     """보도자료 한 건의 본문 글자. 받지 못하면 None(부르는 쪽이 목록의 앞부분을 써요)."""
     try:
         view = get_ok(fetch, f"{VIEW_URL}?newsId={news_id}", HEADERS).body.decode("utf-8", errors="replace")
@@ -267,11 +289,13 @@ def fetch_body(fetch: Fetch, news_id: str, lead: str = "") -> Optional[str]:
             page = get_ok(fetch, f"{BASE}{rs}/{fn}.files/{n}.html", HEADERS).body.decode("utf-8", errors="replace")
             paras = page_paragraphs(page)
             got.append(paras)
-            if any(p.startswith(BODY_END) for p in paras):
-                break  # 담당자 표가 나온 쪽 뒤는 붙임이라 받지 않아요
+            if any(is_end(p) for p in paras):
+                break  # 담당자 표 · 붙임이 나온 쪽 뒤는 받지 않아요
     except (RuntimeError, OSError, ValueError):
         return None
-    body = trim_body(join_pages(got), lead)
+    body = trim_body(join_pages(got), lead, title)
+    if any(_PHONE_ONLY.match(p) for p in body):
+        return None  # 담당자 표를 못 알아본 글: 전화번호가 섞이지 않게 본문을 쓰지 않아요
     return "\n".join(body) if body else None
 
 
@@ -337,7 +361,7 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
             if hasattr(sink, "known_refs") else set()
         rows, full = [], 0
         for i in items:
-            body = None if REF_PREFIX + i["news_id"] in known else fetch_body(fetch, i["news_id"], i.get("lead", ""))
+            body = None if REF_PREFIX + i["news_id"] in known else fetch_body(fetch, i["news_id"], i.get("lead", ""), i.get("title", ""))
             full += 1 if body else 0
             row = to_statement(i, now, body)
             if row:
@@ -367,7 +391,7 @@ def refill(fetch: Fetch, sink, log: Callable[[str], None], dry: bool = False) ->
     for r in cut:
         old = r["original_text"]
         title, _, lead = old.partition("\n\n")
-        body = fetch_body(fetch, r["source_ref"][len(REF_PREFIX):], lead)
+        body = fetch_body(fetch, r["source_ref"][len(REF_PREFIX):], lead, title)
         if not body:
             log(f"  {r['source_ref']}: 본문을 받지 못함(그대로 둠)")
             continue
@@ -388,7 +412,9 @@ def refill(fetch: Fetch, sink, log: Callable[[str], None], dry: bool = False) ->
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(argv or [])
     if "--refill" in args:
+        from report.common import load_root_env
         from report.collect.feeds import Sink, urllib_fetch
+        load_root_env()  # 다른 수집 명령(run_cli)처럼 맨 위 .env를 먼저 읽어요. 12/10: 이 줄이 빠져 키를 못 찾았어요.
         n = refill(urllib_fetch, Sink.from_env(), print, dry="--dry-run" in args)
         print(f"{'채울 수 있는' if '--dry-run' in args else '채운'} 글 {n}개")
         return 0
