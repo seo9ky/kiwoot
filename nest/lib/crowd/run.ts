@@ -177,22 +177,6 @@ async function readCrowd(admin: Admin) {
   return crowdCache;
 }
 
-// 닫힌 둥지 번호(하트를 오르내리게). 10분 동안 기억해요.
-let closedCache: { ids: number[]; at: number } | null = null;
-
-async function readClosedIds(admin: Admin, nowIso: string): Promise<number[]> {
-  if (closedCache && Date.now() - closedCache.at < 10 * 60_000) return closedCache.ids;
-  const { data, error } = await admin
-    .from("nests")
-    .select("id")
-    .or(`closed_at.not.is.null,closes_at.lte.${nowIso}`)
-    .order("id")
-    .limit(2000);
-  if (error || !data) return closedCache?.ids ?? [];
-  closedCache = { ids: (data as { id: number }[]).map((r) => r.id), at: Date.now() };
-  return closedCache.ids;
-}
-
 type NestRow = { id: number; opened_at: string; closes_at: string; closed_at: string | null };
 
 async function readNests(admin: Admin, ids: number[] | null, nowIso: string): Promise<EngineNest[] | null> {
@@ -421,7 +405,6 @@ export async function runTick(admin: Admin): Promise<TickResult> {
   if (!nests) return { ran: false, reason: "no_nests_read" };
 
   const recent = keepRecent(claimed.recent ?? [], now);
-  const closedNestIds = await readClosedIds(admin, new Date(now).toISOString());
   const actions = planTick({
     now,
     nests,
@@ -429,7 +412,6 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     recent,
     scale: claimed.scale,
     book: BOOK,
-    closedNestIds,
   });
 
   const summary: TickSummary = {
