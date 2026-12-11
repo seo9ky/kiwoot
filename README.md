@@ -1,4 +1,15 @@
 <p align="center">
+  <a href="report/"><img src="https://img.shields.io/badge/Claude_API-claude--opus--5--5-d97757?logo=anthropic&logoColor=white" alt="Claude API"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white" alt="python"></a>
+  <a href="nest/"><img src="https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white" alt="Next.js"></a>
+  <a href="nest/"><img src="https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white" alt="React"></a>
+  <a href="nest/"><img src="https://img.shields.io/badge/Tailwind_CSS-4.3-38bdf8?logo=tailwindcss&logoColor=white" alt="Tailwind CSS"></a>
+  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/deps-uv-6340ac?logo=uv&logoColor=white" alt="uv"></a>
+  <a href="supabase/"><img src="https://img.shields.io/badge/Supabase-Postgres_17_·_Seoul-3ecf8e?logo=supabase&logoColor=white" alt="Supabase"></a>
+  <a href="https://kiwoot.vercel.app"><img src="https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white" alt="Vercel"></a>
+</p>
+
+<p align="center">
   <img src="docs/assets/readme/hero.png" alt="키웃키웃. 정부의 한마디, 지난번엔 어땠을까요? 팀 석별이원수. 24시간 둥지에 앉은 키무새" width="100%">
 </p>
 
@@ -61,15 +72,6 @@ flowchart LR
 이용자가 만나는 것은 둥지예요. 둥지 리포트는 둥지에 보여 줄 과거 신호를 미리 계산해 DB에 넣고, 둥지 지킴이는 둥지의 채팅창을 보호해요.
 
 ## 기술
-
-[![Claude API](https://img.shields.io/badge/Claude_API-claude--opus--5--5-d97757?logo=anthropic&logoColor=white)](report/)
-[![python](https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
-[![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)](nest/)
-[![React](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)](nest/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-38bdf8?logo=tailwindcss&logoColor=white)](nest/)
-[![uv](https://img.shields.io/badge/deps-uv-6340ac?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
-[![Supabase](https://img.shields.io/badge/Supabase-Postgres_17_·_Seoul-3ecf8e?logo=supabase&logoColor=white)](supabase/)
-[![Vercel](https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
 
 | 영역 | 사용 |
 | --- | --- |
