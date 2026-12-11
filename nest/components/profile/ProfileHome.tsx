@@ -22,6 +22,7 @@ import { storageGet } from "@/lib/safe-storage";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { KimusaeLoading } from "@/components/KimusaeLoading";
 import { Pager } from "@/components/Pager";
+import { ScrollLock } from "@/components/ScrollLock";
 
 // 가입 7 프로필 홈(12/7 석이 요청, 피그마 '가입 7 · 프로필 홈' 기준). 04 머리 줄의 사람 아이콘에서 와요.
 // 가입 전이면 가입 화면으로 보내요. 숫자는 DB my_profile_home()(DB 변경 28번)이 센 값이에요.
@@ -164,7 +165,9 @@ export function ProfileHome() {
   const nickname = home?.nickname ?? "";
 
   return (
-    <main className="flex min-h-dvh w-full flex-col bg-white pt-[calc(env(safe-area-inset-top)+8px)] pb-[env(safe-area-inset-bottom)]">
+    <main className="flex h-dvh w-full flex-col overflow-hidden bg-white pt-[calc(env(safe-area-inset-top)+8px)] pb-[env(safe-area-inset-bottom)]">
+      {/* 고정 화면(12/11 석이 요청): 페이지는 움직이지 않고, 긴 목록은 아래 쪽 번호 · 좌우 밀기로 넘겨요. */}
+      <ScrollLock />
       {/* 머리 줄은 05 · 07 · 08과 같은 규격이에요(12/10 석이 요청, HEADER_ROW). 뒤로는 전처럼 04로. */}
       <header className={HEADER_ROW}>
         <BackButton href="/community" />
@@ -212,9 +215,11 @@ export function ProfileHome() {
           </nav>
           <div className="h-px w-full bg-[#eee]" />
 
+          {/* 탭 아래 남은 높이를 목록이 다 채우고, 그 높이에 맞춰 쪽을 나눠요(components/Pager.tsx). */}
+          <div className="flex min-h-0 flex-1 flex-col">
           {tab === "activity" && (
             <>
-              <div className="flex gap-[8px] overflow-x-auto px-[24px] pt-[14px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex shrink-0 gap-[8px] overflow-x-auto px-[24px] pt-[14px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Chip on={filter === "all"} onClick={() => setFilter("all")}>전체</Chip>
                 {(["chat", "vote", "comment", "like", "scrap"] as const).map((k) => (
                   <Chip key={k} on={filter === k} onClick={() => setFilter(k)}>{KIND_NAME[k]}</Chip>
@@ -228,7 +233,7 @@ export function ProfileHome() {
               <Empty lines={["스크랩한 토론 글이 여기에 모여요.", "투자정보는 영웅문S#에서 볼 수 있어요."]} />
             ) : (
               <>
-                <p className="px-[24px] pt-[16px] text-[13px] leading-[18px] text-[#999]">스크랩한 토론 글 {saved.length}개</p>
+                <p className="shrink-0 px-[24px] pt-[16px] text-[13px] leading-[18px] text-[#999]">스크랩한 토론 글 {saved.length}개</p>
                 <Pager
                   label="스크랩한 토론 글"
                   listClassName="pt-[4px]"
@@ -247,10 +252,11 @@ export function ProfileHome() {
                     </li>
                   ))}
                 />
-                <p className="px-[24px] py-[20px] text-center text-[13px] leading-[18px] text-[#aaa]">투자정보는 영웅문S#에서 볼 수 있어요.</p>
+                <p className="shrink-0 px-[24px] py-[12px] text-center text-[13px] leading-[18px] text-[#aaa]">투자정보는 영웅문S#에서 볼 수 있어요.</p>
               </>
             ))}
           {tab === "badge" && <Badge earned={home.feedBadge} />}
+          </div>
 
           {editing && (
             <EditSheet
@@ -309,7 +315,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function Empty({ lines }: { lines: string[] }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-[12px] py-[120px]">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[12px] py-[24px]">
       <img src="/figma/join7/icon-doc.svg" alt="" className="size-[44px]" />
       <p className="text-center text-[14px] leading-[20px] text-[#999]">
         {lines.map((l) => (
