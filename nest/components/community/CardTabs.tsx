@@ -98,22 +98,29 @@ function AlrimiBody() {
   // 마우스로 끌어 넘긴 것은 누른 것으로 치지 않아요(끌고 놓을 때 게시물이 열리지 않게).
   const dragged = useRef(false);
   const [post, setPost] = useState<number | null>(null);
+  // 마우스를 붙잡는 것(setPointerCapture)은 6px 넘게 움직였을 때만 해요(12/11). 누르자마자 붙잡으면 브라우저가
+  // click을 카드 버튼이 아니라 이 줄에 보내서, 마우스 · 맥 트랙패드로 카드를 클릭해도 게시물이 열리지 않았어요(손가락은 됐음).
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft };
     dragged.current = false;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.style.scrollSnapType = "none";
   };
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
-    if (Math.abs(e.clientX - drag.current.x) > 6) dragged.current = true;
+    if (!dragged.current) {
+      if (Math.abs(e.clientX - drag.current.x) <= 6) return;
+      dragged.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.style.scrollSnapType = "none";
+    }
     e.currentTarget.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
   };
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
+    // 끌지 않고 뗐으면 그냥 클릭이에요(카드 버튼이 click을 받아요).
+    if (!dragged.current) return;
     const row = e.currentTarget;
     const from = Math.round(d.left / row.clientWidth);
     const moved = d.x - e.clientX;
