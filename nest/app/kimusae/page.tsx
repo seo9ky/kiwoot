@@ -6,6 +6,7 @@ import { OfficialBadge } from "@/components/NestPost";
 import { DbNotice } from "@/components/Notice";
 import { NestHeader } from "@/components/NestRoom";
 import { Pager } from "@/components/Pager";
+import { ScrollLock } from "@/components/ScrollLock";
 import { isOpen, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
 import { postTime } from "@/lib/room";
@@ -18,16 +19,18 @@ export const metadata: Metadata = { title: "키무새 · 키웃키웃" };
 // - 숫자는 DB의 둥지를 센 값만 써요(게시물 = 둥지 수, 열린 둥지 수). 팔로워 수는 DB에 없어서 넣지 않아요.
 // - 팔로우는 게시물의 버튼과 같은 것이에요(이 브라우저에만 남아요, components/FollowButton.tsx).
 // - 게시물 줄을 누르면 그 둥지(05 · 07)로 가요.
-// - 게시물은 한 쪽에 10개씩, 아래 쪽 번호나 좌우로 밀어 넘겨요(12/11 석이 요청, components/Pager.tsx).
+// - 화면은 스크롤되지 않는 고정 화면이고, 게시물은 화면에 들어가는 만큼씩 쪽으로 나눠 아래 쪽 번호나 좌우로 밀어 넘겨요(12/11 석이 요청, components/Pager.tsx).
 const INTRO = "정부 발언을 정리하고 둥지 채팅을 관리하는 AI 봇이에요.";
 
 const COUNTRY_NAME = { KR: "한국", US: "미국" } as const;
 
 export default function KimusaePage() {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+    <main className="flex h-dvh flex-col overflow-hidden bg-[#f4f1ff] pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+16px)]">
+      {/* 고정 화면(12/11 석이 요청): 페이지는 움직이지 않고, 게시물은 아래 쪽 번호 · 좌우 밀기로 넘겨요. */}
+      <ScrollLock />
       <NestHeader />
-      <div className="flex flex-col gap-[8px] px-[19px] pt-[12px] tracking-[-0.02em] max-[400px]:px-[12px]">
+      <div className="flex min-h-0 flex-1 flex-col gap-[8px] px-[19px] pt-[12px] tracking-[-0.02em] max-[400px]:px-[12px]">
         <Suspense fallback={<ProfileCard posts={null} open={null} />}>
           <Body />
         </Suspense>
@@ -59,11 +62,11 @@ async function Body() {
       />
       <section
         aria-labelledby="kimusae-posts"
-        className="flex flex-col rounded-[26px] bg-white px-[25px] pt-[20px] pb-[8px] max-[400px]:px-[16px]"
+        className="flex min-h-0 flex-1 flex-col rounded-[26px] bg-white px-[25px] pt-[20px] pb-[8px] max-[400px]:px-[16px]"
       >
         <h2
           id="kimusae-posts"
-          className="text-[18px] leading-[25px] font-bold text-[#222]"
+          className="shrink-0 text-[18px] leading-[25px] font-bold text-[#222]"
         >
           키무새 게시물
         </h2>
@@ -94,7 +97,7 @@ function ProfileCard({
   open: number | null;
 }) {
   return (
-    <section className="flex flex-col gap-[14px] rounded-[26px] bg-white px-[25px] py-[22px] max-[400px]:px-[16px]">
+    <section className="flex shrink-0 flex-col gap-[14px] rounded-[26px] bg-white px-[25px] py-[22px] max-[400px]:px-[16px]">
       <div className="flex items-center gap-[14px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
