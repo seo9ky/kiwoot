@@ -18,9 +18,11 @@ export async function checkJoinNickname(raw: string): Promise<NickCheck> {
   if (typeof raw !== "string" || raw.length > 100) return { ok: false, code: "error" };
   const checked = checkNickname(raw);
   if (!checked.ok) return checked;
-  const admin = getSupabaseAdmin();
-  if (admin) {
-    const { data, error } = await admin
+  // 겹치는 이름은 공개용 키로 봐요(12/11). profiles는 누구나 읽는 표(RLS '누구나 읽기')이고, 비밀 키 역할(service_role)에는
+  // 이 표를 읽는 권한이 없어서 예전에는 오류로 늘 건너뛰었어요(가입은 되고 DB가 이름 뒤에 #숫자를 붙였어요).
+  const pub = getSupabase();
+  if (pub) {
+    const { data, error } = await pub
       .from("profiles")
       .select("id")
       .eq("nickname", checked.nickname)
