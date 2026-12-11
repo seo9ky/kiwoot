@@ -1,13 +1,11 @@
-<p align="center">
-  <a href="report/"><img src="https://img.shields.io/badge/Claude_API-claude--opus--5--5-d97757?logo=anthropic&logoColor=white" alt="Claude API"></a>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white" alt="python"></a>
-  <a href="nest/"><img src="https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white" alt="Next.js"></a>
-  <a href="nest/"><img src="https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white" alt="React"></a>
-  <a href="nest/"><img src="https://img.shields.io/badge/Tailwind_CSS-4.3-38bdf8?logo=tailwindcss&logoColor=white" alt="Tailwind CSS"></a>
-  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/deps-uv-6340ac?logo=uv&logoColor=white" alt="uv"></a>
-  <a href="supabase/"><img src="https://img.shields.io/badge/Supabase-Postgres_17_·_Seoul-3ecf8e?logo=supabase&logoColor=white" alt="Supabase"></a>
-  <a href="https://kiwoot.vercel.app"><img src="https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white" alt="Vercel"></a>
-</p>
+[![Claude API](https://img.shields.io/badge/Claude_API-claude--opus--5--5-d97757?logo=anthropic&logoColor=white)](report/)
+[![python](https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)](nest/)
+[![React](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)](nest/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-38bdf8?logo=tailwindcss&logoColor=white)](nest/)
+[![uv](https://img.shields.io/badge/deps-uv-6340ac?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres_17_·_Seoul-3ecf8e?logo=supabase&logoColor=white)](supabase/)
+[![Vercel](https://img.shields.io/badge/Vercel-icn1_Seoul-000000?logo=vercel&logoColor=white)](https://kiwoot.vercel.app)
 
 <p align="center">
   <img src="docs/assets/readme/hero.png" alt="키웃키웃. 정부의 한마디, 지난번엔 어땠을까요? 팀 석별이원수. 24시간 둥지에 앉은 키무새" width="100%">
@@ -15,17 +13,6 @@
 
 <p align="center">
   <a href="https://kiwoot.vercel.app"><img src="docs/assets/readme/btn-demo.png" alt="시연 열기" width="220"></a>
-</p>
-
-<p align="center">
-  키움증권 영웅문S# 앱의 새로운 커뮤니티 서비스예요.<br>
-  정부 발언 하나에 둥지 하나가 24시간 동안 열리고, 관련 주가의 변동이 궁금한 사람들이 그 안에 모여요.<br>
-  관련 종목이 예전에 비슷한 발언 뒤 어떻게 움직였는지 확인하고, 오를지 내릴지 투표하고, 실시간으로 이야기해요.
-</p>
-
-<p align="center">
-  키움디지털아카데미(KDA) 5기 최종 프로젝트 · 팀 석별이원수<br>
-  <sub>시연 화면의 이용자 활동(채팅 · 투표 · 참여자 수)은 가상 이용자가 만든 것이에요.</sub>
 </p>
 
 ## 24시간 둥지
