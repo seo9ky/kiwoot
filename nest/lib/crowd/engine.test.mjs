@@ -25,6 +25,7 @@ import {
   presenceOf,
   arriveOf,
   lateOnly,
+  openingAt,
   rosterOf,
 } from "./engine.ts";
 import {
@@ -715,4 +716,36 @@ test("발언 직후 글감이 없으면 예전처럼 같은 글감에서 골라�
   const nest = nestOf(72, { openedAgo: MIN });
   const a = planTick({ now: NOW, nests: [nest], users: USERS, recent: [], scale: 1, book: TALKY });
   assert.ok(a.some((x) => x.kind === "chat"));
+});
+
+test("발언 직후 글: 서로 다른 번호는 서로 다른 글이에요(같은 글이 두 번 나오지 않게)", () => {
+  const nest = nestOf(73, { openedAgo: 0 });
+  const pool = talkPoolOf(nest, NEST_OPENING_LINES, OPENING);
+  const seen = new Set();
+  // 엔진이 쓰는 번호 그대로(planTick openCore): 10분치 모든 칸 + 바꿔 넣는 칸
+  const S = ENGINE.chatSlots;
+  const ats = [];
+  for (let m = 0; m < 10; m++)
+    for (let i = 0; i < S; i++) {
+      ats.push(i < ENGINE.openStride ? m * ENGINE.openStride + i : 1000 + m * S + i);
+      ats.push(2000 + m * S + i);
+    }
+  for (const at of ats) {
+    const t = openingAt(73, pool, OPENING, at);
+    assert.ok(!seen.has(t), `${at}: ${t}`);
+    seen.add(t);
+  }
+});
+
+test("발언 직후 10분 계획에 똑같은 글이 두 번 나오지 않아요", () => {
+  const opened = NOW;
+  for (const [id, scale] of [[74, 1], [75, 3], [76, 0.5], [77, 3], [78, 2], [79, 1]]) {
+    const nest = nestOf(id, { openedAgo: 0 });
+    const bodies = [];
+    for (let m = 0; m < 10; m++)
+      for (const a of planTick({ now: opened + m * MIN + 1_500, nests: [nest], users: USERS, recent: [], scale, book: OPENING }))
+        if (a.kind === "chat" && !a.quiet) bodies.push(a.body);
+    const dup = bodies.filter((b, i) => bodies.indexOf(b) !== i);
+    assert.equal(dup.length, 0, dup.join(" / "));
+  }
 });
