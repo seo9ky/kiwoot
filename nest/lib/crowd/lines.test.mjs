@@ -11,6 +11,7 @@ import {
   NEST_BANMAL_LINES,
   NEST_SELF_LINES,
   NEST_THREADS,
+  NEST_CHAT_OPENERS,
   NEST_OPENING_LINES,
   NEST_OPENING_THREADS,
   NEST_NOT_EARLY,
@@ -363,4 +364,10 @@ test("발언 직후 글 · 대화도 같은 규칙을 지키고, 발언 직후�
     assert.ok(!REPLY_START.test(script[0].text), script[0].text);
     for (let k = 1; k < script.length; k++) assert.notEqual(script[k].who, script[k - 1].who, script[k].text);
   }
+});
+
+test("앞말에는 앞 대화를 이어 말하는 말('그나저나' · '아무튼')이 없고, 칸 수는 그대로예요", () => {
+  assert.equal(NEST_CHAT_OPENERS.length, 10);
+  for (const o of NEST_CHAT_OPENERS) assert.ok(!/그나저나|아무튼/.test(o), o);
+  for (const o of NEST_CHAT_OPENERS.filter(Boolean)) assert.equal(applyRules(`${o}원문 먼저 읽고 왔어요`).state, "shown", o);
 });
