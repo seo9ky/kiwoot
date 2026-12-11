@@ -23,6 +23,8 @@ import {
   planHotRooms,
   planTick,
   presenceOf,
+  arriveOf,
+  lateOnly,
   rosterOf,
 } from "./engine.ts";
 import {
@@ -33,6 +35,9 @@ import {
   NEST_BANMAL_LINES,
   NEST_SELF_LINES,
   NEST_THREADS,
+  NEST_OPENING_LINES,
+  NEST_OPENING_THREADS,
+  NEST_NOT_EARLY,
   CROWD_SPAM_LINES,
   CROWD_SPAM_ONE_LINES,
   CROWD_SPAM_REPLIES,
@@ -141,9 +146,10 @@ test("빈도는 기획서 4절 범위예요: 채팅 1분 2~6줄(2시간 안 1.5�
   assert.ok(per("scrap") * 10 <= 3, `스크랩(10분) ${per("scrap") * 10}`);
 });
 
-test("새 둥지는 처음 30분 동안 천천히 늘고, 2시간 안에는 더 많아요", () => {
-  assert.ok(nestPace(NOW, NOW) < nestPace(NOW - 20 * MIN, NOW));
-  assert.ok(nestPace(NOW - 20 * MIN, NOW) < nestPace(NOW - HOUR, NOW));
+test("새 둥지는 발언 직후 10분이 가장 붐비고, 2시간 안에는 더 많아요", () => {
+  assert.equal(nestPace(NOW, NOW), ENGINE.openBoost);
+  assert.equal(nestPace(NOW - 9 * MIN, NOW), ENGINE.openBoost);
+  assert.ok(nestPace(NOW - 20 * MIN, NOW) < nestPace(NOW, NOW));
   assert.equal(nestPace(NOW - HOUR, NOW), ENGINE.earlyBoost);
   assert.equal(nestPace(NOW - 3 * HOUR, NOW), 1);
 });
@@ -665,4 +671,48 @@ test("종목방 들어와 있는 사람은 방 무리 안에서 분마다 바뀌
   assert.ok(a.length > 0 && a.every((u) => roster.has(u)));
   const counts = new Set(Array.from({ length: 30 }, (_, k) => roomPresenceOf("K0001", users, m + k).length));
   assert.ok(counts.size > 1);
+});
+
+// ── 12/11: 발언 직후 10분(가장 붐비고, 그때 맞는 글로) ────────────────────────────
+
+const OPENING = { ...TALKY, opening: NEST_OPENING_LINES, openingThreads: NEST_OPENING_THREADS, notEarly: NEST_NOT_EARLY };
+
+test("발언 직후: 사람은 조금씩 들어오고, 채팅은 열자마자 많고, 이어 말하는 글이 없어요", () => {
+  const opened = NOW;
+  const nest = nestOf(71, { openedAgo: 0 });
+  nest.openedAt = new Date(opened).toISOString();
+  const roster = rosterOf(71, USERS, nest.sectors);
+  const minute0 = Math.floor(opened / MIN);
+  // 들어와 있는 사람: 열린 분에는 적고, 10분 뒤에는 원래 몫이에요.
+  assert.ok(arriveOf(opened, minute0) < 0.2 && arriveOf(opened, minute0 + 10) === 1);
+  const first = presenceOf(71, roster, minute0, undefined, opened).length;
+  const later = presenceOf(71, roster, minute0 + 15, undefined, opened).length;
+  assert.ok(first * 3 < later, `${first} → ${later}`);
+  // 채팅: 세기 0.5에서 처음 3분에 7줄 넘게, 처음 10분에 이어 말하는 글은 없어요.
+  const pool = new Set(talkPoolOf(nest, NEST_OPENING_LINES, OPENING));
+  let early3 = 0;
+  let threadSeen = false;
+  for (let m = 0; m < 10; m++) {
+    const now = opened + m * MIN + 1_500;
+    for (const a of planTick({ now, nests: [nest], users: USERS, recent: [], scale: 0.5, book: OPENING })) {
+      if (a.kind !== "chat" || FLAGGED_TEXTS.has(a.body)) continue;
+      assert.ok(!lateOnly(a.body, OPENING), `${m}분: ${a.body}`);
+      if (m < 3) early3 += 1;
+      if (NEST_OPENING_THREADS.some((sc) => a.body === fillCrowdLine(sc[1].text, {}))) threadSeen = true;
+      if (m < ENGINE.openOnlyMin && [...pool].some((t) => a.body.includes(t))) continue;
+      if (m < ENGINE.openOnlyMin) {
+        // 처음 몇 분의 글은 발언 직후 글이거나 발언 직후 대화예요(말썽 장면 · 대화 대본 빼고).
+        const turn = [...NEST_OPENING_THREADS, ...NEST_THREADS].flat().some((t) => a.body.startsWith((fillCrowdLine(t.text, {}) ?? "").slice(0, 4)));
+        assert.ok(turn || !FLAGGED_TEXTS.has(a.body), a.body);
+      }
+    }
+  }
+  assert.ok(early3 >= 7, `처음 3분 ${early3}줄`);
+  assert.ok(threadSeen, "두 번째 분의 발언 직후 대화");
+});
+
+test("발언 직후 글감이 없으면 예전처럼 같은 글감에서 골라요", () => {
+  const nest = nestOf(72, { openedAgo: MIN });
+  const a = planTick({ now: NOW, nests: [nest], users: USERS, recent: [], scale: 1, book: TALKY });
+  assert.ok(a.some((x) => x.kind === "chat"));
 });

@@ -38,9 +38,17 @@ export const ENGINE = {
   windowMs: 50_000,
   /** 둥지마다 1분에 채팅 줄 수(기획서 4절 2~6) */
   chatPerMin: [2, 6] as const,
-  /** 새 둥지는 처음 30분 동안 천천히 늘어요(이 몫에서 1까지) */
-  rampMs: 30 * MINUTE,
-  rampFloor: 0.25,
+  /** 발언 직후(12/11 석이 요청, 가안): 새 둥지는 처음 10분이 가장 붐벼요(채팅 · 투표 openBoost배).
+   *  사람은 무리의 arriveFloor 몫에서 시작해 10분 동안 다 들어와요. 이 10분의 글은 '발언 직후 글'(book.opening)에서 먼저 골라요.
+   *  전에는 처음 30분을 0.25배에서 천천히 늘려, 사람 수는 많은데 채팅이 거의 없어 보였어요. */
+  openMs: 10 * MINUTE,
+  openBoost: 2,
+  arriveFloor: 0.15,
+  /** 처음 몇 분은 '발언 직후 글'만, 그 뒤 openMs까지는 이 몫만큼 섞어요 */
+  openOnlyMin: 3,
+  openShare: 0.5,
+  /** 발언 직후 글 번호를 분마다 몇 칸씩 쓰는지(openingAt) */
+  openSlots: 5,
   /** 연 지 2시간 안에는 채팅 · 투표를 더 많이 */
   earlyMs: 120 * MINUTE,
   earlyBoost: 1.5,
@@ -219,6 +227,11 @@ export type EngineBook = {
   banmal?: readonly string[];
   self?: readonly string[];
   threads?: readonly (readonly { who: number; text: string }[])[];
+  /** 12/11(가안): 발언 직후 글(lines.ts NEST_OPENING_LINES, 이름 자리 있음) · 발언 직후 대화 대본(NEST_OPENING_THREADS) ·
+   *  발언 직후에 쓰지 않을 말(NEST_NOT_EARLY). 없으면 예전처럼 모든 때에 같은 글감이에요 */
+  opening?: readonly string[];
+  openingThreads?: readonly (readonly { who: number; text: string }[])[];
+  notEarly?: readonly string[];
   /** 12/10 오후: 말썽 장면(lines.ts CROWD_SPAM_* · CROWD_TROLL_* · CROWD_FIGHTS). 없으면 하지 않아요 */
   spam?: readonly string[];
   spamOne?: readonly string[];
@@ -377,10 +390,10 @@ function byMarketCap(stocks: readonly EngineStock[]): EngineStock[] {
   });
 }
 
-/** 둥지의 지금 세기: 처음 30분은 천천히 늘고, 2시간 안에는 더 많이 */
+/** 둥지의 지금 세기: 발언 직후 10분이 가장 붐비고, 2시간 안에는 더 많이 */
 export function nestPace(openedAt: number, now: number): number {
   const age = Math.max(0, now - openedAt);
-  if (age < ENGINE.rampMs) return ENGINE.rampFloor + (1 - ENGINE.rampFloor) * (age / ENGINE.rampMs);
+  if (age < ENGINE.openMs) return ENGINE.openBoost;
   if (age < ENGINE.earlyMs) return ENGINE.earlyBoost;
   return 1;
 }
@@ -406,17 +419,20 @@ export function rosterOf(
   return keyed.sort((a, b) => b.k - a.k || (a.u < b.u ? -1 : 1)).slice(0, size).map((x) => x.u);
 }
 
-/** 그 분(minute)에 채팅방에 들어와 있는 무리. 사람마다 들어왔다 나가는 단위(6~20분)가 달라요 */
+/** 그 분(minute)에 채팅방에 들어와 있는 무리. 사람마다 들어왔다 나가는 단위(6~20분)가 달라요.
+ *  openedAt(둥지가 열린 때, ms)을 주면 열린 뒤 openMs 동안 들어오는 몫이 arriveFloor에서 1까지 늘어요 */
 export function presenceOf(
   nestId: number,
   roster: readonly string[],
   minute: number,
   profileOf?: EngineBook["profileOf"],
+  openedAt?: number,
 ): string[] {
   const base = seeded(seedOf(`present:${nestId}`));
   let share = between(base, ENGINE.presentShare[0], ENGINE.presentShare[1]);
   const seoulHour = Math.floor(((minute + 9 * 60) % 1440) / 60);
   if (seoulHour < 7) share *= ENGINE.nightFactor;
+  if (openedAt !== undefined) share *= arriveOf(openedAt, minute);
   return roster.filter((u) => {
     const r = seeded(seedOf(`session:${nestId}:${u}`));
     const len = intBetween(r, ENGINE.sessionMin[0], ENGINE.sessionMin[1]);
@@ -465,6 +481,34 @@ export function dressFor(body: string, userId: string, book: EngineBook, rand: R
   if (set.length === 0 || !/[가-힣?]$/.test(body) || rand() >= ENGINE.flairShare) return body;
   const text = `${body}${set[Math.floor(rand() * set.length)]}`;
   return book.isShown(text) ? text : body;
+}
+
+/** 열린 뒤 openMs 동안 들어와 있는 사람의 몫(arriveFloor → 1) */
+export function arriveOf(openedAt: number, minute: number): number {
+  const age = minute * MINUTE - openedAt;
+  if (age >= ENGINE.openMs) return 1;
+  return ENGINE.arriveFloor + (1 - ENGINE.arriveFloor) * Math.max(0, age / ENGINE.openMs);
+}
+
+/** 발언 직후 글의 k번째(둥지마다 섞은 순서). 글감이 한 바퀴 돌기 전에는 같은 글이 다시 나오지 않아요.
+ *  앞말(이어 말하는 앞말 빼고) · 끝말은 글 번호로 골라요 */
+export function openingAt(nestId: number, pool: readonly string[], book: EngineBook, k: number): string | null {
+  if (pool.length === 0) return null;
+  const order = shuffled(pool, seeded(seedOf(`opening:${nestId}`)));
+  const core = order[k % order.length];
+  const r = seeded(seedOf(`opening:${nestId}:${k}`));
+  const openers = (book.openers ?? [""]).filter((o) => !lateOnly(o, book));
+  const tails = book.tails && book.tails.length > 0 ? book.tails : [""];
+  const opener = r() < 0.5 ? "" : openers[Math.floor(r() * openers.length)] ?? "";
+  // 물음표로 끝난 글에는 끝말을 붙이지 않아요('?.' 같은 모양이 되지 않게).
+  const tail = r() < 0.4 || core.endsWith("?") ? "" : tails[Math.floor(r() * tails.length)];
+  const laugh = /[ㅋㅎ]$/.test(core) && /^ [ㅋㅎ]+$/.test(tail);
+  return `${opener}${core}${laugh ? tail.trim() : tail}`;
+}
+
+/** 발언 직후(openMs 안)에 쓰지 않을 글인지: 이어 말하는 앞말 · 이미 대화가 오간 방에서 쓸 말(book.notEarly) */
+export function lateOnly(text: string, book: EngineBook): boolean {
+  return (book.notEarly ?? []).some((w) => text.includes(w));
 }
 
 /** 그날(서울 날짜)의 말썽 계정 */
@@ -639,7 +683,7 @@ export function planTick(input: TickInput): EngineAction[] {
     const pace = nestPace(openedAt, now) * scale * span;
     const at = () => Math.floor(between(rand, lo, hi));
     const roster = rosterOf(nest.id, users, nest.sectors, book.profileOf);
-    const present = presenceOf(nest.id, roster, minute, book.profileOf);
+    const present = presenceOf(nest.id, roster, minute, book.profileOf, openedAt);
     // 말하는 사람은 들어와 있는 사람에서 먼저(모자라면 무리에서)
     const who = shuffled(present.length >= 2 ? present : roster, rand);
     let w = 0;
@@ -679,15 +723,29 @@ export function planTick(input: TickInput): EngineAction[] {
     const banmalPool = book.banmal && book.banmal.length > 0 ? talkPoolOf(nest, book.banmal, book) : [];
     const selfPool = book.self && book.self.length > 0 ? talkPoolOf(nest, book.self, book) : [];
     const selfBook: EngineBook = { ...book, openers: [""] };
+    // 발언 직후(열린 뒤 openMs 안): 처음 몇 분은 '발언 직후 글'만, 그 뒤는 섞어요. 이어 말하는 글은 쓰지 않아요.
+    const early = now - openedAt < ENGINE.openMs;
+    const openingPool = early && book.opening && book.opening.length > 0 ? talkPoolOf(nest, book.opening, book) : [];
+    // 발언 직후 글 번호: 분마다 openSlots칸씩(세기 0.5에서 1분 평균 4줄 남짓이라 10분 동안 거의 겹치지 않아요)
+    const openK = (i: number) => minuteNo * ENGINE.openSlots + i;
     for (let i = 0; i < chats; i++) {
       const n = minuteNo * ENGINE.chatSlots + i;
-      let core = write ? write() : chatAt(nest.id, pool, book, n);
+      const opening = openingPool.length > 0 && (minuteNo < ENGINE.openOnlyMin || rand() < ENGINE.openShare);
+      let core = opening
+        ? openingAt(nest.id, openingPool, book, openK(i))
+        : write
+          ? write()
+          : chatAt(nest.id, pool, book, n);
       if (!core || !book.isShown(core)) continue;
       const userId = speakerFor(core);
       const { register } = personaOf(userId, book);
-      if (register === "banmal" && banmalPool.length > 0) core = chatAt(nest.id * 31 + 1, banmalPool, book, n) ?? core;
-      else if (register === "self" && selfPool.length > 0) core = chatAt(nest.id * 31 + 2, selfPool, selfBook, n) ?? core;
-      if (!book.isShown(core)) continue;
+      if (!opening) {
+        if (register === "banmal" && banmalPool.length > 0) core = chatAt(nest.id * 31 + 1, banmalPool, book, n) ?? core;
+        else if (register === "self" && selfPool.length > 0) core = chatAt(nest.id * 31 + 2, selfPool, selfBook, n) ?? core;
+        if (openingPool.length > 0 && lateOnly(core, book))
+          core = openingAt(nest.id, openingPool, book, openK(i) + ENGINE.openSlots - 1 - i) ?? core;
+      }
+      if (!book.isShown(core) || (early && lateOnly(core, book))) continue;
       let body = book.flairs ? dressFor(core, userId, book, rand) : core;
       if (typoKeys.length > 0 && rand() < ENGINE.typoShare) {
         const typo = `${body}${typoKeys[Math.floor(rand() * typoKeys.length)]}`;
@@ -698,12 +756,18 @@ export function planTick(input: TickInput): EngineAction[] {
     }
 
     // 몇 명이 함께 나누는 대화(대본): 들어와 있는 사람 가운데 서로 다른 사람이 몇 초 간격으로 차례로 말해요.
-    if (book.threads && book.threads.length > 0 && rand() < ENGINE.threadPerMin * pace) {
+    // 열린 뒤 두 번째 분에는 발언 직후 대화 하나를 꼭 올려요(12/11, 가안).
+    const openingThread =
+      minuteNo === 1 && early && book.openingThreads && book.openingThreads.length > 0
+        ? book.openingThreads[nest.id % book.openingThreads.length]
+        : null;
+    if (openingThread || (book.threads && book.threads.length > 0 && rand() < ENGINE.threadPerMin * pace)) {
+      const threads = book.threads ?? [];
       const order = shuffled(
-        book.threads.map((_, k) => k),
+        threads.map((_, k) => k),
         seeded(seedOf(`threads:${nest.id}`)),
       );
-      const script = book.threads[order[minuteNo % order.length]];
+      const script = openingThread ?? threads[order[minuteNo % order.length]];
       const roles = Math.max(...script.map((t) => t.who)) + 1;
       const cast = shuffled(present.length >= roles ? present : roster, rand).slice(0, roles);
       const talk = byMarketCap(nest.stocks).slice(0, ENGINE.talkStocks);

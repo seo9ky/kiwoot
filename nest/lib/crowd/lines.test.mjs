@@ -11,6 +11,9 @@ import {
   NEST_BANMAL_LINES,
   NEST_SELF_LINES,
   NEST_THREADS,
+  NEST_OPENING_LINES,
+  NEST_OPENING_THREADS,
+  NEST_NOT_EARLY,
   CROWD_SPAM_LINES,
   CROWD_SPAM_ONE_LINES,
   CROWD_SPAM_REPLIES,
@@ -333,5 +336,31 @@ test("시비 대본: 말썽 계정(0)만 신고받거나 걸리고, 끝내 규�
         assert.ok(flagged <= 1, `${t.text}: ${flagged}`);
       }
     }
+  }
+});
+
+// ── 12/11: 발언 직후 글 · 대화 ────────────────────────────
+
+test("발언 직후 글 · 대화도 같은 규칙을 지키고, 발언 직후에 쓰지 않을 말이 없어요", () => {
+  assert.equal(new Set(NEST_OPENING_LINES).size, NEST_OPENING_LINES.length);
+  assert.ok(NEST_OPENING_LINES.length >= 25 && NEST_OPENING_THREADS.length >= 3);
+  const texts = [...NEST_OPENING_LINES, ...NEST_OPENING_THREADS.flat().map((t) => t.text)];
+  const py = readFileSync(new URL("../../../scripts/check_wording.py", import.meta.url), "utf8");
+  const patterns = [...py.matchAll(/^\s+\("[^"]+", r"([^"]+)",/gm)].map((m) => new RegExp(m[1]));
+  for (const t of texts) {
+    assert.ok(!NOT_IN_TALK.test(t), `${t} ← ${t.match(NOT_IN_TALK)?.[0]}`);
+    for (const re of patterns) assert.ok(!re.test(t), `${t} ← ${re}`);
+    for (const m of t.matchAll(/\{(?:sector|stock)\}(.?.?)/g)) assert.ok(!/^[은는이가을를와과으로]/.test(m[1]), `${t}: 자리 뒤 '${m[1]}'`);
+    assert.ok(!NEST_NOT_EARLY.some((w) => t.includes(w)), t);
+    for (const sector of SECTORS) {
+      const text = fillCrowdLine(t, { sector, stock: "가나다" });
+      if (text) assert.equal(applyRules(text).state, "shown", text);
+    }
+  }
+  for (const t of NEST_OPENING_LINES) assert.ok(!REPLY_START.test(t), t);
+  for (const script of NEST_OPENING_THREADS) {
+    assert.equal(script[0].who, 0);
+    assert.ok(!REPLY_START.test(script[0].text), script[0].text);
+    for (let k = 1; k < script.length; k++) assert.notEqual(script[k].who, script[k - 1].who, script[k].text);
   }
 });
