@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AlrimiPostScreen } from "./AlrimiPost";
 import { DEMO_ALRIMI } from "@/lib/demo-community";
 import { CardActions } from "./CardActions";
@@ -15,6 +15,20 @@ import { Img } from "./Img";
 
 export function CardTabs({ children }: { children: ReactNode }) {
   const [alrimi, setAlrimi] = useState(false);
+  // 04에 들어올 때마다 키웃키웃 카드가 앞에 와요(12/11 석이 요청). 이 앱은 다른 화면으로 가도 04를 지우지 않고
+  // 숨겨만 둬서(next.config.ts의 cacheComponents, React의 Activity) 알리미 탭을 누른 채 다녀오면 알리미가 그대로 보였어요.
+  // 화면이 숨겨질 때(정리)와 브라우저가 화면을 통째로 되살릴 때(뒤로 가기 캐시) 키웃키웃으로 돌려요. 04를 보는 동안
+  // 10초마다 새로 받기(router.refresh)에는 정리가 돌지 않아서, 보는 중에 고른 탭은 그대로예요.
+  useLayoutEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setAlrimi(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      setAlrimi(false);
+    };
+  }, []);
   return (
     <section aria-label={alrimi ? "키움증권 알리미" : "키웃키웃 둥지"} className="flex w-full shrink-0 flex-col items-start">
       {/* 두 탭은 어느 쪽이 앞이든 왼쪽 자리 · 폭이 같아요(12/9 동동 요청: 바꿀 때 왼쪽으로 밀리지 않게). 앞에 온 탭만 흰색에 키가 8px 커요(50px, 뒤 탭은 42px). 글자 · 로고 높이는 그대로예요.
