@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { CardTabs } from "@/components/community/CardTabs";
 import { CountryLabel } from "@/components/community/Flags";
+import { StoryAgo } from "@/components/StoryAgo";
 import { StoryIconView } from "@/components/StoryIconView";
 import { StoryRefresh, StoryRowMotion } from "@/components/StoryLive";
 import { remainingText, serviceNow } from "@/lib/clock";
@@ -227,11 +228,12 @@ function Story({
               </span>
             )}
           </div>
-          <span
+          {/* 열린 뒤 지난 시간은 브라우저에서 30초마다 다시 써요(12/11 석이 요청, StoryAgo). */}
+          <StoryAgo
+            openedAt={nest.openedAt}
+            initial={agoLabel(nest.openedAt, now)}
             className={`whitespace-nowrap text-[12px] font-medium leading-[16px] tracking-[-0.24px] ${SUB_TEXT}`}
-          >
-            {agoLabel(nest.openedAt, now)}
-          </span>
+          />
         </div>
       </div>
     </Link>
