@@ -21,6 +21,7 @@ import { avatarFor, DEFAULT_AVATAR_KEY, faceSrc, PICKABLE_FACES, postTime } from
 import { storageGet } from "@/lib/safe-storage";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { KimusaeLoading } from "@/components/KimusaeLoading";
+import { Pager } from "@/components/Pager";
 
 // 가입 7 프로필 홈(12/7 석이 요청, 피그마 '가입 7 · 프로필 홈' 기준). 04 머리 줄의 사람 아이콘에서 와요.
 // 가입 전이면 가입 화면으로 보내요. 숫자는 DB my_profile_home()(DB 변경 28번)이 센 값이에요.
@@ -228,8 +229,10 @@ export function ProfileHome() {
             ) : (
               <>
                 <p className="px-[24px] pt-[16px] text-[13px] leading-[18px] text-[#999]">스크랩한 토론 글 {saved.length}개</p>
-                <ul className="pt-[4px]">
-                  {saved.map((p) => (
+                <Pager
+                  label="스크랩한 토론 글"
+                  listClassName="pt-[4px]"
+                  items={saved.map((p) => (
                     <li key={p.title}>
                       <Link href="/community" className="block border-b border-[#f2f2f2] px-[24px] py-[14px]">
                         <span className="flex items-center gap-[8px] text-[12px] leading-[16px] text-[#999]">
@@ -243,7 +246,7 @@ export function ProfileHome() {
                       </Link>
                     </li>
                   ))}
-                </ul>
+                />
                 <p className="px-[24px] py-[20px] text-center text-[13px] leading-[18px] text-[#aaa]">투자정보는 영웅문S#에서 볼 수 있어요.</p>
               </>
             ))}
@@ -324,8 +327,11 @@ function ActivityList({ home, locals, filter, partial }: { home: Home; locals: L
   const list = [...fromDb, ...fromLocal].sort((a, b) => activityTime(b.at) - activityTime(a.at));
   if (list.length === 0) return <Empty lines={["아직 활동 내역이 없어요.", "활동을 시작하면 여기에 보여요."]} />;
   return (
-    <ul className="pt-[8px]">
-      {list.map((a, i) => {
+    <Pager
+      label="최근활동"
+      listClassName="pt-[8px]"
+      resetKey={filter}
+      items={list.map((a, i) => {
         const text = "href" in a ? a.text : activityText(a);
         const dim = a.kind === "chat" && (a.deleted || a.state === "hidden" || a.body === null);
         return (
@@ -343,7 +349,7 @@ function ActivityList({ home, locals, filter, partial }: { home: Home; locals: L
           </li>
         );
       })}
-    </ul>
+    />
   );
 }
 

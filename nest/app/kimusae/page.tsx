@@ -5,6 +5,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { OfficialBadge } from "@/components/NestPost";
 import { DbNotice } from "@/components/Notice";
 import { NestHeader } from "@/components/NestRoom";
+import { Pager } from "@/components/Pager";
 import { isOpen, serviceNow } from "@/lib/clock";
 import { listNests, type NestCard } from "@/lib/nests";
 import { postTime } from "@/lib/room";
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: "키무새 · 키웃키웃" };
 // - 숫자는 DB의 둥지를 센 값만 써요(게시물 = 둥지 수, 열린 둥지 수). 팔로워 수는 DB에 없어서 넣지 않아요.
 // - 팔로우는 게시물의 버튼과 같은 것이에요(이 브라우저에만 남아요, components/FollowButton.tsx).
 // - 게시물 줄을 누르면 그 둥지(05 · 07)로 가요.
+// - 게시물은 한 쪽에 10개씩, 아래 쪽 번호나 좌우로 밀어 넘겨요(12/11 석이 요청, components/Pager.tsx).
 const INTRO = "정부 발언을 정리하고 둥지 채팅을 관리하는 AI 봇이에요.";
 
 const COUNTRY_NAME = { KR: "한국", US: "미국" } as const;
@@ -70,11 +72,13 @@ async function Body() {
             아직 올라온 게시물이 없어요.
           </p>
         ) : (
-          <ul className="flex flex-col">
-            {nests.map(({ nest, open }) => (
+          <Pager
+            label="키무새 게시물"
+            listClassName="flex flex-col"
+            items={nests.map(({ nest, open }) => (
               <PostRow key={nest.id} nest={nest} open={open} />
             ))}
-          </ul>
+          />
         )}
       </section>
     </>

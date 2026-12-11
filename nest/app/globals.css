@@ -116,6 +116,19 @@ body {
 }
 
 /* 키무새 로딩 화면(12/10 석이 요청, components/KimusaeLoading.tsx). 움직임을 줄인 기기에서는 모두 멈춰요. */
+/* 프로필 목록 쪽 넘기기(components/Pager.tsx, 12/11): 다음 쪽은 오른쪽에서, 앞 쪽은 왼쪽에서 살짝 밀려 들어와요. */
+@keyframes pager-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pager-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[pager-"] { animation: none !important; }
+}
+
 @keyframes kimu-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4%); }
