@@ -509,6 +509,8 @@ export async function runTick(admin: Admin): Promise<TickResult> {
   };
   // 얼렸거나 닫힌 둥지는 이 바퀴의 남은 채팅을 멈춰요(얼린 동안 가상 이용자는 멈춰요, 기획서 4절).
   const paused = new Set<number>();
+  // 말썽 장면 글이 한 번 못 올라간 둥지(이 바퀴의 남은 장면 글을 보내지 않아요)
+  const sceneBroken = new Set<number>();
   const posted: RecentChat[] = [];
   const sent: SentLog = new Map();
 
@@ -516,7 +518,7 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     actions.map(async (a) => {
       await sleepUntil(a.at);
       try {
-        await runAction(admin, a, summary, paused, posted, sent);
+        await runAction(admin, a, summary, paused, posted, sent, sceneBroken);
       } catch {
         summary.errors += 1;
       }
@@ -538,15 +540,20 @@ async function runAction(
   paused: Set<number>,
   posted: RecentChat[],
   sent: SentLog,
+  sceneBroken: Set<number> = new Set(),
 ) {
   switch (a.kind) {
     case "chat": {
       if (paused.has(a.nestId)) return;
+      // 말썽 장면의 한 마디가 못 올라가면(말썽 계정이 채팅 금지 · 정지 중 등) 그 둥지의 남은 장면 글은 보내지 않아요.
+      // 앞 마디 없이 '말 좀 곱게 하세요' 같은 답만 남지 않게요(12/11 석이 확인).
+      if (a.quiet && sceneBroken.has(a.nestId)) return;
       // 같은 사람이 이 둥지에서 1분 안에 같은 글을 보낸 횟수(이 바퀴 안, 실제 채팅의 chat_page() 세기와 같은 뜻)
       const key = `${a.nestId}:${a.userId}:${compact(a.body)}`;
       const nowMs = Date.now();
       const before = (sent.get(key) ?? []).filter((t) => nowMs - t <= REPEAT_WINDOW_MS);
       const out = await postCrowdChat(admin, a.nestId, a.userId, a.body, before.length);
+      if (a.quiet && (!out.ok || out.state === "blocked")) sceneBroken.add(a.nestId);
       if (!out.ok) {
         summary.stopped[out.code] = (summary.stopped[out.code] ?? 0) + 1;
         if (out.code === "frozen" || out.code === "closed" || out.code === "no_nest") paused.add(a.nestId);
