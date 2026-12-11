@@ -301,6 +301,8 @@ export const NEST_CHAT_FELT: readonly string[] = [
 ];
 
 // 앞말 · 끝말: 같은 글감도 사람마다 말투가 다르게. 첫 칸은 비워 둬요(붙이지 않음).
+// 12/11 석이 요청: '그나저나 ' · '아무튼 '은 혼자 보면 앞 대화를 이어 말하는 것 같아 어색해서 '어 ' · '오호 '로 바꿨어요.
+// 빼지 않고 같은 자리에서 바꾼 것은, 칸 수가 같아야 열린 둥지의 글 순서(chatAt)가 그대로라 오늘 나온 글이 다시 나오지 않아서예요.
 export const NEST_CHAT_OPENERS: readonly string[] = [
   "",
   "오 ",
@@ -309,9 +311,9 @@ export const NEST_CHAT_OPENERS: readonly string[] = [
   "와 ",
   "흠 ",
   "근데 ",
-  "그나저나 ",
+  "어 ",
   "일단 ",
-  "아무튼 ",
+  "오호 ",
 ];
 export const NEST_CHAT_TAILS: readonly string[] = ["", " ㅎㅎ", " ㅋㅋ", "!", "~", "..", " ㅎ", ".", " ㅋ", "!!"];
 
