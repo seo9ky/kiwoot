@@ -47,8 +47,8 @@ export const ENGINE = {
   /** 처음 몇 분은 '발언 직후 글'만, 그 뒤 openMs까지는 이 몫만큼 섞어요 */
   openOnlyMin: 3,
   openShare: 0.5,
-  /** 발언 직후 글 번호를 분마다 몇 칸씩 쓰는지(openingAt) */
-  openSlots: 5,
+  /** 발언 직후 글감을 분마다 몇 개씩 넘기는지(planTick openCore) */
+  openStride: 5,
   /** 연 지 2시간 안에는 채팅 · 투표를 더 많이 */
   earlyMs: 120 * MINUTE,
   earlyBoost: 1.5,
@@ -490,18 +490,22 @@ export function arriveOf(openedAt: number, minute: number): number {
   return ENGINE.arriveFloor + (1 - ENGINE.arriveFloor) * Math.max(0, age / ENGINE.openMs);
 }
 
-/** 발언 직후 글의 k번째(둥지마다 섞은 순서). 글감이 한 바퀴 돌기 전에는 같은 글이 다시 나오지 않아요.
- *  앞말(이어 말하는 앞말 빼고) · 끝말은 글 번호로 골라요 */
-export function openingAt(nestId: number, pool: readonly string[], book: EngineBook, k: number): string | null {
+/** 발언 직후 글의 at번째(둥지마다 섞은 순서). 글은 at을 글감 수로 나눈 나머지, 앞말 · 끝말 짝은 몫(그 글이 몇 번째로 나오는지)으로 골라요.
+ *  그래서 서로 다른 at은 서로 다른 글이에요(몫이 짝 수보다 작으면). 부르는 쪽은 칸마다 다른 at을 줘요(planTick openCore).
+ *  12/11: 전에는 분마다 5칸만 써서 한 분에 6줄 넘게 나오거나 바꿔 넣은 글이 겹치면 똑같은 글이 두 번 나왔어요(381번 14:02). */
+export function openingAt(nestId: number, pool: readonly string[], book: EngineBook, at: number): string | null {
   if (pool.length === 0) return null;
   const order = shuffled(pool, seeded(seedOf(`opening:${nestId}`)));
-  const core = order[k % order.length];
-  const r = seeded(seedOf(`opening:${nestId}:${k}`));
+  const c = at % order.length;
+  const core = order[c];
   const openers = (book.openers ?? [""]).filter((o) => !lateOnly(o, book));
   const tails = book.tails && book.tails.length > 0 ? book.tails : [""];
-  const opener = r() < 0.5 ? "" : openers[Math.floor(r() * openers.length)] ?? "";
-  // 물음표로 끝난 글에는 끝말을 붙이지 않아요('?.' 같은 모양이 되지 않게).
-  const tail = r() < 0.4 || core.endsWith("?") ? "" : tails[Math.floor(r() * tails.length)];
+  // 물음표로 끝난 글에는 띄어 쓴 끝말(웃음)만 붙여요('?.' 같은 모양이 되지 않게).
+  const fit = core.endsWith("?") ? tails.filter((t) => t === "" || t.startsWith(" ")) : tails;
+  const pairs: [string, string][] = [];
+  for (const o of openers) for (const tl of fit) pairs.push([o, tl]);
+  const shift = Math.floor(seeded(seedOf(`opening:${nestId}:${c}`))() * pairs.length);
+  const [opener, tail] = pairs[(Math.floor(at / order.length) + shift) % pairs.length];
   const laugh = /[ㅋㅎ]$/.test(core) && /^ [ㅋㅎ]+$/.test(tail);
   return `${opener}${core}${laugh ? tail.trim() : tail}`;
 }
@@ -726,13 +730,21 @@ export function planTick(input: TickInput): EngineAction[] {
     // 발언 직후(열린 뒤 openMs 안): 처음 몇 분은 '발언 직후 글'만, 그 뒤는 섞어요. 이어 말하는 글은 쓰지 않아요.
     const early = now - openedAt < ENGINE.openMs;
     const openingPool = early && book.opening && book.opening.length > 0 ? talkPoolOf(nest, book.opening, book) : [];
-    // 발언 직후 글 번호: 분마다 openSlots칸씩(세기 0.5에서 1분 평균 4줄 남짓이라 10분 동안 거의 겹치지 않아요)
-    const openK = (i: number) => minuteNo * ENGINE.openSlots + i;
+    // 발언 직후 글 번호: 분마다 chatSlots칸(한 분의 채팅 위 끝)이라 서로 다른 칸은 서로 다른 글이에요.
+    // 바꿔 넣는 글(이어 말하는 글 대신)은 그 뒤 칸(+ 10분치)을 써서 보통 칸과 겹치지 않아요.
+    // 칸마다 다른 번호: 앞 openStride칸은 분마다 openStride씩 넘기고(같은 글은 몇 분 지나야 다시 나와요),
+    // 그보다 많은 칸과 바꿔 넣는 글은 따로 떨어진 번호를 써요(서로 겹치지 않게).
+    const openCore = (i: number, swap = false) =>
+      swap
+        ? 2000 + minuteNo * ENGINE.chatSlots + i
+        : i < ENGINE.openStride
+          ? minuteNo * ENGINE.openStride + i
+          : 1000 + minuteNo * ENGINE.chatSlots + i;
     for (let i = 0; i < chats; i++) {
       const n = minuteNo * ENGINE.chatSlots + i;
       const opening = openingPool.length > 0 && (minuteNo < ENGINE.openOnlyMin || rand() < ENGINE.openShare);
       let core = opening
-        ? openingAt(nest.id, openingPool, book, openK(i))
+        ? openingAt(nest.id, openingPool, book, openCore(i))
         : write
           ? write()
           : chatAt(nest.id, pool, book, n);
@@ -743,7 +755,7 @@ export function planTick(input: TickInput): EngineAction[] {
         if (register === "banmal" && banmalPool.length > 0) core = chatAt(nest.id * 31 + 1, banmalPool, book, n) ?? core;
         else if (register === "self" && selfPool.length > 0) core = chatAt(nest.id * 31 + 2, selfPool, selfBook, n) ?? core;
         if (openingPool.length > 0 && lateOnly(core, book))
-          core = openingAt(nest.id, openingPool, book, openK(i) + ENGINE.openSlots - 1 - i) ?? core;
+          core = openingAt(nest.id, openingPool, book, openCore(i, true)) ?? core;
       }
       if (!book.isShown(core) || (early && lateOnly(core, book))) continue;
       let body = book.flairs ? dressFor(core, userId, book, rand) : core;
