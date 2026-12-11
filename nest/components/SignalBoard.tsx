@@ -399,7 +399,8 @@ export function SignalBoard({
             }`}
           >
             {shown.map((r, i) => {
-              const held = showHeld && isDemoHeld(r.name);
+              // '보유' 태그는 시가총액순에도 붙여요(12/11 석이 요청). 보유순 정렬과 '보유 종목이 없어요' 안내는 전처럼 보유순일 때만.
+              const held = isDemoHeld(r.name);
               return (
                 <li
                   key={r.stockId}

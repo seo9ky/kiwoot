@@ -361,8 +361,9 @@ export function NestBoxCard({
         <div aria-hidden className="min-h-[8px] flex-1" />
       </div>
 
-      {/* 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 가는 선 아래, 2종목에 딱 맞춘 높이(선 1 + 137). */}
-      <div className="flex h-[138px] shrink-0 flex-col overflow-hidden border-t border-[#eceaf3] pt-[8px]">
+      {/* 관련 종목 축소판(05 · 07 관련 종목 카드의 짜임). 2종목에 딱 맞춘 높이(137).
+          게시물과 관련 종목 사이의 가로선은 뺐어요(12/11 석이 요청). 관련 종목 안의 종목 사이 선은 그대로예요. */}
+      <div className="flex h-[137px] shrink-0 flex-col overflow-hidden pt-[8px]">
         <span className="text-[12px] leading-[16px] font-bold text-[#222]">
           관련 종목
           <span className="ml-[3px] text-[#6a42de]">
