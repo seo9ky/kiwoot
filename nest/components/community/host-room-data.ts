@@ -170,7 +170,8 @@ export function useRollingLine(stockId: string | null): RoomLine | null {
 // ── 키움 실시간 체결 받기(12/10 석이 요청) ──
 // 석이 컴퓨터의 report/kiwoom/realtime.py가 키움 웹소켓(0B 주식체결)을 받아 1초에 한 번, 바뀐 종목만
 // Supabase Realtime 공개 채널 'live-quotes'에 'quotes' 알림으로 보내요(로그인 없이 받음).
-// 채널 하나를 화면 전체가 같이 써요(쓰는 곳이 없으면 닫음). 값은 받은 그대로이고 화면에서 계산하지 않아요.
+// 채널 하나를 화면 전체가 같이 써요(쓰는 곳이 없으면 닫음). 현재가는 받은 그대로예요.
+// 등락률은 키움 값을 쓰지 않고 DB가 준 KRX 직전 종가로 맞춰요(12/11, lib/live-quotes.ts newerQuotes).
 const QUOTE_CHANNEL = "live-quotes";
 let pushed = new Map<string, Quote>();
 const pushListeners = new Set<() => void>();
@@ -207,8 +208,8 @@ function subscribePushed(fn: () => void): () => void {
 const NO_QUOTES = new Map<string, Quote>();
 
 /**
- * 종목 id마다 키움 현재가 · 등락률(12/10 석이 요청, DB 변경 40번 live_quotes, lib/live-quotes.ts).
- * 실시간 채널로 1초 안팎에 바뀌고(realtime.py가 돌 때), 10초마다 live_quotes()로도 읽어요(새로 연 화면 · 채널이 끊겼을 때).
+ * 종목 id마다 키움 현재가와 KRX 직전 종가 기준 등락률(12/10 석이 요청, DB 변경 40번 live_quotes · 51번 live_quotes_krx, lib/live-quotes.ts).
+ * 실시간 채널로 1초 안팎에 바뀌고(realtime.py가 돌 때), 10초마다 live_quotes_krx()로도 읽어요(새로 연 화면 · 채널이 끊겼을 때).
  * 두 값 가운데 받은 시각(quoted_at)이 늦은 쪽을 써요. 못 읽거나 한 줄도 없으면 null이라 화면은 시연용 값 그대로예요.
  */
 export function useLiveQuotes(ids: readonly string[]): Map<string, Quote> | null {
@@ -216,7 +217,7 @@ export function useLiveQuotes(ids: readonly string[]): Map<string, Quote> | null
   const polled = usePoll(key, QUOTES_MS, async () => {
     const db = getSupabaseBrowser();
     if (!db) return null;
-    const { data, error } = await db.rpc("live_quotes", { p_stock_ids: ids });
+    const { data, error } = await db.rpc("live_quotes_krx", { p_stock_ids: ids });
     if (error) return null;
     const quotes = toQuotes(data);
     return quotes.size > 0 ? quotes : null;
