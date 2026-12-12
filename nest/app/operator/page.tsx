@@ -857,8 +857,8 @@ function CrowdPanel({ settings }: { settings: CrowdSettings | null }) {
     <section className="flex flex-col gap-2">
       <h2 className="font-semibold">가상 이용자 활동</h2>
       <p className="text-[11px] text-zinc-400">
-        켜면 1분마다 열린 둥지마다 가상 이용자가 채팅 · 투표 · 모이 · 하트 ·
-        스크랩을 남겨요. 세기는 빈도에 곱하는 수예요(1이 기본). 폭주 장면은
+        켜면 1분마다 열린 둥지마다 가상 이용자가 채팅 · 투표 · 모이 · 하트를
+        남겨요. 세기는 빈도에 곱하는 수예요(1이 기본). 폭주 장면은
         둥지 목록의 열린 둥지에서 시작해요.
       </p>
       {!settings ? (
@@ -874,7 +874,7 @@ function CrowdPanel({ settings }: { settings: CrowdSettings | null }) {
             <p className="text-xs text-zinc-500">
               마지막 바퀴 {koreanTime(last.at)} · 둥지 {last.nests}개 · 채팅{" "}
               {last.chats}(가린 채팅 {last.hidden}) · 투표 {last.votes} · 모이{" "}
-              {last.feeds} · 하트 {last.likes} · 스크랩 {last.scraps} · 종목방{" "}
+              {last.feeds} · 하트 {last.likes} · 종목방{" "}
               {last.rooms}
               {stopped && ` · 막힌 채팅 ${stopped}`}
               {last.errors > 0 && ` · 오류 ${last.errors}`}

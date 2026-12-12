@@ -3,18 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveStats } from "@/components/live-stats";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
-import { readScraps, setScrap } from "@/lib/marks";
-import { saveScrap } from "@/lib/scrap-db";
 
-// 05 · 07 키무새 게시물 아래 줄: 하트(게시물 공감)와 스크랩(12/7 석이 요청).
+// 05 · 07 키무새 게시물 아래 줄: 하트(게시물 공감, 좋아요). 오른쪽 스크랩(12/7)은 12/12 석이 요청으로 뺐어요.
 // 게시물 공감은 하트, 채팅 공감은 모이예요.
 // - 하트: DB(nest_likes, DB 변경 22번)에 한 사람 1번, 다시 누르면 취소. 닫힌 둥지도 눌러요(12/8 석이 요청, DB 변경 32번.
 //   32번 전에는 DB가 'closed'로 막아 토스트가 떠요).
 //   수는 DB가 센 값만 써요(nest_like_info). 못 읽으면 수를 빼요.
-//   누르거나 취소하면 스크랩처럼 토스트로 알려 줘요(12/10 석이 요청: '게시물에 공감했어요.' · '공감을 취소했어요.').
-// - 스크랩: 08 카드의 책갈피와 같은 표시예요(브라우저 표시 lib/marks.ts는 09 '스크랩한 둥지만'에 들어가요).
-//   12/10부터 DB(nest_scraps, DB 변경 36번 set_nest_scrap)에도 남기고, 하트처럼 옆에 DB가 센 수를 보여요. 못 읽으면 수를 빼요.
-// - 열린 둥지는 10초마다 하트 · 스크랩 수를 다시 읽어요(nest_live_stats, components/live-stats.ts). 닫힌 둥지는 처음 한 번만.
+//   누르거나 취소하면 토스트로 알려 줘요(12/10 석이 요청: '게시물에 공감했어요.' · '공감을 취소했어요.').
+// - 하트를 누른 둥지는 08 '좋아요한 둥지만'에 모여요.
+// - 열린 둥지는 10초마다 하트 수를 다시 읽어요(nest_live_stats, components/live-stats.ts). 닫힌 둥지는 처음 한 번만.
 //   누른 뒤에 시작한 읽기만 믿어요(누르기 전에 떠난 읽기가 방금 누른 것을 되돌리지 않게).
 
 const FAIL: Record<string, string> = {
@@ -38,20 +35,6 @@ function Heart({ on }: { on: boolean }) {
   );
 }
 
-function Bookmark({ on }: { on: boolean }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-[22px]">
-      <path
-        d="M6.5 3.8h11a.9.9 0 0 1 .9.9v15.2a.4.4 0 0 1-.65.3L12 15.9l-5.75 4.3a.4.4 0 0 1-.65-.3V4.7a.9.9 0 0 1 .9-.9Z"
-        fill={on ? "#6a42de" : "none"}
-        stroke={on ? "#6a42de" : "#999"}
-        strokeWidth="1.7"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function PostActions({
   nestId,
   open,
@@ -62,26 +45,15 @@ export function PostActions({
   const [likes, setLikes] = useState<number | null>(null);
   const [liked, setLiked] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [scrapped, setScrapped] = useState<boolean | null>(null);
-  const [scraps, setScraps] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const likeAt = useRef(0);
-  const scrapAt = useRef(0);
-  const scrapSeq = useRef(0);
-  const scrapChain = useRef<Promise<void>>(Promise.resolve());
 
   useLiveStats(nestId, open, (s, at) => {
     if (at >= likeAt.current) {
       setLikes(s.likes);
       setLiked(s.liked);
     }
-    if (at >= scrapAt.current) setScraps(s.scraps);
   });
-
-  useEffect(() => {
-    const t = setTimeout(() => setScrapped(readScraps().includes(nestId)), 0);
-    return () => clearTimeout(t);
-  }, [nestId]);
 
   useEffect(() => {
     const db = getSupabaseBrowser();
@@ -149,32 +121,13 @@ export function PostActions({
       setLiked(Boolean(res.liked));
       if (typeof res.likes === "number" || typeof res.likes === "string")
         setLikes(Number(res.likes));
-      // 스크랩처럼 눌렀는지 · 취소했는지 알려 줘요(12/10 석이 요청). DB가 답한 상태로 말해요.
+      // 눌렀는지 · 취소했는지 알려 줘요(12/10 석이 요청). DB가 답한 상태로 말해요.
       setToast(res.liked ? "게시물에 공감했어요." : "공감을 취소했어요.");
     } catch {
       setToast(LIKE_FAIL);
     } finally {
       setBusy(false);
     }
-  }
-
-  function pressScrap() {
-    const next = !scrapped;
-    setScrap(readScraps(), nestId, next);
-    setScrapped(next);
-    setToast(
-      next
-        ? "스크랩했어요. 둥지 목록에서 모아 볼 수 있어요."
-        : "스크랩을 취소했어요.",
-    );
-    // DB에도 남겨요. 빨리 여러 번 누르면 차례대로 보내고, 마지막 답의 수만 써요.
-    // 못 남겨도 브라우저 표시는 그대로예요(예전처럼). 수는 바꾸지 않아요.
-    scrapAt.current = Date.now();
-    const seq = ++scrapSeq.current;
-    scrapChain.current = scrapChain.current.then(async () => {
-      const res = await saveScrap(nestId, next);
-      if (res.ok && seq === scrapSeq.current) setScraps(res.scraps);
-    });
   }
 
   return (
@@ -192,22 +145,6 @@ export function PostActions({
           {likes !== null && (
             <span aria-hidden className={liked ? "text-[#ff4d6d]" : ""}>
               {likes.toLocaleString("ko-KR")}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={pressScrap}
-          aria-pressed={scrapped ?? false}
-          aria-label={`스크랩${scraps !== null ? ` ${scraps.toLocaleString("ko-KR")}` : ""}`}
-          className={`relative -mr-[2px] flex items-center gap-[4px] text-[15px] leading-[20px] text-[#999] after:absolute after:-inset-[10px] after:content-[''] active:opacity-70 ${
-            scrapped === null ? "invisible" : ""
-          }`}
-        >
-          <Bookmark on={Boolean(scrapped)} />
-          {scraps !== null && (
-            <span aria-hidden className={scrapped ? "text-[#6a42de]" : ""}>
-              {scraps.toLocaleString("ko-KR")}
             </span>
           )}
         </button>

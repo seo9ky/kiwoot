@@ -15,8 +15,7 @@ import {
   type ActivityFilter,
   type ProfileHome as Home,
 } from "@/lib/profile-home";
-import { activityTime, localActivities, parseHostPosts, parseScrapTimes, scrappedPosts, type LocalActivity } from "@/lib/host-posts";
-import { SCRAP_AT_KEY, SCRAP_KEY } from "@/lib/marks";
+import { activityTime, localActivities, parseHostPosts, scrappedPosts, type LocalActivity } from "@/lib/host-posts";
 import { avatarFor, DEFAULT_AVATAR_KEY, faceSrc, PICKABLE_FACES, postTime } from "@/lib/room";
 import { storageGet } from "@/lib/safe-storage";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -29,7 +28,7 @@ import { ScrollLock } from "@/components/ScrollLock";
 // 피그마와 다른 점: '팔로워' 자리는 사람끼리 팔로우하는 기능이 없어 '받은 모이'(내 채팅이 받은 모이 수),
 // '팔로잉'은 이 브라우저의 키무새 팔로우(0 · 1), 칩은 '게시글 · 댓글 · 체결내역' 대신 키웃키웃 활동인 '채팅 · 투표'.
 // 12/9 동동 요청(석이 확인 필요): '최근활동'에 이 브라우저에 남긴 것도 같이 보여요 — 04 토론 카드의 내 댓글 · 좋아요 · 스크랩
-// (lib/host-posts.ts)과 둥지 스크랩(lib/marks.ts). 칩에 '댓글 · 좋아요 · 스크랩'을 더했어요. '투자정보' 탭에는 스크랩한 토론 글을 모아요.
+// (lib/host-posts.ts). 둥지 스크랩은 12/12 석이 요청으로 뺐어요. 칩에 '댓글 · 좋아요 · 스크랩'을 더했어요. '투자정보' 탭에는 스크랩한 토론 글을 모아요.
 // 이 줄들은 DB가 아니라 이 브라우저의 기록이라 다른 기기에서는 보이지 않아요. 둥지 하트는 '내가 누른 것'을 읽는 DB 함수가 없어 넣지 않았어요.
 // 머리 줄 오른쪽의 설정 아이콘(모양만 있던 것)은 12/9 동동 요청으로 뺐어요(그림 파일은 그대로 둠). '프로필 편집'은 그림만 바꿔요(닉네임은 처음 한 번 정해요).
 
@@ -43,9 +42,8 @@ type Tab = "activity" | "invest" | "badge";
 const FOLLOW_KEY = "kiwoot-follow-kimusae";
 const POSTS_KEY = "kiwoot-host-posts";
 type Filter = ActivityFilter | LocalActivity["kind"];
-const SEP = "\u0001";
-// 이 브라우저 기록 세 가지를 글 하나로 읽어요(값이 같으면 같은 글이라 다시 그리지 않아요).
-const localSnapshot = () => [storageGet(POSTS_KEY) ?? "", storageGet(SCRAP_KEY) ?? "", storageGet(SCRAP_AT_KEY) ?? ""].join(SEP);
+// 이 브라우저 기록을 글 하나로 읽어요(값이 같으면 같은 글이라 다시 그리지 않아요).
+const localSnapshot = () => storageGet(POSTS_KEY) ?? "";
 const KIND_NAME = { chat: "채팅", vote: "투표", comment: "댓글", like: "좋아요", scrap: "스크랩" } as const;
 
 function subscribeStorage(cb: () => void) {
@@ -65,45 +63,9 @@ export function ProfileHome() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [tab, setTab] = useState<Tab>("activity");
   const [filter, setFilter] = useState<Filter>("all");
-  const localRaw = useSyncExternalStore(subscribeStorage, localSnapshot, () => SEP + SEP);
-  const [nestTitles, setNestTitles] = useState<Record<number, string>>({});
-  const { posts, scrapIds, scrapAt } = useMemo(() => {
-    const [p, ids, at] = localRaw.split(SEP);
-    let list: number[] = [];
-    try {
-      const raw = JSON.parse(ids || "[]");
-      if (Array.isArray(raw)) list = raw.filter((n): n is number => Number.isInteger(n) && n > 0);
-    } catch {
-      // 못 읽으면 스크랩 없음으로 봐요.
-    }
-    return { posts: parseHostPosts(p), scrapIds: list, scrapAt: parseScrapTimes(at) };
-  }, [localRaw]);
-
-  // 스크랩한 둥지의 제목(둥지 목록과 같은 nests 읽기). 못 읽으면 제목 없이 보여요.
-  useEffect(() => {
-    if (scrapIds.length === 0) return;
-    let live = true;
-    const db = getSupabaseBrowser();
-    if (!db) return;
-    db.from("nests")
-      .select("id, title")
-      .in("id", scrapIds)
-      .then(({ data }) => {
-        if (!live || !Array.isArray(data)) return;
-        const next: Record<number, string> = {};
-        for (const r of data as { id: unknown; title: unknown }[])
-          if (typeof r.id === "number" && typeof r.title === "string") next[r.id] = r.title;
-        setNestTitles(next);
-      });
-    return () => {
-      live = false;
-    };
-  }, [scrapIds]);
-
-  const locals = useMemo(
-    () => localActivities(posts, scrapIds.map((id) => ({ id, title: nestTitles[id] ?? null, at: scrapAt[id] ?? null }))),
-    [posts, scrapIds, scrapAt, nestTitles],
-  );
+  const localRaw = useSyncExternalStore(subscribeStorage, localSnapshot, () => "");
+  const posts = useMemo(() => parseHostPosts(localRaw), [localRaw]);
+  const locals = useMemo(() => localActivities(posts), [posts]);
   const saved = useMemo(() => scrappedPosts(posts), [posts]);
   const [editing, setEditing] = useState(false);
   // 내 모이(DB 변경 41번 my_moi(), 43번부터 모이 받기 + 출석 + 투표 + 내 채팅이 받은 공감(하루 상한)). 41번 전이거나 못 읽으면 전처럼 '받은 모이'예요.

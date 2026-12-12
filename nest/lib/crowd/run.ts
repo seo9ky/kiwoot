@@ -64,7 +64,7 @@ import { CROWD_PERSONAS } from "@/lib/crowd/personas-data";
 // - 폭주 장면: 운영자 화면 단추가 runBurst를 불러요(켜짐과 상관없이 그 둥지 한 번).
 // - 채팅은 실제 이용자와 같은 길이에요: 둥지 지킴이 판정(규칙 → 모델) → post_chat()(문 앞 확인 · 벌점 · 조치) →
 //   가린 뒤의 글만 채널 'nest:<id>'로. 그래서 가린 채팅 · 채팅 금지 · 채팅 정지 · 자동 얼리기가 지금 규칙대로 일어나요.
-// - 투표 · 하트 · 스크랩 · 모이 · 종목방 글은 DB 변경 36번의 crowd_* 함수로 넣어요(가상 이용자의 줄만, 같은 검사).
+// - 투표 · 하트 · 모이 · 종목방 글은 DB 변경 36번의 crowd_* 함수로 넣어요(가상 이용자의 줄만, 같은 검사).
 // - 12/10(DB 변경 37번): 들어와 있는 가상 이용자는 crowd_seen(), 고치기는 edit_chat()(판정을 다시 해요), 지우기는
 //   crowd_delete_chat(), 하트 거두기는 crowd_unlike(). 닫힌 둥지의 하트도 바퀴마다 몇 개를 움직여요.
 // - 채팅 원문은 밖으로 보내지 않아요. 판정은 우리 판정 함수(KEEPER_ENDPOINT_URL)와 규칙으로만 해요.
@@ -89,7 +89,6 @@ export type TickSummary = {
   hidden: number;
   votes: number;
   likes: number;
-  scraps: number;
   feeds: number;
   rooms: number;
   /** 12/10: 들어와 있는 가상 이용자(둥지마다 더한 수) · 고친 글 · 지운 글 · 거둔 하트 */
@@ -498,7 +497,6 @@ export async function runTick(admin: Admin): Promise<TickResult> {
     hidden: 0,
     votes: 0,
     likes: 0,
-    scraps: 0,
     feeds: 0,
     rooms: 0,
     seen: 0,
@@ -614,9 +612,6 @@ async function runAction(
       return;
     case "like":
       if (await crowdRpc(admin, "crowd_like", { nest_id: a.nestId, user_id: a.userId })) summary.likes += 1;
-      return;
-    case "scrap":
-      if (await crowdRpc(admin, "crowd_scrap", { nest_id: a.nestId, user_id: a.userId })) summary.scraps += 1;
       return;
     case "feed":
       if (await crowdRpc(admin, "crowd_feed", { message_id: a.messageId, user_id: a.userId })) summary.feeds += 1;

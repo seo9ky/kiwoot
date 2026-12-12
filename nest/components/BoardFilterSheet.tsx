@@ -295,10 +295,10 @@ function MainSheet({
       onApply={onApply}
     >
       <ToggleRow
-        title="스크랩한 둥지만"
-        sub="책갈피를 눌러 둔 둥지"
-        on={draft.scrapOnly}
-        onChange={(v) => setDraft({ ...draft, scrapOnly: v })}
+        title="좋아요한 둥지만"
+        sub="하트를 눌러 둔 둥지"
+        on={draft.likedOnly}
+        onChange={(v) => setDraft({ ...draft, likedOnly: v })}
       />
       <ToggleRow
         title="참여한 둥지만"

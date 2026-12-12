@@ -153,7 +153,7 @@ export function FollowToggle({ name }: { name: string }) {
   // 서버에서는 모르니 '팔로우'로 그려요.
   const raw = useSyncExternalStore(subscribeFollow, followRaw, () => "");
   const on = raw.split("\n").includes(name);
-  // 누를 때마다 화면 아래에 안내가 2초 떠요(12/10 석이 요청, 둥지 게시물의 스크랩 · 하트 알림과 같은 모양).
+  // 누를 때마다 화면 아래에 안내가 2초 떠요(12/10 석이 요청, 둥지 게시물의 하트 알림과 같은 모양).
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;

@@ -13,8 +13,6 @@ const RAW = {
   closed: false,
   likes: 12,
   liked: true,
-  scraps: "3",
-  scrapped: false,
   chats: 40,
   feeds: 9,
   crowd_recent: 5,
@@ -31,7 +29,6 @@ test("DB 답을 화면 모양으로 읽어요", () => {
   assert.equal(s.nestId, 7);
   assert.equal(s.likes, 12);
   assert.equal(s.liked, true);
-  assert.equal(s.scraps, 3);
   assert.equal(s.crowdRecent, 5);
   assert.deepEqual(s.tally, [
     { stockId: "005930", mine: "up", up: 4, down: 2, held: 1 },

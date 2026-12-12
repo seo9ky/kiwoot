@@ -22,11 +22,10 @@ import {
   passesFilter,
   type BoardFilter,
 } from "@/lib/board-filter";
-import { readJoined, readScraps, setScrap } from "@/lib/marks";
-import { saveScrap } from "@/lib/scrap-db";
+import { readJoined } from "@/lib/marks";
 import { ensureSignedIn, getSupabaseBrowser } from "@/lib/supabase-browser";
 
-// 08 둥지 보관함이 쓰는 것: 검색 · 조회 조건 · 스크랩(표시는 이 브라우저에, 12/10부터 DB에도 남기고 수는 DB가 세요).
+// 08 둥지 보관함이 쓰는 것: 검색 · 조회 조건 · 하트(좋아요, DB가 세요). 스크랩은 12/12 석이 요청으로 뺐어요.
 export type BoardEntry = {
   id: number;
   open: boolean;
@@ -34,26 +33,22 @@ export type BoardEntry = {
   keys: string; // 검색할 글: 나라 이름, 섹터, 제목, '열린' · '닫힌'(날짜는 day로 따로 맞춰요)
   sectorNames: string[];
   day: string; // 둥지가 열린 날(서울 날짜 "2026-12-06")
-  scraps?: number | null; // DB가 센 스크랩 수(nest_scrap_many). 못 읽으면 null이라 빼요
   likes?: number | null; // DB가 센 하트 수(nest_like_many). 못 읽으면 null이라 빼요
   card: ReactNode;
 };
 
+const NO_LIKES: ReadonlySet<number> = new Set();
 const LIKE_FAIL = "하트를 누르지 못했어요. 잠시 뒤 다시 해 주세요.";
 
 export function useBoard(entries: BoardEntry[]) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
   const [sheet, setSheet] = useState<SheetPage | null>(null);
-  const [scraps, setScraps] = useState<Set<number>>(new Set());
   const [joined, setJoined] = useState<Set<number>>(new Set());
-  // 책갈피를 누른 뒤 DB(set_nest_scrap)가 돌려준 스크랩 수. 없으면 서버가 미리 읽은 수(entry.scraps)를 써요.
-  const [scrapCounts, setScrapCounts] = useState<Record<number, number>>({});
-  const scrapSeq = useRef<Record<number, number>>({});
   const filterButton = useRef<HTMLButtonElement>(null);
   const [myLikes, setMyLikes] = useMyLikes(entries);
   const likeBusy = useRef<Set<number>>(new Set());
-  // 카드의 하트 · 책갈피를 누르면 화면 아래에 알림이 2초 떠요(12/10 석이 요청, 둥지 게시물 PostActions와 같은 글 · 모양).
+  // 카드의 하트를 누르면 화면 아래에 알림이 2초 떠요(12/10 석이 요청, 둥지 게시물 PostActions와 같은 글 · 모양).
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -61,10 +56,9 @@ export function useBoard(entries: BoardEntry[]) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // 스크랩 · 참여 표시는 이 브라우저에만 있어요(lib/marks.ts).
+  // 참여 표시는 이 브라우저에만 있어요(lib/marks.ts).
   useEffect(() => {
     const t = setTimeout(() => {
-      setScraps(new Set(readScraps()));
       setJoined(new Set(readJoined()));
     }, 0);
     return () => clearTimeout(t);
@@ -79,9 +73,10 @@ export function useBoard(entries: BoardEntry[]) {
   const shown = entries.filter(
     (e) =>
       // 열린 둥지도 늘 보여요(12/12 석이 요청). 맨 앞에 최근에 연 순서로, 카드에 '열린 둥지' 꼬리표가 붙어요.
-      // 전에는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 열린 둥지만 보였어요(12/9 동동 요청).
+      // '좋아요한 둥지만'(12/12 석이 요청, 전에는 스크랩한 둥지만)은 DB가 알려 준 내 하트(nest_like_many의 mine)로 골라요.
+      // 이 브라우저에 로그인이 없으면 누른 하트가 없어 빈 목록이에요.
       matchesSearch(e, terms) &&
-      passesFilter(e, filter, { scraps, joined }),
+      passesFilter(e, filter, { liked: myLikes?.mine ?? NO_LIKES, joined }),
   );
   const active = filterCount(filter);
 
@@ -95,22 +90,7 @@ export function useBoard(entries: BoardEntry[]) {
     openSheet: (page: SheetPage = "main") => setSheet(page),
     closeSheet,
     filterButton,
-    scraps,
     toast,
-    toggleScrap: (id: number) => {
-      const on = !scraps.has(id);
-      setScraps(new Set(setScrap(scraps, id, on)));
-      setToast(on ? "스크랩했어요. 둥지 목록에서 모아 볼 수 있어요." : "스크랩을 취소했어요.");
-      // DB에도 남겨요. 마지막으로 누른 것의 답만 수에 써요. 못 남기면 수는 그대로예요.
-      const seq = (scrapSeq.current[id] ?? 0) + 1;
-      scrapSeq.current[id] = seq;
-      void saveScrap(id, on).then((res) => {
-        if (res.ok && scrapSeq.current[id] === seq)
-          setScrapCounts((prev) => ({ ...prev, [id]: res.scraps }));
-      });
-    },
-    scrapCount: (entry: BoardEntry): number | null =>
-      scrapCounts[entry.id] ?? entry.scraps ?? null,
     shown,
     active,
     searching: terms.length > 0 || active > 0,
@@ -220,14 +200,14 @@ function useMyLikes(
 
 export type Board = ReturnType<typeof useBoard>;
 
-// 빈 목록 문구. 08은 열린 · 닫힌 둥지가 함께 나와서(12/12) '열린' · '닫힌'을 붙이지 않아요. 스크랩만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
+// 빈 목록 문구. 08은 열린 · 닫힌 둥지가 함께 나와서(12/12) '열린' · '닫힌'을 붙이지 않아요. 좋아요만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
 export function emptyText(board: Board, plain: string): string {
   const { filter, terms, active } = board;
-  const others = terms.length > 0 || active - Number(filter.scrapOnly) > 0;
-  if (filter.scrapOnly)
+  const others = terms.length > 0 || active - Number(filter.likedOnly) > 0;
+  if (filter.likedOnly)
     return others
-      ? "조건에 맞는 스크랩한 둥지가 없어요."
-      : "스크랩한 둥지가 없어요.";
+      ? "조건에 맞는 좋아요한 둥지가 없어요."
+      : "좋아요한 둥지가 없어요.";
   return others ? "조건에 맞는 둥지가 없어요." : plain;
 }
 

@@ -15,8 +15,6 @@ export type LiveStats = {
   closed: boolean;
   likes: number;
   liked: boolean;
-  scraps: number;
-  scrapped: boolean;
   chats: number;
   feeds: number;
   crowdRecent: number; // 최근 5분 안에 이 둥지에서 활동한 가상 이용자 수
@@ -34,14 +32,12 @@ export function toLiveStats(data: unknown): LiveStats | null {
   const d = data as Record<string, unknown>;
   const nestId = num(d.nest_id);
   const likes = num(d.likes);
-  const scraps = num(d.scraps);
   const chats = num(d.chats);
   const feeds = num(d.feeds);
   const crowdRecent = num(d.crowd_recent);
   if (
     nestId === null ||
     likes === null ||
-    scraps === null ||
     chats === null ||
     feeds === null ||
     crowdRecent === null
@@ -67,8 +63,6 @@ export function toLiveStats(data: unknown): LiveStats | null {
     closed: d.closed === true,
     likes,
     liked: d.liked === true,
-    scraps,
-    scrapped: d.scrapped === true,
     chats,
     feeds,
     crowdRecent,

@@ -79,7 +79,7 @@ export function sectorSummary(selected: string[]): string | null {
 }
 
 export type BoardFilter = {
-  scrapOnly: boolean; // 스크랩한(책갈피) 둥지만(13)
+  likedOnly: boolean; // 하트(좋아요)를 누른 둥지만(13, 12/12 석이 요청. 전에는 스크랩한 둥지만)
   joinedOnly: boolean; // 이 브라우저에서 투표하거나 채팅을 쓰거나 모이를 준 둥지만
   sectors: string[]; // 고른 섹터가 모두 든 둥지(교집합, 12/10 석이 요청. 전에는 하나라도 든 둥지)
   dayFrom: string | null; // 이 날부터(서울 날짜, 그날 포함)
@@ -87,7 +87,7 @@ export type BoardFilter = {
 };
 
 export const NO_FILTER: BoardFilter = {
-  scrapOnly: false,
+  likedOnly: false,
   joinedOnly: false,
   sectors: [],
   dayFrom: null,
@@ -96,7 +96,7 @@ export const NO_FILTER: BoardFilter = {
 
 export function filterCount(f: BoardFilter): number {
   return (
-    Number(f.scrapOnly) +
+    Number(f.likedOnly) +
     Number(f.joinedOnly) +
     Number(f.sectors.length > 0) +
     Number(f.dayFrom !== null)
@@ -106,9 +106,9 @@ export function filterCount(f: BoardFilter): number {
 export function passesFilter(
   nest: { id: number; sectorNames: string[]; day: string },
   f: BoardFilter,
-  marks: { scraps: ReadonlySet<number>; joined: ReadonlySet<number> },
+  marks: { liked: ReadonlySet<number>; joined: ReadonlySet<number> },
 ): boolean {
-  if (f.scrapOnly && !marks.scraps.has(nest.id)) return false;
+  if (f.likedOnly && !marks.liked.has(nest.id)) return false;
   if (f.joinedOnly && !marks.joined.has(nest.id)) return false;
   if (
     f.sectors.length > 0 &&
