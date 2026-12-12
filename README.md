@@ -89,20 +89,3 @@ kiwoot/
 ```
 
 섹터와 종목은 [`report/data/reference/`](report/data/reference/)의 섹터 DB(섹터 62개, 종목 1,505개)에서만 가져와요.
-
-## 내 컴퓨터에서 보기
-
-```bash
-cd nest
-npm install
-npm run dev
-```
-
-http://localhost:3000 에서 열려요(Node.js 22). DB를 읽으려면 `nest/.env.local`에 공개 값이 있어야 해요. 검사, 둥지 리포트 실행, 환경 변수는 [개발 환경 준비](docs/setup.md)에 있어요.
-
-## 함께 일하는 방식
-
-- 사람과 Claude Code가 같이 지키는 약속은 [`CLAUDE.md`](CLAUDE.md)에 있어요. 폴더마다 하나씩 더 있어요.
-- 정해진 것과 아직 안 정해진 것은 [`docs/decisions.md`](docs/decisions.md)에 적어요.
-- 작업마다 새 가지에서 일하고 PR로 합쳐요. 키·토큰·비밀번호는 코드, 문서, 이슈 어디에도 적지 않아요.
-- 버그나 이상한 동작은 [이슈](https://github.com/seo9ky/kiwoot/issues/new/choose)로 남겨 주세요. 키, 권한, DB 적용은 관리자에게 직접 말해요.
