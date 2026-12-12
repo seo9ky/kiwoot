@@ -94,6 +94,7 @@ export type TickSummary = {
   rooms: number;
   /** 12/10: 들어와 있는 가상 이용자(둥지마다 더한 수) · 고친 글 · 지운 글 · 거둔 하트 */
   seen?: number;
+  viewed?: number;
   edits?: number;
   deletes?: number;
   unlikes?: number;
@@ -594,6 +595,12 @@ async function runAction(
     case "seen": {
       const { data, error } = await admin.rpc("crowd_seen", { p_nest_id: a.nestId, p_user_ids: a.userIds });
       if (!error) summary.seen = (summary.seen ?? 0) + Number(data ?? 0);
+      return;
+    }
+    case "view": {
+      // 들렀다 간 가상 이용자를 조회수에만 남겨요(DB 변경 52번 crowd_viewed). 52번 전이면 오류를 건너뛰어요
+      const { data, error } = await admin.rpc("crowd_viewed", { p_nest_id: a.nestId, p_user_ids: a.userIds });
+      if (!error) summary.viewed = (summary.viewed ?? 0) + Number(data ?? 0);
       return;
     }
     case "unlike": {

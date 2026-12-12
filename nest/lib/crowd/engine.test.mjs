@@ -27,6 +27,7 @@ import {
   lateOnly,
   openingAt,
   rosterOf,
+  visitorsOf,
 } from "./engine.ts";
 import {
   BURST_REPEAT_LINES,
@@ -134,15 +135,15 @@ test("닫힌(닫히는 시각이 지난) 둥지에는 아무것도 하지 않아
   assert.equal(tick([nestOf(11, { closesIn: -MIN })]).length, 0);
 });
 
-test("빈도는 기획서 4절 범위예요: 채팅 1분 2~6줄(2시간 안 1.5배), 투표 1~4표", () => {
+test("빈도(12/12 가안): 채팅 1분 0.06~0.16줄(처음 10분 15배 · 2시간 2.5배), 투표 0.3~1표", () => {
   const counts = { chat: 0, vote: 0, like: 0, scrap: 0 };
   const rounds = 200;
   for (let m = 0; m < rounds; m++)
     for (const a of planTick({ now: NOW + m * MIN, nests: [nestOf(11, { openedAgo: 5 * HOUR })], users: USERS, recent: [], scale: 1, book: BOOK }))
       if (a.kind in counts) counts[a.kind] += 1;
   const per = (k) => counts[k] / rounds;
-  assert.ok(per("chat") >= 2 && per("chat") <= 6, `채팅 ${per("chat")}`);
-  assert.ok(per("vote") >= 1 && per("vote") <= 4, `투표 ${per("vote")}`);
+  assert.ok(per("chat") >= ENGINE.chatPerMin[0] * 0.7 && per("chat") <= ENGINE.chatPerMin[1] * 1.3, `채팅 ${per("chat")}`);
+  assert.ok(per("vote") >= ENGINE.votePerMin[0] * 0.7 && per("vote") <= ENGINE.votePerMin[1] * 1.3, `투표 ${per("vote")}`);
   assert.ok(per("like") * 10 >= 1 && per("like") * 10 <= 5, `하트(10분) ${per("like") * 10}`);
   assert.ok(per("scrap") * 10 <= 3, `스크랩(10분) ${per("scrap") * 10}`);
 });
@@ -274,7 +275,7 @@ test("들어와 있는 사람은 무리 안에서 분마다 조금씩 바뀌고,
   const roster = rosterOf(12, USERS);
   const a = presenceOf(12, roster, 29_000_000);
   const b = presenceOf(12, roster, 29_000_001);
-  assert.ok(a.length > roster.length * 0.2 && a.length <= roster.length);
+  assert.ok(a.length > 0 && a.length < roster.length * 0.3, `들어와 있는 사람 ${a.length}/${roster.length}`);
   const same = a.filter((u) => b.includes(u)).length;
   assert.ok(same > a.length * 0.7, "한 분 사이에 대부분 그대로");
   const seen = tick([nestOf(12)], { book: FULL }).filter((x) => x.kind === "seen");
@@ -435,12 +436,10 @@ test("보통 바퀴의 채팅은 몰렸다 끊기고, 일상 글 · 버릇 · �
   let casual = 0;
   let typo = 0;
   let close = 0;
-  for (let m = 0; m < 240; m++) {
-    const acts = planTick({ now: NOW + m * MIN, nests, users: USERS, recent: [], scale: 1, book: REAL });
-    for (const n of nests) {
-      const at = acts.filter((a) => a.kind === "chat" && a.nestId === n.id && !FLAGGED_TEXTS.has(a.body)).map((a) => a.at).sort((x, y) => x - y);
-      for (let k = 1; k < at.length; k++) if (at[k] - at[k - 1] < 5_000) close += 1;
-    }
+  let pairs = 0;
+  // 12/12: 1분에 0.1줄 안팎이라 세기 3으로 길게 돌리고, 두 줄 넘게 나온 바퀴에서만 붙은 짝을 세요
+  for (let m = 0; m < 600; m++) {
+    const acts = planTick({ now: NOW + m * MIN, nests, users: USERS, recent: [], scale: 3, book: REAL });
     for (const a of acts) {
       if (a.kind !== "chat" || FLAGGED_TEXTS.has(a.body)) continue;
       chats += 1;
@@ -452,7 +451,19 @@ test("보통 바퀴의 채팅은 몰렸다 끊기고, 일상 글 · 버릇 · �
   assert.ok(casual > 0, "일상 글");
   assert.ok(typo / chats > 0.02 && typo / chats < 0.07, `오타 몫 ${typo / chats}`);
   // 고르게 흩으면 50초에 4줄일 때 5초 안에 붙는 짝은 드물어요. 몰리면 많아요.
-  assert.ok(close / chats > 0.35, `붙은 짝 ${close / chats}`);
+  // 몰림은 한 바퀴에 여러 줄이 나오는 때(발언 직후 10분)에 봐요. 12/12부터 보통 때는 한 바퀴에 0~1줄이에요
+  const fresh = [nestOf(31, { openedAgo: 0 }), nestOf(32, { openedAgo: 0 }), nestOf(33, { openedAgo: 0 })];
+  for (let m = 0; m < 10; m++) {
+    const acts = planTick({ now: NOW + m * MIN, nests: fresh, users: USERS, recent: [], scale: 3, book: REAL });
+    for (const n of fresh) {
+      const at = acts.filter((a) => a.kind === "chat" && a.nestId === n.id && !FLAGGED_TEXTS.has(a.body)).map((a) => a.at).sort((x, y) => x - y);
+      for (let k = 1; k < at.length; k++) {
+        pairs += 1;
+        if (at[k] - at[k - 1] < 5_000) close += 1;
+      }
+    }
+  }
+  assert.ok(pairs >= 10 && close / pairs > 0.35, `붙은 짝 ${close}/${pairs}`);
 });
 
 test("오타 낸 글은 몇 초 뒤 자판 글자를 떼어 고치고, 지운 글 일부는 같은 글로 다시 올려요", () => {
@@ -512,8 +523,8 @@ test("관심 종목 이름이 든 글은 그 종목에 관심 있는 사람이 �
   const talk = nest.stocks.slice(0, ENGINE.talkStocks).map((s) => fillCrowdLine("{stock}", { stock: s.name }));
   let named = 0;
   let fans = 0;
-  for (let m = 0; m < 300; m++)
-    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 1, book: REAL })) {
+  for (let m = 0; m < 600; m++)
+    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 3, book: REAL })) {
       if (a.kind !== "chat") continue;
       const k = talk.findIndex((n) => a.body.includes(n));
       if (k < 0) continue;
@@ -542,8 +553,8 @@ test("사람마다 말하는 방식(존댓말 · 반말 · 혼잣말)이 정해�
   };
   const inPool = (pool, body) => [...pool].some((t) => core(body).includes(t));
   const seen = { polite: 0, banmal: 0, self: 0 };
-  for (let m = 0; m < 120; m++)
-    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 1, book: TALKY })) {
+  for (let m = 0; m < 600; m++)
+    for (const a of planTick({ now: NOW + m * MIN, nests: [nest], users: USERS, recent: [], scale: 3, book: TALKY })) {
       if (a.kind !== "chat" || FLAGGED_TEXTS.has(a.body)) continue;
       assert.equal(applyRules(a.body).state, "shown", a.body);
       const reg = personaOf(a.userId, TALKY).register;
@@ -708,7 +719,7 @@ test("발언 직후: 사람은 조금씩 들어오고, 채팅은 열자마자 �
       }
     }
   }
-  assert.ok(early3 >= 7, `처음 3분 ${early3}줄`);
+  assert.ok(early3 >= 4, `처음 3분 ${early3}줄`); // 12/12: 하루 줄 수를 줄여 기대값도 7 → 4
   assert.ok(threadSeen, "두 번째 분의 발언 직후 대화");
 });
 
@@ -748,4 +759,25 @@ test("발언 직후 10분 계획에 똑같은 글이 두 번 나오지 않아요
     const dup = bodies.filter((b, i) => bodies.indexOf(b) !== i);
     assert.equal(dup.length, 0, dup.join(" / "));
   }
+});
+
+test("들른 사람(조회수)은 늘 지금 들어와 있는 사람보다 많고, 시간이 갈수록 늘어 무리 전체가 돼요(12/12)", () => {
+  for (const id of [11, 12, 13, 14, 15]) {
+    const roster = rosterOf(id, USERS);
+    const base = 29_000_000;
+    for (const m of [2, 5, 30, 120, 600]) {
+      const present = presenceOf(id, roster, base + m, undefined, (base) * 60_000);
+      const seen = visitorsOf(id, roster, m);
+      assert.ok(seen.length > present.length, `둥지 ${id} ${m}분: 조회 ${seen.length} · 지금 ${present.length}`);
+    }
+    assert.ok(visitorsOf(id, roster, 30).length <= visitorsOf(id, roster, 600).length);
+    assert.ok(visitorsOf(id, roster, 1440).length > roster.length * 0.9);
+  }
+});
+
+test("엔진은 바퀴마다 들른 사람을 view로 남기고, 그 사람들은 둥지 무리 안에 있어요(12/12)", () => {
+  const roster = new Set(rosterOf(12, USERS));
+  const views = tick([nestOf(12)], { book: FULL }).filter((x) => x.kind === "view");
+  assert.ok(views.length <= 1);
+  for (const v of views) for (const u of v.userIds) assert.ok(roster.has(u));
 });
