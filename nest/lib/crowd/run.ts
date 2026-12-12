@@ -8,6 +8,7 @@ import {
   callJudge,
   JUDGE_WAIT_MS,
   judgeConfigured,
+  warmJudge,
   type JudgeAnswer,
 } from "@/lib/keeper/judge";
 import { judgeText, verdict } from "@/lib/keeper/verdict";
@@ -512,10 +513,14 @@ export async function runTick(admin: Admin): Promise<TickResult> {
   const sceneBroken = new Set<number>();
   const posted: RecentChat[] = [];
   const sent: SentLog = new Map();
+  // 채팅 · 고치기가 있는 바퀴는 판정 함수를 먼저 깨우고, 깨어난 뒤에 판정을 불러요(쉬다가 처음 부르면 0.3초를 넘겨요).
+  const judging = actions.some((a) => a.kind === "chat" || a.kind === "edit");
+  const warm = judging ? warmJudge() : Promise.resolve();
 
   await Promise.all(
     actions.map(async (a) => {
       await sleepUntil(a.at);
+      if (a.kind === "chat" || a.kind === "edit") await warm;
       try {
         await runAction(admin, a, summary, paused, posted, sent, sceneBroken);
       } catch {
@@ -660,9 +665,12 @@ export async function runBurst(admin: Admin, nestId: number): Promise<BurstResul
     frozen: false,
   };
   const posted: RecentChat[] = [];
+  // 판정 함수를 먼저 깨워요(runTick과 같은 까닭).
+  const warm = chats.length > 0 ? warmJudge() : Promise.resolve();
   await Promise.all(
     chats.map(async (c) => {
       await sleepUntil(c.at);
+      await warm;
       if (summary.frozen) return;
       const out = await postCrowdChat(admin, c.nestId, c.userId, c.body).catch(
         () => ({ ok: false, code: "error" }) as const,
