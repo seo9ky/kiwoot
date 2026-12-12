@@ -22,8 +22,10 @@
 
 넣는 모양: source='policy_kr'(화면의 출처 이름 '정책브리핑'을 같이 써요), source_ref='press-<newsId>'
            (정책뉴스 번호와 섞이지 않게), speaker=부처 이름, actor='kr_gov', 원문=제목 + 앞부분.
-           게시 시각: 목록에는 날짜만 있어요. 오늘 글은 가져온 시각으로 둬요(watch가 30분마다 불러서 30분 안쪽 오차).
-           지난날 글은 그날 09:00(한국시간)으로 둬요(추정).
+           게시 시각(12/12): 목록에는 날짜만 있어서, 새로 넣을 글은 본문 화면의 'datePublished'(초까지)를 써요.
+           목록의 날짜와 같은 날(한국시간)이고 지금보다 앞일 때만 믿어요. 못 읽으면 전처럼 오늘 글은 가져온 시각,
+           지난날 글은 그날 09:00(한국시간, 추정)으로 둬요. 12/11 저녁 맥이 잠든 사이 18시에 올라온 글 세 건이
+           다음 날 '09:00'으로 들어가 24시간이 지난 글로 보여 둥지가 열리지 않은 일이 있었어요.
 
 쓰는 법 (저장소 맨 위에서, 키를 받은 관리자 컴퓨터. 이 수집기는 키가 없어도 되지만 DB에 넣을 때 .env를 읽어요)
     uv run python -m report.collect.press_kr --dry-run           건수만(DB에 안 넣음)
@@ -86,6 +88,7 @@ _ANY_TAG = re.compile(r"<[^>]+>")
 _SENTENCE_END = ".?!。”’\"'」』)]>:;"
 _CUT_END = re.compile(r"(\.{3,}|…)\s*$")
 
+_PUBLISHED = re.compile(r'"datePublished"\s*:\s*"([^"]+)"')  # 본문 화면 머리의 구조화 정보(12/12 화면 기준)
 _NEWS_ID = re.compile(r"pressReleaseView\.do\?[^\"']*newsId=(\d+)")
 _DATE = re.compile(r"(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})")
 
@@ -217,6 +220,30 @@ def published_for(day: dt.date, now: dt.datetime) -> dt.datetime:
     return dt.datetime(day.year, day.month, day.day, PAST_HOUR, tzinfo=KST)
 
 
+def view_published(view: Optional[str], day: Optional[dt.date], now: dt.datetime) -> Optional[dt.datetime]:
+    """본문 화면의 게시 시각(datePublished). 목록의 날짜와 같은 날(한국시간)이고 지금보다 앞일 때만, 아니면 None."""
+    m = _PUBLISHED.search(view or "")
+    if not m:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(m.group(1).strip())
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=KST)
+    if t > now or (day is not None and t.astimezone(KST).date() != day):
+        return None
+    return t
+
+
+def get_view(fetch: Fetch, news_id: str) -> Optional[str]:
+    """본문 화면 HTML. 받지 못하면 None."""
+    try:
+        return get_ok(fetch, f"{VIEW_URL}?newsId={news_id}", HEADERS).body.decode("utf-8", errors="replace")
+    except (RuntimeError, OSError, ValueError):
+        return None
+
+
 def page_paragraphs(page_html: str) -> List[str]:
     """문서 보기의 한 쪽 HTML → 문단 글자 목록(글자는 그대로, 빈 문단은 뺌)."""
     out = []
@@ -273,10 +300,15 @@ def trim_body(paras: List[str], lead: str, title: str = "") -> List[str]:
     return paras[last + 1:]
 
 
-def fetch_body(fetch: Fetch, news_id: str, lead: str = "", title: str = "") -> Optional[str]:
-    """보도자료 한 건의 본문 글자. 받지 못하면 None(부르는 쪽이 목록의 앞부분을 써요)."""
+def fetch_body(fetch: Fetch, news_id: str, lead: str = "", title: str = "",
+               view: Optional[str] = None) -> Optional[str]:
+    """보도자료 한 건의 본문 글자. 받지 못하면 None(부르는 쪽이 목록의 앞부분을 써요).
+
+    view: 이미 받은 본문 화면 HTML(없으면 여기서 받아요).
+    """
     try:
-        view = get_ok(fetch, f"{VIEW_URL}?newsId={news_id}", HEADERS).body.decode("utf-8", errors="replace")
+        if view is None:
+            view = get_ok(fetch, f"{VIEW_URL}?newsId={news_id}", HEADERS).body.decode("utf-8", errors="replace")
         m = _VIEWER.search(view)
         if not m:
             return None
@@ -312,11 +344,13 @@ def is_cut(text: str) -> bool:
     return bool(_CUT_END.search(text or ""))
 
 
-def to_statement(item: Dict[str, str], now: dt.datetime, body: Optional[str] = None) -> Optional[dict]:
+def to_statement(item: Dict[str, str], now: dt.datetime, body: Optional[str] = None,
+                 published: Optional[dt.datetime] = None) -> Optional[dict]:
+    """published: 본문 화면에서 읽은 게시 시각(없으면 published_for의 추정)."""
     day = parse_date(item.get("date", ""))
     if day is None or not item.get("title"):
         return None
-    published = published_for(day, now)
+    published = published or published_for(day, now)
     if body:
         text = with_title(item["title"], body)
     else:
@@ -359,15 +393,22 @@ def collect(fetch: Fetch, sink, start: Optional[dt.date], log: Callable[[str], N
         # 이미 DB에 있는 글은 본문을 다시 받지 않아요(넣기는 '있으면 건너뛰기'라 어차피 안 바뀌어요).
         known = sink.known_refs("statements", SOURCE, [REF_PREFIX + i["news_id"] for i in items]) \
             if hasattr(sink, "known_refs") else set()
-        rows, full = [], 0
+        rows, full, timed = [], 0, 0
         for i in items:
-            body = None if REF_PREFIX + i["news_id"] in known else fetch_body(fetch, i["news_id"], i.get("lead", ""), i.get("title", ""))
+            body = published = None
+            if REF_PREFIX + i["news_id"] not in known:
+                view = get_view(fetch, i["news_id"])
+                if view is not None:
+                    body = fetch_body(fetch, i["news_id"], i.get("lead", ""), i.get("title", ""), view=view)
+                    published = view_published(view, parse_date(i.get("date", "")), now)
             full += 1 if body else 0
-            row = to_statement(i, now, body)
+            timed += 1 if published else 0
+            row = to_statement(i, now, body, published)
             if row:
                 rows.append(row)
         added = sink.insert("statements", rows)
-        log(f"{start}~{today} {name}: 받은 글 {len(items)}개, 넣을 글 {len(rows)}개(본문 받음 {full}개), 넣음 {added}개")
+        log(f"{start}~{today} {name}: 받은 글 {len(items)}개, 넣을 글 {len(rows)}개"
+            f"(본문 받음 {full}개 · 게시 시각 받음 {timed}개), 넣음 {added}개")
         total += added
     return total
 
