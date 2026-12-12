@@ -36,13 +36,15 @@ const MINUTE = 60_000;
 export const ENGINE = {
   /** 한 바퀴(예약 실행 1분)에 활동을 흩는 시간. 함수 한도(60초) 안에 끝나게 */
   windowMs: 50_000,
-  /** 둥지마다 1분에 채팅 줄 수(기획서 4절 2~6) */
-  chatPerMin: [2, 6] as const,
+  /** 둥지마다 1분에 채팅 줄 수. 12/12 석이 요청(가안): 숫자가 자연스럽게, 채팅 · 모이 수가 조회수보다 과하게 많지 않게.
+   *  예전 2~6줄이면 둥지 하나에 하루 3,000줄이 넘어 조회수(150쯤)의 20배였어요. 지금 어림은 하루 150~250줄로 조회수와 비슷해요
+   *  (처음 10분 openBoost배, 2시간 earlyBoost배, 서울 새벽은 들어와 있는 사람이 적어요). */
+  chatPerMin: [0.06, 0.16] as const,
   /** 발언 직후(12/11 석이 요청, 가안): 새 둥지는 처음 10분이 가장 붐벼요(채팅 · 투표 openBoost배).
    *  사람은 무리의 arriveFloor 몫에서 시작해 10분 동안 다 들어와요. 이 10분의 글은 '발언 직후 글'(book.opening)에서 먼저 골라요.
    *  전에는 처음 30분을 0.25배에서 천천히 늘려, 사람 수는 많은데 채팅이 거의 없어 보였어요. */
   openMs: 10 * MINUTE,
-  openBoost: 2,
+  openBoost: 15,
   arriveFloor: 0.15,
   /** 처음 몇 분은 '발언 직후 글'만, 그 뒤 openMs까지는 이 몫만큼 섞어요 */
   openOnlyMin: 3,
@@ -51,16 +53,16 @@ export const ENGINE = {
   openStride: 5,
   /** 연 지 2시간 안에는 채팅 · 투표를 더 많이 */
   earlyMs: 120 * MINUTE,
-  earlyBoost: 1.5,
+  earlyBoost: 2.5,
   /** 둥지마다 1분에 투표 수(기획서 4절 1~4). 시가총액 k번째(0부터) 종목의 몫은 voteDecay / (voteDecay + k) */
-  votePerMin: [1, 4] as const,
+  votePerMin: [0.3, 1] as const,
   voteDecay: 3,
   /** 둥지마다 1분에 하트 · 스크랩 평균(기획서 4절 10분에 1~5 · 0~3) */
   heartPerMin: 0.3,
   scrapPerMin: 0.15,
   /** 가상 채팅 가운데 모이를 받는 글의 몫 · 한 글의 모이 위 끝(기획서 4절 '약 20%가 1~5개') */
-  feedShare: 0.3,
-  feedMax: 6,
+  feedShare: 0.1,
+  feedMax: 3,
   /** 글이 올라온 뒤 모이가 오는 때(이 사이에 흩어요) · 기억하는 시간 */
   feedDelayMs: [10_000, 8 * MINUTE] as const,
   feedMemoryMs: 10 * MINUTE,
@@ -83,10 +85,17 @@ export const ENGINE = {
   /** 같은 가상 이용자의 채팅 사이(DB post_chat의 '1초에 1건'보다 넉넉히) */
   sameUserGapMs: 1_500,
   /** 둥지마다 가상 참여자 무리(12/10 석이 요청 50~200명) */
-  roster: [50, 200] as const,
-  /** 무리 가운데 채팅방에 들어와 있는 몫(둥지마다 이 사이) · 한 사람이 들어왔다 나가는 단위(분) */
-  presentShare: [0.45, 0.8] as const,
+  roster: [120, 260] as const,
+  /** 무리 가운데 채팅방에 들어와 있는 몫(둥지마다 이 사이) · 한 사람이 들어왔다 나가는 단위(분).
+   *  12/12(가안): 지금 보는 사람은 조회수보다 훨씬 적어요. 예전 0.45~0.8이면 들어와 있는 사람이 조회수와 거의 같았어요 */
+  presentShare: [0.05, 0.12] as const,
   sessionMin: [6, 20] as const,
+  /** 들렀다 간 사람(12/12 석이 요청, 가안): 무리는 24시간 동안 모두 한 번씩 둥지를 봐요(조회수). 들르는 때는 사람마다 늘 같고,
+   *  visitBurst 몫은 열린 뒤 visitBurstMin분 안에(발언 직후 몰림), 나머지는 평균 visitTauMin분의 지수 분포로 흩어요.
+   *  들렀다 간 사람은 조회수에만 들어가고, 지금 보는 사람 수에는 들어가지 않아요(DB crowd_viewed, DB 변경 52번). */
+  visitBurst: 0.35,
+  visitBurstMin: 10,
+  visitTauMin: 480,
   /** 서울 새벽(0~7시)에는 들어와 있는 몫을 이만큼 줄여요 */
   nightFactor: 0.6,
   /** 한 바퀴에 둥지마다 채팅 위 끝(글 순번 칸). 둥지 하나의 24시간 글 수 = 1440 × 이 값 이하 */
@@ -280,6 +289,7 @@ export type EngineAction =
   | { kind: "feed"; at: number; nestId: number; messageId: number; userId: string }
   | { kind: "room"; at: number; nestId: number; stockId: string; userId: string; body: string }
   | { kind: "seen"; at: number; nestId: number; userIds: string[] }
+  | { kind: "view"; at: number; nestId: number; userIds: string[] }
   | { kind: "unlike"; at: number; nestId: number; count: number }
   | { kind: "edit"; at: number; nestId: number; messageId: number; userId: string; body: string }
   | { kind: "delete"; at: number; nestId: number; messageId: number; userId: string };
@@ -481,6 +491,19 @@ export function dressFor(body: string, userId: string, book: EngineBook, rand: R
   if (set.length === 0 || !/[가-힣?]$/.test(body) || rand() >= ENGINE.flairShare) return body;
   const text = `${body}${set[Math.floor(rand() * set.length)]}`;
   return book.isShown(text) ? text : body;
+}
+
+/** 지금까지 이 둥지에 들른 무리(조회수, 12/12 가안). 사람마다 들르는 때(열린 뒤 몇 분)가 늘 같아요.
+ *  minuteNo는 둥지가 열린 뒤 몇 번째 분이에요. 들어와 있는 사람(presenceOf)은 따로 seen으로 남겨요 */
+export function visitorsOf(nestId: number, roster: readonly string[], minuteNo: number): string[] {
+  return roster.filter((u) => visitMinuteOf(nestId, u) <= minuteNo);
+}
+
+/** 한 사람이 그 둥지에 처음 들르는 때(열린 뒤 몇 번째 분) */
+export function visitMinuteOf(nestId: number, userId: string): number {
+  const r = seeded(seedOf(`visit:${nestId}:${userId}`));
+  if (r() < ENGINE.visitBurst) return Math.floor(r() * ENGINE.visitBurstMin);
+  return Math.floor(-ENGINE.visitTauMin * Math.log(1 - r() * 0.999));
 }
 
 /** 열린 뒤 openMs 동안 들어와 있는 사람의 몫(arriveFloor → 1) */
@@ -876,6 +899,9 @@ export function planTick(input: TickInput): EngineAction[] {
     // 들어와 있음: 이 분에 들어와 있는 사람과 이 바퀴에 활동하는 사람(바퀴 처음에 한 번)
     const acting = actions.filter((a) => a.nestId === nest.id && "userId" in a).map((a) => (a as { userId: string }).userId);
     actions.push({ kind: "seen", at: lo, nestId: nest.id, userIds: [...new Set([...present, ...spoke, ...acting])] });
+    // 들렀다 간 사람(조회수만, 12/12 가안). 들어와 있는 사람과 겹쳐도 DB가 한 사람 1번만 세요
+    const visitors = visitorsOf(nest.id, roster, minuteNo);
+    if (visitors.length > 0) actions.push({ kind: "view", at: lo, nestId: nest.id, userIds: visitors });
   }
 
   // 닫힌 둥지는 건드리지 않아요(12/10 석이 요청: 닫힌 둥지의 신호 · 투표 결과 · 하트 · 스크랩 수는 그대로).

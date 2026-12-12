@@ -101,7 +101,8 @@ test("둥지 섹터에 관심 있는 사람이 무리에 더 많이 들어와요
     inRoster += roster.filter((u) => fans.has(u)).length;
     total += roster.length;
   }
-  assert.ok(inRoster / total > 0.3, `관심 있는 사람 몫 ${inRoster / total}`);
+  // 관심 있는 사람은 전체의 20%. 12/12부터 무리가 120~260명(300명 가운데)이라 몫의 위 끝이 낮아져 0.3 → 0.25
+  assert.ok(inRoster / total > 0.25, `관심 있는 사람 몫 ${inRoster / total}`);
 });
 
 test("자주 들어오는 시각이면 들어와 있는 사람이 늘어요", () => {
