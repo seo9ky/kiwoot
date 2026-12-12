@@ -1,8 +1,11 @@
 // 01 '설정' 창(12/8 석이 요청)의 글과 기록 이름. 화면은 components/intro/SettingsPanel.tsx.
 // 지우는 것은 모두 이 브라우저(홈 화면 웹 앱이면 그 웹 앱)의 기록뿐이에요. DB는 건드리지 않아요.
 
-/** 스크랩 · 참여 · 키무새 팔로우 기록(localStorage). 계정에 묶인 닉네임 · 그림은 빼요. */
-export const MARK_KEYS = ["kiwoot-scrap", "kiwoot-scrap-at", "kiwoot-joined", "kiwoot-follow-kimusae"] as const;
+/** 참여 · 키무새 팔로우 기록(localStorage). 계정에 묶인 닉네임 · 그림은 빼요. */
+export const MARK_KEYS = ["kiwoot-joined", "kiwoot-follow-kimusae"] as const;
+
+/** 앱이 더는 쓰지 않는 기록(12/12 석이 요청으로 둥지 스크랩을 뺐어요). 예전 브라우저에 남은 것을 같이 지워요. */
+export const OLD_MARK_KEYS = ["kiwoot-scrap", "kiwoot-scrap-at"] as const;
 
 /** '새 이용자로 시작'에서 더 지우는 것: 이 브라우저에 남은 닉네임 · 초안 · 내 그림 · 머리 줄 종의 알림 끔 표시(영웅문S# · 키웃키웃) · 영웅문S# 간편모드 표시. */
 export const ACCOUNT_KEYS = [

@@ -62,35 +62,22 @@ export function markPost(
   return next.liked || next.scrapped || next.comments.length > 0 ? { ...rest, [post.title]: next } : rest;
 }
 
-/** 둥지 스크랩을 누른 시각(localStorage `kiwoot-scrap-at`, lib/marks.ts가 씀): 둥지 번호 → ISO */
-export function parseScrapTimes(raw: string | null | undefined): Record<string, string> {
-  try {
-    const data = JSON.parse(raw || "{}");
-    if (!data || typeof data !== "object" || Array.isArray(data)) return {};
-    return Object.fromEntries(Object.entries(data).filter((e): e is [string, string] => typeof e[1] === "string"));
-  } catch {
-    return {};
-  }
-}
-
 export type LocalActivity = {
   kind: "comment" | "like" | "scrap";
   title: string;
   text: string;
-  at: string | null; // 모르면 null(예전에 누른 둥지 스크랩). 맨 아래로 가요.
+  at: string | null; // 모르면 null. 맨 아래로 가요.
   href: string;
 };
 
 /** 프로필 홈 '최근활동'에 더할 줄. 새것부터. */
-export function localActivities(posts: HostPosts, nestScraps: { id: number; title: string | null; at: string | null }[]): LocalActivity[] {
+export function localActivities(posts: HostPosts): LocalActivity[] {
   const list: LocalActivity[] = [];
   for (const [title, p] of Object.entries(posts)) {
     for (const c of p.comments) list.push({ kind: "comment", title, text: c.text, at: c.at, href: "/community" });
     if (p.liked) list.push({ kind: "like", title, text: "토론 글에 좋아요를 눌렀어요", at: p.liked, href: "/community" });
     if (p.scrapped) list.push({ kind: "scrap", title, text: "토론 글을 스크랩했어요", at: p.scrapped, href: "/community" });
   }
-  for (const n of nestScraps)
-    list.push({ kind: "scrap", title: n.title ?? "키웃키웃 둥지", text: "둥지를 스크랩했어요", at: n.at, href: `/nest/${n.id}` });
   return list.sort((a, b) => activityTime(b.at) - activityTime(a.at));
 }
 

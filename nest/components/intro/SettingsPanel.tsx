@@ -12,13 +12,14 @@ import {
 import { createPortal } from "react-dom";
 import { SANCTION_NAME, toSanctionKind } from "@/lib/chat-text";
 import { forgetJoinState, joinState } from "@/lib/join";
-import { readJoined, readScraps } from "@/lib/marks";
+import { readJoined } from "@/lib/marks";
 import { storageGet, storageRemove } from "@/lib/safe-storage";
 import { parseSeenCookie, seenClearLine, seenCookieRaw } from "@/lib/seen";
 import {
   ACCOUNT_KEYS,
   deployLabel,
   MARK_KEYS,
+  OLD_MARK_KEYS,
   MINE_PREFIX,
   sanctionUntilText,
   shortId,
@@ -41,7 +42,6 @@ type Info = {
   nickname: string | null;
   joined: boolean | null; // null: 모름
   seen: number;
-  scraps: number;
   joinedNests: number;
   follow: boolean;
   sanctions: MySanction[] | null; // null: 못 읽음
@@ -56,13 +56,13 @@ type Asking = Action | "lift";
 
 const ACTIONS: { id: Action; label: string; note: string }[] = [
   { id: "seen", label: "들어가 본 둥지 기록 지우기", note: "04 스토리 테두리가 다시 보라색이 돼요" },
-  { id: "marks", label: "스크랩 · 참여 · 팔로우 기록 지우기", note: "둥지 보관함 조회 조건과 키무새 팔로우가 처음으로 돌아가요" },
+  { id: "marks", label: "참여 · 팔로우 기록 지우기", note: "둥지 보관함 조회 조건과 키무새 팔로우가 처음으로 돌아가요" },
   { id: "all", label: "모두 지우고 새 이용자로 시작", note: "로그아웃하고 닉네임 · 프로필 그림 기록까지 지워요. 다음에 들어가면 가입부터 해요" },
 ];
 
 const DONE: Record<Action, string> = {
   seen: "들어가 본 기록을 지웠어요",
-  marks: "스크랩 · 참여 · 팔로우 기록을 지웠어요",
+  marks: "참여 · 팔로우 기록을 지웠어요",
   all: "새 이용자로 시작해요",
 };
 
@@ -89,7 +89,6 @@ async function readInfo(): Promise<Info> {
     nickname: null,
     joined: null,
     seen: parseSeenCookie(seenCookieRaw(document.cookie)).length,
-    scraps: readScraps().length,
     joinedNests: readJoined().length,
     follow: storageGet("kiwoot-follow-kimusae") === "1",
     sanctions: null,
@@ -198,7 +197,7 @@ export function SettingsPanel({
           // 쿠키를 쓸 수 없는 곳
         }
       }
-      if (action === "marks" || action === "all") MARK_KEYS.forEach((k) => storageRemove(k));
+      if (action === "marks" || action === "all") [...MARK_KEYS, ...OLD_MARK_KEYS].forEach((k) => storageRemove(k));
       if (action === "all") {
         ACCOUNT_KEYS.forEach((k) => storageRemove(k));
         removeMine();
@@ -408,9 +407,8 @@ function ProfileCard({ info }: { info: Info | null }) {
           <span className="mt-[2px] block truncate text-[13px] leading-[1.3] text-[#8f8ca3]">{loginText(info)}</span>
         </span>
       </div>
-      <div className="mt-[14px] grid grid-cols-3 gap-[8px]">
+      <div className="mt-[14px] grid grid-cols-2 gap-[8px]">
         <Stat label="들어가 본 둥지" value={info?.seen} />
-        <Stat label="스크랩" value={info?.scraps} />
         <Stat label="참여한 둥지" value={info?.joinedNests} />
       </div>
       <p className="mt-[10px] flex items-center justify-between text-[12.5px] leading-[1.4] text-[#8f8ca3]">

@@ -13,7 +13,7 @@
 // - 빈도는 모두 가안이에요(ENGINE). 리허설에서 보며 고쳐요.
 //
 // 12/10 석이 요청으로 더한 것(가안)
-// - 둥지마다 가상 참여자 무리 50~200명(rosterOf). 그 둥지의 채팅 · 투표 · 모이 · 하트 · 스크랩은 이 무리만 해요.
+// - 둥지마다 가상 참여자 무리 50~200명(rosterOf). 그 둥지의 채팅 · 투표 · 모이 · 하트는 이 무리만 해요.
 //   무리 가운데 그 분에 채팅방에 '들어와 있는' 사람은 DB crowd_presence에 남겨 SQL이 세요(presenceOf, 화면의 사람 수).
 // - 채팅은 둥지마다 다르게: '언제 + 해 본 것 + 느낌' 조각과 보통 글 · 이름 든 글을 모아 둥지마다 순서를 섞고,
 //   앞말 · 끝말을 붙여요. 둥지가 열린 뒤 몇 번째 글인지로 고르므로 한 둥지 안에서 같은 글이 다시 나오지 않아요(chatPoolOf).
@@ -57,9 +57,8 @@ export const ENGINE = {
   /** 둥지마다 1분에 투표 수(기획서 4절 1~4). 시가총액 k번째(0부터) 종목의 몫은 voteDecay / (voteDecay + k) */
   votePerMin: [0.3, 1] as const,
   voteDecay: 3,
-  /** 둥지마다 1분에 하트 · 스크랩 평균(기획서 4절 10분에 1~5 · 0~3) */
+  /** 둥지마다 1분에 하트 평균(기획서 4절 10분에 1~5). 스크랩은 12/12 석이 요청으로 뺐어요 */
   heartPerMin: 0.3,
-  scrapPerMin: 0.15,
   /** 가상 채팅 가운데 모이를 받는 글의 몫 · 한 글의 모이 위 끝(기획서 4절 '약 20%가 1~5개') */
   feedShare: 0.1,
   feedMax: 3,
@@ -285,7 +284,6 @@ export type EngineAction =
     }
   | { kind: "vote"; at: number; nestId: number; stockId: string; userId: string; direction: "up" | "down" }
   | { kind: "like"; at: number; nestId: number; userId: string }
-  | { kind: "scrap"; at: number; nestId: number; userId: string }
   | { kind: "feed"; at: number; nestId: number; messageId: number; userId: string }
   | { kind: "room"; at: number; nestId: number; stockId: string; userId: string; body: string }
   | { kind: "seen"; at: number; nestId: number; userIds: string[] }
@@ -863,7 +861,7 @@ export function planTick(input: TickInput): EngineAction[] {
       }
 
       // 가상 종목방 글: 둥지에 나온 모든 종목방에 넣어요(시가총액 위쪽 종목은 더 자주, 12/10 동동 요청).
-      // 빈도를 바꿔도 다른 활동(하트 · 스크랩)의 순서가 바뀌지 않게 따로 씨앗을 써요.
+      // 빈도를 바꿔도 다른 활동(하트)의 순서가 바뀌지 않게 따로 씨앗을 써요.
       const roomRand = seeded(seedOf(`rooms:${nest.id}:${minute}`));
       ranked.forEach((stock, k) => {
         const mean = (k < ENGINE.talkStocks ? ENGINE.roomPerMin : ENGINE.roomRestPerMin) * pace;
@@ -888,11 +886,9 @@ export function planTick(input: TickInput): EngineAction[] {
       });
     }
 
-    // 하트 · 스크랩(DB가 한 사람 1번을 지켜요. 이미 누른 사람이면 건너뛰어요)
+    // 하트(DB가 한 사람 1번을 지켜요. 이미 누른 사람이면 건너뛰어요)
     const hearts = countOf(rand, ENGINE.heartPerMin * pace);
     for (let i = 0; i < hearts; i++) actions.push({ kind: "like", at: at(), nestId: nest.id, userId: nextUser() });
-    const scraps = countOf(rand, ENGINE.scrapPerMin * pace);
-    for (let i = 0; i < scraps; i++) actions.push({ kind: "scrap", at: at(), nestId: nest.id, userId: nextUser() });
     const unhearts = countOf(rand, ENGINE.unheartPerMin * pace);
     for (let i = 0; i < unhearts; i++) actions.push({ kind: "unlike", at: at(), nestId: nest.id, count: 1 });
 
@@ -904,7 +900,7 @@ export function planTick(input: TickInput): EngineAction[] {
     if (visitors.length > 0) actions.push({ kind: "view", at: lo, nestId: nest.id, userIds: visitors });
   }
 
-  // 닫힌 둥지는 건드리지 않아요(12/10 석이 요청: 닫힌 둥지의 신호 · 투표 결과 · 하트 · 스크랩 수는 그대로).
+  // 닫힌 둥지는 건드리지 않아요(12/10 석이 요청: 닫힌 둥지의 신호 · 투표 결과 · 하트 수는 그대로).
   // 12/10 새벽에는 바퀴마다 닫힌 둥지 몇 개의 하트를 더하거나 거뒀어요.
 
   // 모이 · 고치기 · 지우기: 지난 바퀴들에 보낸 가상 채팅마다 글 번호로 정해 두고, 이 바퀴 안에 오는 것만 해요.

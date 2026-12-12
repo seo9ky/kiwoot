@@ -55,12 +55,12 @@ test("sectorSummary", () => {
 });
 
 test("passesFilter", () => {
-  const marks = { scraps: new Set([1]), joined: new Set([2]) };
+  const marks = { liked: new Set([1]), joined: new Set([2]) };
   const a = { id: 1, sectorNames: ["반도체", "AI"], day: "2026-12-01" };
   const b = { id: 2, sectorNames: ["2차전지"], day: "2026-12-02" };
   assert.equal(passesFilter(a, NO_FILTER, marks), true);
   assert.equal(
-    passesFilter(b, { ...NO_FILTER, scrapOnly: true }, marks),
+    passesFilter(b, { ...NO_FILTER, likedOnly: true }, marks),
     false,
   );
   assert.equal(

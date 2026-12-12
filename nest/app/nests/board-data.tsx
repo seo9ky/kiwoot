@@ -11,7 +11,6 @@ import {
   listNests,
   listSectorNames,
   nestLikes,
-  nestScraps,
   type NestBoardItem,
   type Result,
 } from "@/lib/nests";
@@ -22,9 +21,8 @@ import type { TallyRow } from "@/lib/tally";
 import { storyRing } from "@/lib/stories";
 
 // 08 둥지 보관함(12/8 석이 요청, 설문 시안): 열린 둥지(최근에 연 순서)를 맨 앞에, 그 뒤 닫힌 둥지(최근에 닫힌 순서).
-// 열린 둥지도 늘 보여요(12/12 석이 요청, 카드의 '열린 둥지' 꼬리표). 전에는 닫힌 둥지만이었고, 스크랩해 둔 열린 둥지만
-// '스크랩한 둥지만'을 켰을 때 보였어요(12/9 동동 요청).
-// 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_many), 스크랩 수(nest_scrap_many)를 서버에서 미리 읽어요.
+// 열린 둥지도 늘 보여요(12/12 석이 요청, 카드의 '열린 둥지' 꼬리표). 전에는 닫힌 둥지만이었어요.
+// 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_many)를 서버에서 미리 읽어요. 스크랩은 12/12 석이 요청으로 뺐어요.
 // 닫힌 둥지의 종목 신호 · 투표 결과는 바뀌지 않아 서버가 기억해 둔 값을 써요(12/10, closed-facts.ts).
 // 참여자 · 모이 수는 12/10 석이 요청으로 카드에서 빼서 읽지 않아요. '내가 누른 하트'는 브라우저가 읽어요(BoardParts의 useMyLikes).
 export async function loadBox(): Promise<
@@ -76,10 +74,7 @@ export async function loadBox(): Promise<
   const ids = closed.map((n) => n.id);
   const allIds = [...open.map((n) => n.id), ...ids];
   const tallies = ids.map((id) => tallyOf.get(id) ?? null);
-  const [likes, scraps] = await Promise.all([
-    nestLikes(allIds),
-    nestScraps(allIds),
-  ]);
+  const likes = await nestLikes(allIds);
 
   const openEntries: BoardEntry[] = open.map((n) => ({
     id: n.id,
@@ -87,7 +82,6 @@ export async function loadBox(): Promise<
     recent: true,
     sectorNames: n.sectorNames,
     day: seoulDay(n.openedAt),
-    scraps: scraps.get(n.id) ?? null,
     likes: likes.get(n.id) ?? null,
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",
@@ -114,7 +108,6 @@ export async function loadBox(): Promise<
     recent: true,
     sectorNames: n.sectorNames,
     day: seoulDay(n.openedAt),
-    scraps: scraps.get(n.id) ?? null,
     likes: likes.get(n.id) ?? null,
     keys: [
       n.country === "KR" ? "한국" : n.country === "US" ? "미국" : "",

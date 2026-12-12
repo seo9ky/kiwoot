@@ -6,7 +6,7 @@
 //
 // 지키는 것
 // - 같은 둥지는 늘 같은 계획이에요. 둥지 번호가 씨앗이에요. 종목방은 종목 id가 씨앗이고, 시각만 돌리는 때(now)를 따라요.
-// - 투표 · 하트 · 스크랩 · 채팅 · 모이의 시각은 모두 그 둥지가 열린 때와 닫힌 때 사이예요. 마감 뒤에 들어온 표가 생기지 않아요.
+// - 투표 · 하트 · 채팅 · 모이의 시각은 모두 그 둥지가 열린 때와 닫힌 때 사이예요. 마감 뒤에 들어온 표가 생기지 않아요.
 // - 가상 투표는 신호(상승 · 하락 건수)를 읽지 않아요. 종목은 id · 이름 · 시가총액만 받아요
 //   (루트 CLAUDE.md 4절 '투표 결과는 신호 계산에 쓰지 않아요. 둘은 서로 읽지 않아요'). 오른다 · 내린다 비율은 종목마다 무작위예요.
 // - 채팅 글은 문장 묶음의 보통 글에 이름을 넣은 뒤 둥지 지킴이 규칙을 그대로 통과한(shown) 글만 써요.
@@ -29,9 +29,8 @@ export const BACKFILL = {
   /** 종목마다 투표 수의 위 끝(기획서 5절 0~60). 시가총액 k번째(0부터) 종목의 몫은 voteDecay / (voteDecay + k) */
   voteMax: 60,
   voteDecay: 3,
-  /** 둥지마다 하트 · 스크랩 수의 위 끝(기획서 5절 0~80 · 0~30) */
+  /** 둥지마다 하트 수의 위 끝(기획서 5절 0~80). 스크랩은 12/12 석이 요청으로 뺐어요 */
   heartMax: 80,
-  scrapMax: 30,
   /** 들른 사람 가운데 채팅한 사람의 몫 · 한 사람의 채팅 줄 수 위 끝 */
   chatterShare: [0.35, 0.6] as const,
   chatLinesMax: 6,
@@ -165,7 +164,6 @@ export type NestPlan = {
   chats: PastChatRow[];
   feeds: FeedPlan[];
   likes: MarkRow[];
-  scraps: MarkRow[];
 };
 
 // ── 닫힌 둥지 ────────────────────────────────────────────────
@@ -198,7 +196,6 @@ export function planNest(nest: BackfillNest, users: readonly string[], book: Nes
     chats: [],
     feeds: [],
     likes: [],
-    scraps: [],
   };
   if (!(span >= BACKFILL.minOpenMs) || users.length < 2) return plan;
 
@@ -290,7 +287,7 @@ export function planNest(nest: BackfillNest, users: readonly string[], book: Nes
   });
   plan.feeds.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 
-  // 하트 · 스크랩: 들른 사람이 많이, 그 밖의 사람도 조금. 둥지마다 한 사람 1번.
+  // 하트: 들른 사람이 많이, 그 밖의 사람도 조금. 둥지마다 한 사람 1번.
   const marks = (count: number): MarkRow[] => {
     const fromAudience = Math.min(audience.length, Math.round(count * 0.75));
     const picked = [
@@ -306,7 +303,6 @@ export function planNest(nest: BackfillNest, users: readonly string[], book: Nes
       .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   };
   plan.likes = marks(Math.round(BACKFILL.heartMax * heat * share * between(rand, 0.6, 1)));
-  plan.scraps = marks(Math.round(BACKFILL.scrapMax * heat * share * between(rand, 0.3, 1)));
 
   return plan;
 }

@@ -59,7 +59,7 @@ function nestOf(id, { openedAt = "2026-12-07T09:00:59Z", hours = 24, stockCount 
   return { id, openedAt, endsAt: new Date(opened + hours * HOUR).toISOString(), stocks, sectors };
 }
 
-const rowsOf = (plan) => [...plan.votes, ...plan.chats, ...plan.feeds, ...plan.likes, ...plan.scraps];
+const rowsOf = (plan) => [...plan.votes, ...plan.chats, ...plan.feeds, ...plan.likes];
 
 test("같은 둥지는 늘 같은 계획이고, 둥지가 다르면 계획도 달라요", () => {
   const a = planNest(nestOf(133), USERS, NEST_BOOK);
@@ -85,17 +85,16 @@ test("시각은 모두 둥지가 열린 때와 닫힌 때 사이이고, 모이�
   }
 });
 
-test("한 사람이 종목마다 1표 · 둥지마다 하트 1번 · 스크랩 1번, 모이는 남의 글에 한 번씩", () => {
+test("한 사람이 종목마다 1표 · 둥지마다 하트 1번, 모이는 남의 글에 한 번씩", () => {
   for (const id of [133, 7, 91, 250]) {
     const plan = planNest(nestOf(id), USERS, NEST_BOOK);
     const key = (...xs) => xs.join("|");
     assert.equal(new Set(plan.votes.map((v) => key(v.stock_id, v.user_id))).size, plan.votes.length);
     assert.equal(new Set(plan.likes.map((l) => l.user_id)).size, plan.likes.length);
-    assert.equal(new Set(plan.scraps.map((s) => s.user_id)).size, plan.scraps.length);
     assert.equal(new Set(plan.feeds.map((f) => key(f.chat, f.user_id))).size, plan.feeds.length);
     for (const f of plan.feeds) assert.notEqual(f.user_id, plan.chats[f.chat].user_id);
     for (const row of rowsOf(plan)) assert.ok(USERS.includes(row.user_id));
-    for (const row of [...plan.votes, ...plan.chats, ...plan.likes, ...plan.scraps])
+    for (const row of [...plan.votes, ...plan.chats, ...plan.likes])
       assert.equal(row.nest_id, id);
   }
 });
@@ -110,7 +109,6 @@ test("양은 기획서 5절의 위 끝을 넘지 않아요", () => {
     for (const f of plan.feeds) perChat.set(f.chat, (perChat.get(f.chat) ?? 0) + 1);
     for (const n of perChat.values()) assert.ok(n <= BACKFILL.feedMax);
     assert.ok(plan.likes.length <= BACKFILL.heartMax);
-    assert.ok(plan.scraps.length <= BACKFILL.scrapMax);
     assert.ok(plan.chats.length <= BACKFILL.batch);
     assert.ok(planPeople(plan) <= plan.audience);
   }

@@ -22,7 +22,7 @@
 //      섹터 이름, 종목 이름 · 시가총액을 읽어요. 종목 이름 · 섹터는 섹터 DB 파일로 채운 DB 표에서 와요.
 //   3. lib/crowd/backfill.ts가 둥지 번호(종목방은 종목 id)를 씨앗으로 계획을 세워요. 글은 lib/crowd/lines.ts의 보통 글에
 //      이름을 넣고 둥지 지킴이 규칙(lib/keeper/rules.ts)을 그대로 통과한 것만 써요. 외부 API는 부르지 않아요.
-//   4. DB 변경 36번의 crowd_vote · crowd_like · crowd_scrap · crowd_past_chat · crowd_feed · crowd_room_chat으로 넣어요
+//   4. DB 변경 36번의 crowd_vote · crowd_like · crowd_past_chat · crowd_feed · crowd_room_chat으로 넣어요
 //      (가상 이용자의 줄만, 한 번에 1,000줄까지, 기존 함수와 같은 검사). 최근에 열린 둥지부터 채워요.
 //   --engine-from: 활동 엔진(lib/crowd/run.ts)은 열린 둥지에 가상 채팅을 바로 넣어요. 그 둥지가 닫힌 뒤에는 가상 채팅이 있어
 //   보통은 '이미 채운 둥지'로 건너뛰어요. 이 옵션을 주면 그 시각에 열려 있던 둥지는 연 때부터 엔진을 켠 시각 전까지만 계획하고,
@@ -32,7 +32,7 @@
 //   lib/crowd/backfill.ts planVoteTopUp의 계획을 crowd_vote로 넣어요. 넣은 뒤 아직 0표인 종목 수를 다시 세요.
 //   --dry-run · --limit(둥지 수)과 같이 써요. 다시 돌려도 이미 채운 종목은 건너뛰어요. 보통 채우기를 먼저 돌린 뒤에 돌려요.
 //   다시 돌려도 돼요: 가상 채팅이 있는 닫힌 둥지와 가상 글이 있는 종목방은 건너뛰어요. 새로 닫힌 둥지가 생기면 한 번 더 돌려요.
-//   처음 실패에서 멈춰요. 다시 돌리면 멈춘 둥지부터 이어서 채워요(투표 · 하트 · 스크랩 · 모이는 같은 줄을 두 번 넣지 않고,
+//   처음 실패에서 멈춰요. 다시 돌리면 멈춘 둥지부터 이어서 채워요(투표 · 하트 · 모이는 같은 줄을 두 번 넣지 않고,
 //   채팅은 둥지마다 한 번에 넣어서 반만 들어가지 않아요).
 //
 // 실제 이용자의 줄은 건드리지 않고, 아무것도 지우지 않아요(루트 CLAUDE.md 3절 4번 '가상 이용자 데이터').
@@ -54,13 +54,12 @@ const PAGE = 1000; // PostgREST 한 번 응답 한도
 const ROOM_TOPUP_PEOPLE = 10; // --top-up-rooms: 글쓴이가 이보다 적은 방을 더 채워요(가안)
 const ROOM_INFO_MAX = 200; // stock_room_info() 한 번에 받는 종목 수
 const TALLY_NESTS = 100; // vote_tally_many() 한 번에 넘기는 둥지 수
-const ZERO = { votes: 0, chats: 0, feeds: 0, likes: 0, scraps: 0 };
+const ZERO = { votes: 0, chats: 0, feeds: 0, likes: 0 };
 const KINDS = [
   ["votes", "투표"],
   ["chats", "채팅"],
   ["feeds", "모이"],
   ["likes", "하트"],
-  ["scraps", "스크랩"],
 ];
 
 const isShown = (text) => applyRules(text).state === "shown";
@@ -236,7 +235,6 @@ async function nestCounts(supabase, ids) {
         chats: Number(r.chats),
         feeds: Number(r.feeds),
         likes: Number(r.likes),
-        scraps: Number(r.scraps),
       });
   }
   return counts;
@@ -245,13 +243,12 @@ async function nestCounts(supabase, ids) {
 // 채운 상태: 가상 채팅이 있으면 채운 둥지(채팅은 둥지마다 한 번에 넣어요). 채팅 계획이 없는 둥지는 다른 줄 수로 봐요.
 function statusOf(plan, c) {
   if (c.chats > 0) return c.feeds === 0 && plan.feeds.length > 0 ? "feeds_missing" : "filled";
-  const rows = plan.votes.length + plan.chats.length + plan.likes.length + plan.scraps.length;
+  const rows = plan.votes.length + plan.chats.length + plan.likes.length;
   if (rows === 0) return "empty";
   if (
     plan.chats.length === 0 &&
     c.votes >= plan.votes.length &&
-    c.likes >= plan.likes.length &&
-    c.scraps >= plan.scraps.length
+    c.likes >= plan.likes.length
   )
     return "filled";
   return "todo";
@@ -286,7 +283,6 @@ async function fillOneNest(supabase, item, tally) {
   const label = `둥지 ${plan.nestId}`;
   await send(supabase, "crowd_vote", plan.votes, tally.votes, label);
   await send(supabase, "crowd_like", plan.likes, tally.likes, label);
-  await send(supabase, "crowd_scrap", plan.scraps, tally.scraps, label);
   if (plan.chats.length === 0) return;
   // 채팅은 한 번에(둥지마다 1,000줄까지). 받은 채팅 번호로 모이를 줘요.
   const ids = await send(supabase, "crowd_past_chat", plan.chats, tally.chats, label);
@@ -609,7 +605,7 @@ async function main() {
   console.log(opts.dryRun ? "보기만 했어요. DB에는 아무것도 넣지 않았어요." : "끝났어요.");
 }
 
-// 조회수(DB 변경 38번, 12/10): 둥지에 투표 · 채팅 · 모이 · 하트 · 스크랩을 남긴 사람을 '본 사람'으로 남겨요(한 사람 1번).
+// 조회수(DB 변경 38번, 12/10): 둥지에 투표 · 채팅 · 모이 · 하트를 남긴 사람을 '본 사람'으로 남겨요(한 사람 1번).
 // 38번 전이면(함수 없음) 건너뛰어요. 수는 지어 넣지 않고 nest_views 줄을 SQL이 세요.
 async function syncViews(supabase, world) {
   const ids = world.nests.map((n) => n.id);

@@ -1,7 +1,7 @@
 // 04 토론 카드의 좋아요 · 스크랩 · 내 댓글 기록 시험. 돌리기: npm test (nest 폴더에서). 제목 · 닉네임 · 글 · 시각은 지어낸 값이에요.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localActivities, markPost, parseHostPosts, parseScrapTimes, scrappedPosts } from "./host-posts.ts";
+import { localActivities, markPost, parseHostPosts, scrappedPosts } from "./host-posts.ts";
 
 const POST = { title: "시험 글", author: "시험새", tag: "#시험" };
 
@@ -27,19 +27,15 @@ test("이상한 값은 빈 기록으로 읽어요", () => {
   assert.deepEqual(parseHostPosts(null), {});
   assert.deepEqual(parseHostPosts("{깨진"), {});
   assert.deepEqual(parseHostPosts("[1,2]"), {});
-  assert.deepEqual(parseScrapTimes("x"), {});
-  assert.deepEqual(parseScrapTimes('{"3":"2026-12-09T00:00:00Z","4":5}'), { 3: "2026-12-09T00:00:00Z" });
 });
 
-test("최근활동 줄은 새것부터, 시각을 모르는 둥지 스크랩은 맨 아래예요", () => {
+test("최근활동 줄은 새것부터예요", () => {
   let p = markPost({}, POST, { liked: true }, "2026-12-09T01:00:00Z");
+  p = markPost(p, POST, { scrapped: true }, "2026-12-09T02:00:00Z");
   p = markPost(p, POST, { comment: "첫 글" }, "2026-12-09T03:00:00Z");
-  const list = localActivities(p, [
-    { id: 7, title: "시험 둥지", at: "2026-12-09T02:00:00Z" },
-    { id: 8, title: null, at: null },
-  ]);
-  assert.deepEqual(list.map((a) => `${a.kind}:${a.title}`), ["comment:시험 글", "scrap:시험 둥지", "like:시험 글", "scrap:키웃키웃 둥지"]);
-  assert.equal(list[1].href, "/nest/7");
+  const list = localActivities(p);
+  assert.deepEqual(list.map((a) => `${a.kind}:${a.title}`), ["comment:시험 글", "scrap:시험 글", "like:시험 글"]);
+  assert.equal(list[0].href, "/community");
 });
 
 test("투자정보 탭은 스크랩한 글만 보여요", () => {

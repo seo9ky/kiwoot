@@ -33,9 +33,8 @@ import { dragOffset, releaseTarget, WHEEL_MIN } from "@/lib/swipe-page";
 //   그 뒤 닫힌 둥지를 최근에 닫힌 순서로 둬요(12/12 석이 요청, 카드에 '열린 둥지' · '닫힌 둥지' 꼬리표). 전에는 닫힌 둥지만이었어요.
 //   카드 묶음을 좌우로 끌거나(손가락 · 마우스) 트랙패드로 옆으로 밀어도 넘어가요(12/8 석이 요청, SwipePages).
 //   앞뒤 쪽이 옆에 붙어 있어 끄는 동안 이어 보이고, 놓으면 미끄러져 넘어가요(12/9 석이 요청).
-// - 검색 아이콘을 누르면 제목 옆에 검색창이 펼쳐져요. 필터 아이콘은 아래로 작은 목록을 열어요(12/10): 스크랩 · 참여는 그 자리에서 켜고 끄고, 섹터 · 날짜는 가운데 작은 창(10 · 11)이 떠요.
-// - 카드 오른쪽 아래 책갈피는 스크랩이에요(표시는 이 브라우저에 lib/marks.ts, 12/10부터 DB에도 남겨요).
-//   책갈피 옆 수는 DB가 센 값이에요(nest_scrap_many · set_nest_scrap). 못 읽으면 빼요.
+// - 검색 아이콘을 누르면 제목 옆에 검색창이 펼쳐져요. 필터 아이콘은 아래로 작은 목록을 열어요(12/10): 좋아요 · 참여는 그 자리에서 켜고 끄고, 섹터 · 날짜는 가운데 작은 창(10 · 11)이 떠요.
+// - 카드 왼쪽 아래 하트가 좋아요예요. 스크랩(책갈피)은 12/12 석이 요청으로 뺐어요.
 export function NestBox({
   entries,
   sectors,
@@ -68,7 +67,7 @@ export function NestBox({
       <BoxHeader />
       <TitleRow
         board={board}
-        title={filter.scrapOnly ? "스크랩한 둥지" : "둥지 보관함"}
+        title={filter.likedOnly ? "좋아요한 둥지" : "둥지 보관함"}
       />
 
       {terms.length > 0 && (
@@ -149,7 +148,7 @@ function TitleRow({ board, title }: { board: Board; title: string }) {
   const { query, setQuery, active, filter } = board;
   const [searching, setSearching] = useState(false);
   const showField = searching || query.length > 0;
-  const filtered = active - Number(filter.scrapOnly) > 0;
+  const filtered = active - Number(filter.likedOnly) > 0;
   return (
     <div className="flex h-[50px] items-center gap-[8px] px-[20px] pt-[4px]">
       <h1 className="shrink-0 text-[26px] leading-[32px] font-bold tracking-[-0.03em] whitespace-nowrap text-[#222] max-[380px]:text-[22px]">
@@ -210,7 +209,7 @@ function TitleRow({ board, title }: { board: Board; title: string }) {
 }
 
 // 필터 아이콘 아래 작은 목록(12/10 석이 요청, 05 관련 종목의 정렬 메뉴와 같은 모양). 예전 09 아래 시트를 대신해요.
-// - 스크랩한 둥지만 · 참여한 둥지만: 누르면 바로 켜고 꺼요(체크 표시).
+// - 좋아요한 둥지만 · 참여한 둥지만: 누르면 바로 켜고 꺼요(체크 표시).
 // - 섹터별 조회 · 날짜별 조회: 누르면 목록이 닫히고 화면 가운데 미니 팝업(10 섹터 · 11 날짜)이 떠요. '적용'을 누르면 바로 걸려요.
 // - 초기화: 걸린 조건이 있을 때만 보여요.
 function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
@@ -239,7 +238,7 @@ function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
 
   const item =
     "flex w-full items-center justify-between gap-[10px] rounded-[10px] px-[12px] py-[9px] text-left text-[14px] leading-[1.2]";
-  const toggle = (key: "scrapOnly" | "joinedOnly", label: string) => {
+  const toggle = (key: "likedOnly" | "joinedOnly", label: string) => {
     const on = filter[key];
     return (
       <button
@@ -310,7 +309,7 @@ function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
         aria-expanded={show}
         className={`flex size-[34px] shrink-0 items-center justify-center rounded-full active:bg-[#f4f1ff] ${
           show ? "bg-[#f4f1ff]" : "bg-white"
-        } ${filtered || filter.scrapOnly ? "ring-[1.5px] ring-[#6a42de]" : "ring-1 ring-[#ece9f7]"}`}
+        } ${filtered || filter.likedOnly ? "ring-[1.5px] ring-[#6a42de]" : "ring-1 ring-[#ece9f7]"}`}
       >
         <svg
           aria-hidden
@@ -330,7 +329,7 @@ function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
           aria-label="조회 조건"
           className="absolute top-[calc(100%+8px)] right-0 z-30 flex w-[188px] flex-col gap-[2px] rounded-[14px] border border-[#e5e3f5] bg-white p-[6px] tracking-[-0.02em] shadow-[0px_6px_20px_0px_rgba(51,38,102,0.14)]"
         >
-          {toggle("scrapOnly", "스크랩한 둥지만")}
+          {toggle("likedOnly", "좋아요한 둥지만")}
           {toggle("joinedOnly", "참여한 둥지만")}
           <i
             aria-hidden
@@ -370,12 +369,10 @@ function FilterMenu({ board, filtered }: { board: Board; filtered: boolean }) {
   );
 }
 
-// 카드 + 게시물 칸 아래 줄의 하트(왼쪽) · 책갈피(스크랩, 오른쪽)(12/10 오후부터 ACTION_BOTTOM 자리, 전에는 카드 맨 아래). 둘 다 카드 링크 밖의 버튼이라 눌러도 둥지로 들어가지 않아요
+// 카드 + 게시물 칸 아래 줄 왼쪽의 하트(12/10 오후부터 ACTION_BOTTOM 자리, 전에는 카드 맨 아래). 오른쪽 책갈피(스크랩)는 12/12에 뺐어요. 카드 링크 밖의 버튼이라 눌러도 둥지로 들어가지 않아요
 // (12/10 석이: 하트가 카드 링크 안에 있어 누르면 둥지로 들어갔어요).
 // 하트는 이 브라우저 이용자가 누른 둥지만 빨갛게 채워요(둥지 게시물의 하트와 같은 규칙). 수는 DB가 센 값, 못 읽으면 빼요.
 function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
-  const on = board.scraps.has(entry.id);
-  const count = board.scrapCount(entry);
   const liked = board.liked(entry.id);
   const likes = board.likeCount(entry);
   return (
@@ -400,27 +397,6 @@ function BoxCard({ entry, board }: { entry: BoardEntry; board: Board }) {
         </svg>
         {likes !== null && (
           <span aria-hidden>{likes.toLocaleString("ko-KR")}</span>
-        )}
-      </button>
-      <button
-        type="button"
-        onClick={() => board.toggleScrap(entry.id)}
-        aria-pressed={on}
-        aria-label={`${on ? "스크랩 취소" : "스크랩"}${count !== null ? `, 스크랩 ${count}` : ""}`}
-        style={{ bottom: ACTION_BOTTOM - 2 }}
-        className="absolute right-[9px] flex h-[26px] min-w-[26px] items-center justify-center gap-[3px] text-[12px] text-[#666]"
-      >
-        <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
-          <path
-            d="M6.5 3.8h11a.9.9 0 0 1 .9.9v15.2a.4.4 0 0 1-.65.3L12 15.9l-5.75 4.3a.4.4 0 0 1-.65-.3V4.7a.9.9 0 0 1 .9-.9Z"
-            fill={on ? "#6a42de" : "none"}
-            stroke={on ? "#6a42de" : "#999"}
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-        </svg>
-        {count !== null && (
-          <span aria-hidden>{count.toLocaleString("ko-KR")}</span>
         )}
       </button>
     </div>

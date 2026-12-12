@@ -136,7 +136,7 @@ test("닫힌(닫히는 시각이 지난) 둥지에는 아무것도 하지 않아
 });
 
 test("빈도(12/12 가안): 채팅 1분 0.06~0.16줄(처음 10분 15배 · 2시간 2.5배), 투표 0.3~1표", () => {
-  const counts = { chat: 0, vote: 0, like: 0, scrap: 0 };
+  const counts = { chat: 0, vote: 0, like: 0 };
   const rounds = 200;
   for (let m = 0; m < rounds; m++)
     for (const a of planTick({ now: NOW + m * MIN, nests: [nestOf(11, { openedAgo: 5 * HOUR })], users: USERS, recent: [], scale: 1, book: BOOK }))
@@ -145,7 +145,6 @@ test("빈도(12/12 가안): 채팅 1분 0.06~0.16줄(처음 10분 15배 · 2시�
   assert.ok(per("chat") >= ENGINE.chatPerMin[0] * 0.7 && per("chat") <= ENGINE.chatPerMin[1] * 1.3, `채팅 ${per("chat")}`);
   assert.ok(per("vote") >= ENGINE.votePerMin[0] * 0.7 && per("vote") <= ENGINE.votePerMin[1] * 1.3, `투표 ${per("vote")}`);
   assert.ok(per("like") * 10 >= 1 && per("like") * 10 <= 5, `하트(10분) ${per("like") * 10}`);
-  assert.ok(per("scrap") * 10 <= 3, `스크랩(10분) ${per("scrap") * 10}`);
 });
 
 test("새 둥지는 발언 직후 10분이 가장 붐비고, 2시간 안에는 더 많아요", () => {

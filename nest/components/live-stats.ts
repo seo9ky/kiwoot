@@ -5,7 +5,7 @@ import { toLiveStats, type LiveStats } from "@/lib/live-stats";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 
 // 열린 둥지의 수를 10초마다 다시 읽어요(시연 커뮤니티 채우기 4절, 간격은 가안). DB 함수 nest_live_stats() 한 번에
-// 하트 · 스크랩 · 모이 · 채팅 수, 내가 투표한 종목의 투표 결과, 최근 5분 안에 활동한 가상 이용자 수가 와요.
+// 하트 · 모이 · 채팅 수(스크랩 수도 오지만 12/12부터 쓰지 않아요), 내가 투표한 종목의 투표 결과, 최근 5분 안에 활동한 가상 이용자 수가 와요.
 // 게시물(PostActions) · 종목 카드(SignalBoard) · 채팅 시트(ChatSheet)가 같은 둥지를 보면 읽기는 한 번만 가요.
 // 탭이 가려져 있으면 쉬고, 다시 보이면 바로 한 번 읽어요(StoryLive.tsx의 StoryRefresh와 같은 모양).
 // 함수가 없거나(DB 변경 36번 전) 못 읽으면 아무것도 보내지 않아요(화면은 예전 그대로).
@@ -95,7 +95,7 @@ function subscribe(nestId: number, fn: Listener, poll: boolean): () => void {
   };
 }
 
-// poll: 열린 둥지면 true(10초마다). false면 처음 한 번만 읽어요(닫힌 둥지의 스크랩 수처럼).
+// poll: 열린 둥지면 true(10초마다). false면 처음 한 번만 읽어요(닫힌 둥지의 하트 수처럼).
 // onStats는 읽을 때마다 불려요(그리는 중이 아니라 읽기가 끝난 뒤라 그 안에서 상태를 바꿔도 돼요).
 export function useLiveStats(
   nestId: number,
