@@ -273,7 +273,7 @@ export function NestBoxCard({
   open = false,
 }: {
   nest: NestBoardItem;
-  open?: boolean; // 스크랩해 둔 열린 둥지(12/9). 투표 결과 자리에 '투표 진행 중'만 보여요.
+  open?: boolean; // 열린 둥지(12/12부터 08에 늘 나와요). 투표 결과 자리에 '투표 진행 중'만 보여요.
   when: string; // 둥지가 열린 시각 "12/06 19:03"(서울)
   ring: StoryRing;
   tally: TallyRow[] | null; // 닫힌 둥지의 투표 결과(종목마다). 못 읽으면 null

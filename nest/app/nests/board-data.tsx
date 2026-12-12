@@ -21,8 +21,9 @@ import { closedFacts, readClosedFacts, type ClosedFacts } from "./closed-facts";
 import type { TallyRow } from "@/lib/tally";
 import { storyRing } from "@/lib/stories";
 
-// 08 둥지 보관함(12/8 석이 요청, 설문 시안): 닫힌 둥지만, 최근에 닫힌 순서. 열린 둥지는 04 스토리 줄에서 들어가요.
-// 다만 스크랩해 둔 열린 둥지는 '스크랩한 둥지만'을 켰을 때 맨 앞에 같이 보여요(12/9 동동 요청, 석이 확인 필요).
+// 08 둥지 보관함(12/8 석이 요청, 설문 시안): 열린 둥지(최근에 연 순서)를 맨 앞에, 그 뒤 닫힌 둥지(최근에 닫힌 순서).
+// 열린 둥지도 늘 보여요(12/12 석이 요청, 카드의 '열린 둥지' 꼬리표). 전에는 닫힌 둥지만이었고, 스크랩해 둔 열린 둥지만
+// '스크랩한 둥지만'을 켰을 때 보였어요(12/9 동동 요청).
 // 카드마다 투표 결과(vote_tally)와 하트 수(nest_like_many), 스크랩 수(nest_scrap_many)를 서버에서 미리 읽어요.
 // 닫힌 둥지의 종목 신호 · 투표 결과는 바뀌지 않아 서버가 기억해 둔 값을 써요(12/10, closed-facts.ts).
 // 참여자 · 모이 수는 12/10 석이 요청으로 카드에서 빼서 읽지 않아요. '내가 누른 하트'는 브라우저가 읽어요(BoardParts의 useMyLikes).
@@ -67,8 +68,7 @@ export async function loadBox(): Promise<
     .filter((n) => !isOpen(n.closesAt, n.closedAt, now))
     .filter(hasStocks)
     .sort(byClosed);
-  // 열린 둥지는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 것만 보여요(12/9 동동 요청, BoardParts.tsx).
-  // 열린 둥지의 투표 결과는 읽지 않아요(투표하기 전에 남의 표를 보여 주지 않는 원칙).
+  // 열린 둥지의 투표 결과는 읽지 않아요(투표하기 전에 남의 표를 보여 주지 않는 원칙). 카드에는 '투표 중'만 보여요.
   const open = res.data
     .filter((n) => isOpen(n.closesAt, n.closedAt, now))
     .filter(hasStocks)
