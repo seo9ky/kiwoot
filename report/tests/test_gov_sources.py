@@ -322,6 +322,48 @@ class PressKrTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             press_kr.collect(route, FakeSink(), None, quiet, now=self.NOW, depts=self.DEPT)
 
+    @staticmethod
+    def view_with(published):
+        # 본문 화면 머리의 구조화 정보(12/12 화면 모양). 문서 보기 틀은 없어 본문은 목록의 앞부분을 써요.
+        return Got(200, {}, ('<script type="application/ld+json">{"@type": "NewsArticle",\n'
+                             f'  "datePublished": "{published}", \n  "author": {{"name": "시험부"}}}}</script>').encode())
+
+    def test_published_from_view(self):
+        # 12/11 18:16에 올라온 글을 다음 날 가져와도 그날 09:00이 아니라 실제 시각이 게시 시각이에요(12/12).
+        now = dt.datetime(2026, 12, 12, 6, 37, tzinfo=dt.timezone.utc)  # 한국시간 12/12 15:37
+        views = {"9401": "2026-12-11T18:16:23+09:00", "9402": "2026-12-12T15:20:05+09:00"}
+        route = Router([
+            (press_kr.LIST_URL, press_page([press_item(9401, "자리표시 어제 저녁 글", "", "2026.12.11", "시험부"),
+                                            press_item(9402, "자리표시 오늘 글", "", "2026.12.12", "시험부")])),
+            (press_kr.VIEW_URL, lambda url: self.view_with(views[parse_qs(urlparse(url).query)["newsId"][0]])),
+        ])
+        sink = FakeSink(latest=dt.datetime(2026, 12, 11, 7, 0, tzinfo=dt.timezone.utc))
+        press_kr.collect(route, sink, None, quiet, now=now, depts=self.DEPT)
+        past, today = sink.rows["statements"]
+        self.assertEqual(past["published_at"], "2026-12-11T09:16:23Z")
+        self.assertEqual(today["published_at"], "2026-12-12T06:20:05Z")  # 가져온 시각이 아니라 실제 시각
+        self.assertEqual(today["collected_at"], "2026-12-12T06:37:00Z")
+
+    def test_bad_published_falls_back(self):
+        # 목록의 날짜와 다른 날 · 지금보다 뒤 · 읽을 수 없는 값은 믿지 않고 전 규칙(오늘 글은 가져온 시각, 지난날 글은 09:00)으로 둬요.
+        for value in ("2026-12-08T18:00:00+09:00", "2026-12-10T13:30:00+09:00", "자리표시"):
+            route = Router([
+                (press_kr.LIST_URL, press_page([press_item(9501, "자리표시 오늘 글", "", "2026.12.10", "시험부"),
+                                                press_item(9500, "자리표시 어제 글", "", "2026.12.09", "시험부")])),
+                (press_kr.VIEW_URL, self.view_with(value)),
+            ])
+            sink = FakeSink()
+            press_kr.collect(route, sink, None, quiet, now=self.NOW, depts=self.DEPT)
+            today, past = sink.rows["statements"]
+            self.assertEqual(today["published_at"], "2026-12-10T03:00:00Z", value)
+            self.assertEqual(past["published_at"], "2026-12-09T00:00:00Z", value)
+
+    def test_view_published_without_zone_is_kst(self):
+        day = dt.date(2026, 12, 9)
+        got = press_kr.view_published('"datePublished":"2026-12-09T10:05:00"', day, self.NOW)
+        self.assertEqual(got, dt.datetime(2026, 12, 9, 1, 5, tzinfo=dt.timezone.utc))
+        self.assertIsNone(press_kr.view_published(None, day, self.NOW))
+
 
 def wh_item(post_id, title, when, cats, body="<p>자리표시 본문</p>"):
     cat = "".join(f"<category><![CDATA[{c}]]></category>" for c in cats)
