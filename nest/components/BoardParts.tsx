@@ -78,8 +78,8 @@ export function useBoard(entries: BoardEntry[]) {
   const terms = useMemo(() => parseSearch(query), [query]);
   const shown = entries.filter(
     (e) =>
-      // 열린 둥지는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 것만 보여요(12/9 동동 요청). 그 밖에는 닫힌 둥지만이에요.
-      (!e.open || (filter.scrapOnly && scraps.has(e.id))) &&
+      // 열린 둥지도 늘 보여요(12/12 석이 요청). 맨 앞에 최근에 연 순서로, 카드에 '열린 둥지' 꼬리표가 붙어요.
+      // 전에는 '스크랩한 둥지만'을 켰을 때 스크랩해 둔 열린 둥지만 보였어요(12/9 동동 요청).
       matchesSearch(e, terms) &&
       passesFilter(e, filter, { scraps, joined }),
   );
@@ -220,19 +220,15 @@ function useMyLikes(
 
 export type Board = ReturnType<typeof useBoard>;
 
-// 빈 목록 문구. 스크랩만 켜면 열린 · 닫힌 둥지가 함께 나와서 '닫힌'을 빼요(12/9 동동 요청). 스크랩만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
-export function emptyText(
-  board: Board,
-  kind: "열린" | "닫힌",
-  plain: string,
-): string {
+// 빈 목록 문구. 08은 열린 · 닫힌 둥지가 함께 나와서(12/12) '열린' · '닫힌'을 붙이지 않아요. 스크랩만(13)일 때도 검색 · 섹터 · 날짜 · 참여 조건이 함께 걸렸는지 따져요.
+export function emptyText(board: Board, plain: string): string {
   const { filter, terms, active } = board;
   const others = terms.length > 0 || active - Number(filter.scrapOnly) > 0;
   if (filter.scrapOnly)
     return others
       ? "조건에 맞는 스크랩한 둥지가 없어요."
       : "스크랩한 둥지가 없어요.";
-  return others ? `조건에 맞는 ${kind} 둥지가 없어요.` : plain;
+  return others ? "조건에 맞는 둥지가 없어요." : plain;
 }
 
 // 조회 시트(09 · 10 · 11). board.sheet가 있을 때만 떠요.
