@@ -15,15 +15,10 @@ export const JUDGE_WAIT_MS = 300;
 // 늦게 온 답을 기다리는 최대 시간(쉬다가 처음 부를 때는 몇 초 걸려요)
 export const JUDGE_LATE_MS = 8000;
 
-// 판정 함수를 깨워요. 한동안 부르지 않으면 판정 함수가 쉬고, 쉬다가 처음 부를 때는 0.3초를 넘겨
-// 가상 채팅의 모델 판정이 빠졌어요(12/12, 6분 넘게 조용하다 나온 채팅 29줄 중 7줄).
-// 채팅 원문이 아닌 정해 둔 문장 하나만 보내고, 답은 쓰지 않아요.
-export const JUDGE_WARMUP_TEXT = "안녕하세요";
-
-export async function warmJudge(): Promise<void> {
-  if (!judgeConfigured()) return;
-  await callJudge(JUDGE_WARMUP_TEXT, JUDGE_LATE_MS);
-}
+// 가상 이용자 채팅이 판정을 기다리는 시간. 판정 함수는 몇십 초만 쉬어도 다음 요청에 2∼3초가 걸려서,
+// 0.3초만 기다리면 가상 채팅의 모델 판정이 빠졌어요(12/13, 바퀴 처음에 깨워도 40초 뒤 다시 2.2초).
+// 가상 채팅은 늦은 판정을 따로 적지 않으니 답을 기다렸다가 올려요. 한 바퀴(50초 + 기다림)가 60초 안에 끝나게 4초로 둬요.
+export const CROWD_JUDGE_WAIT_MS = 4000;
 
 // 모델 판정으로 실제로 가릴지. 학습한 모델과 문턱값(model/thresholds.json)이 들어오기 전에는
 // 점수만 기록하고 가리지 않아요. 켜려면 KEEPER_MODEL_ACTS=on (석이가 정해요).
